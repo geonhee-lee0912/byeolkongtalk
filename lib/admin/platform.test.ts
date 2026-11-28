@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS } from "./platform.ts";
+import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel } from "./platform.ts";
 
 test("platformCounts 문자열 숫자 변환·빈 행 0", () => {
   const c = platformCounts({ uv_app: "3", won_toss: "4900" });
@@ -63,4 +63,30 @@ test("platformDailyResult RPC 실패는 표만 실패 — rows 빈 배열 + fail
 test("payersWindowLabel — 결제율 성숙 7일과 같은 날짜(오늘-8 ~ 오늘-2), 월 경계", () => {
   assert.equal(payersWindowLabel("2026-11-28"), "11-20 ~ 11-26");
   assert.equal(payersWindowLabel("2026-12-03"), "11-25 ~ 12-01");
+});
+
+test("dashboardSplits — (metric,win) 로 찾고 없으면 0, BIGINT 문자열 변환", () => {
+  const s = dashboardSplits([
+    { metric: "tarot", win: "today", web: "30", app: "7" },
+    { metric: "revenue", win: "all", web: 1000, app: 0 },
+  ]);
+  assert.deepEqual(s.get("tarot", "today"), { web: 30, app: 7 });
+  assert.deepEqual(s.get("revenue", "all"), { web: 1000, app: 0 });
+  assert.deepEqual(s.get("signups", "today"), { web: 0, app: 0 });
+  assert.deepEqual(s.get("constructor", "today"), { web: 0, app: 0 });
+});
+
+test("dashboardSplits.sum — 별마루 3종 합", () => {
+  const s = dashboardSplits([
+    { metric: "bm_report", win: "today", web: 2, app: 1 },
+    { metric: "bm_card", win: "today", web: 3, app: 0 },
+  ]);
+  assert.deepEqual(s.sum(["bm_report", "bm_card", "bm_pair"], "today"), { web: 5, app: 1 });
+});
+
+test("paymentChannel — 애플·구글은 앱, 그 외(토스·모르는 값·null)는 웹", () => {
+  assert.equal(paymentChannel("apple"), "앱(애플)");
+  assert.equal(paymentChannel("google"), "앱(구글)");
+  assert.equal(paymentChannel("tosspayments"), "웹");
+  assert.equal(paymentChannel(null), "웹");
 });

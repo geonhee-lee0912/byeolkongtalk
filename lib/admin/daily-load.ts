@@ -18,7 +18,7 @@ const CLICK_ROWS_LIMIT = 2000;
 export interface InboxSurvey { id: number; created_at: string; nickname: string | null; answers: unknown }
 export interface TodayPayment {
   id: string; created_at: string; user_id: string | null; nickname: string | null;
-  package_type: string | null; stars_given: number | null; amount_won: number;
+  package_type: string | null; stars_given: number | null; amount_won: number; pg_provider: string | null;
   repeat: boolean; spends: string;
 }
 export interface CreativeRow {
@@ -40,7 +40,7 @@ export async function loadDaily() {
     await Promise.all([
       supa.from("admin_seen_markers").select("seen_until").eq("key", "survey").maybeSingle(),
       supa.from("payments")
-        .select("id, user_id, amount_won, stars_given, package_type, created_at")
+        .select("id, user_id, amount_won, stars_given, package_type, created_at, pg_provider")
         .eq("status", "completed").gte("created_at", today)
         .order("created_at", { ascending: false }).limit(PAYMENTS_LIMIT),
       supa.rpc("admin_pay_rate", { p_since: daysAgoKstIso(8), p_exclude }),
