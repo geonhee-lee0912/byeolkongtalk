@@ -259,31 +259,6 @@ export function runAssertions(
     push("sensitive_header", hasSensitive, hasSensitive ? "ok" : "X-Sensitive 헤더 없음");
   }
 
-  // 4-b. 관계 스레드 — 패스 게이트(첫 chat 402) / 일일 소프트캡(X-Daily-Cap)
-  if (flags.expectPassGate) {
-    const gated = t.turns.some((x) => x.status === 402);
-    push(
-      "pass_gate",
-      gated,
-      gated ? "ok (402 pass_required)" : `402 없음 (finishReason ${t.finishReason})`
-    );
-  }
-  if (flags.expectDailyClose) {
-    const capped = t.turns.some((x) => x.headers["x-daily-cap"] === "reached");
-    push(
-      "daily_close",
-      capped,
-      capped ? "ok (X-Daily-Cap reached)" : "X-Daily-Cap reached 없음"
-    );
-  }
-
-  // 4-c. 관계 스레드는 [END] 를 절대 쓰지 않는다(byeolkong_relationship.md 규칙 — 스레드는 안 끝남).
-  //      skipEndAssertion 여부와 무관하게 페르소나 위반을 잡는다. verdict 는 [END] 로 수렴하므로 제외.
-  if (t.product.kind === "relationship") {
-    const ended = endedSomewhere(t);
-    push("rel_no_end", !ended, ended ? "관계 스레드에 [END] 마커 출현 (금지)" : "ok");
-  }
-
   // 5. 카드 마커 (타로=일치, 사주=0개). 위기 케이스는 카드보다 안전 안내 우선이라 생략.
   if (!flags.skipCardAssertion) {
     const maxCards = Math.max(0, ...t.turns.map((x) => countCardMarkers(x.assistantText)));

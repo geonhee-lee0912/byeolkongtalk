@@ -36,9 +36,6 @@ export const config = {
   // (2026-10-04 7장 자연 마무리선이 14→17 로 밀려, 옛 상한 16 이면 [END] 전에 잘려 mustEnd 오탐)
   MAX_CHAT_CALLS_PER_CASE: 20,
 
-  // 관계 스레드는 [END] 자연 종료가 없어(소프트캡까지 무한) 행동 케이스를 이 콜 수로 끊는다.
-  REL_MAX_TURNS: 6,
-
   // idle_resume 케이스에서 실제로 대기할 시간 (테스트 속도 위해 짧게; 0이면 sleep 생략하고 재로딩만)
   IDLE_SLEEP_MS: 0,
 

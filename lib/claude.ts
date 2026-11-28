@@ -1,7 +1,6 @@
 // Claude API 클라이언트 + buildSystemMessage(페르소나 + 사주 컨텍스트 + 수렴 가이드)
 // + 스트리밍 helper. v1 (tarot-friend) 의 lib/claude.ts 패턴을 사주 도메인으로 재작성.
 
-import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "fs";
 import { join } from "path";
 import type { SajuResult, TemporalLuck } from "@/lib/saju/calc";
@@ -24,23 +23,16 @@ import type {
   DrawnCard,
 } from "@/lib/tarot/spreads";
 import type { EmotionTag } from "@/lib/emotions";
-import { FREE_INTRO_TURNS } from "@/lib/relationship/types";
-import type { SimSituation } from "@/lib/relationship/situations";
 import { buildEmotionPersonaBlock } from "@/lib/emotion-persona";
 import { logInfo, logWarn, type LogContext } from "@/lib/logger";
 import { upstreamErrorType } from "@/lib/upstream-error";
-import { anthropicAdapter, mapAnthropicUsage } from "@/lib/claude/adapters/anthropic";
+import { anthropicAdapter } from "@/lib/claude/adapters/anthropic";
 import { openaiAdapter } from "@/lib/claude/adapters/openai";
 import { geminiAdapter } from "@/lib/claude/adapters/gemini";
 import { providerOf, resolveChatModel } from "@/lib/claude/model-registry";
 import type { ProviderAdapter, StopReason } from "@/lib/claude/adapters/types";
 import { recordUsage } from "@/lib/claude/usage-log";
 import { systemDynamicForAttempt } from "@/lib/claude/empty-retry";
-
-// summarizeOlder(haiku 요약)가 여전히 이 모듈 레벨 클라이언트를 쓴다 — streamChat 이관 후에도 유지.
-const anthropic = new Anthropic({
-  apiKey: process.env.CLAUDE_API_KEY,
-});
 
 const ADAPTERS: Record<string, ProviderAdapter> = {
   anthropic: anthropicAdapter,
@@ -849,221 +841,5 @@ ${formatDrawnCardsBlock(ctx.drawnCards)}
 ---
 ${emotionBlock}${firstTurnGuide}${wrapGuide}${ctx.crisisActive || keepOpenSelected ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.clarifierCandidate && !ctx.crisisActive && !ctx.forceEnd && mode === "free" && ctx.turnSignals?.turnClose !== "settle" ? TAROT_CLARIFIER_OFFER_GUIDE : ""}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "카드") : ""}`;
 
-  return { staticPart, dynamicPart };
-}
-
-// ===== 관계(우리 사이) 도메인 =====
-let _cachedRelPersona: string | null = null;
-function getRelationshipPersona(): string {
-  if (_cachedRelPersona === null) {
-    _cachedRelPersona =
-      getCore() + "\n\n---\n\n" +
-      readFileSync(join(process.cwd(), "data", "persona", "byeolkong_relationship.md"), "utf-8");
-  }
-  return _cachedRelPersona;
-}
-
-let _cachedVerdictInthreadGuide: string | null = null;
-function getVerdictInthreadGuide(): string {
-  if (_cachedVerdictInthreadGuide === null) {
-    _cachedVerdictInthreadGuide =
-      "\n\n" +
-      readFileSync(
-        join(process.cwd(), "data", "persona", "byeolkong_verdict_inthread.md"),
-        "utf-8"
-      );
-  }
-  return _cachedVerdictInthreadGuide;
-}
-
-let _cachedRelDrawGuide: string | null = null;
-function getRelationshipDrawGuide(): string {
-  if (_cachedRelDrawGuide === null) {
-    _cachedRelDrawGuide =
-      "\n\n" +
-      readFileSync(
-        join(process.cwd(), "data", "persona", "byeolkong_relationship_draw.md"),
-        "utf-8"
-      );
-  }
-  return _cachedRelDrawGuide;
-}
-
-/** 인-스레드 판정 안전 턴캡 — 이 별콩이 응답 턴에 도달하면 서버가 [SKILL_DONE]을 보장. */
-export const VERDICT_INTHREAD_TURN_CAP = 6;
-
-export interface RelationshipTurnContext {
-  fileBlock: string;              // buildRelationshipFileBlock 결과
-  isFirstEver: boolean;          // 스레드 최초 진입(메시지 0)
-  checkinPrompt?: string | null; // pending 체크인 → 먼저 안부
-  dailyClose: boolean;           // 오늘 소프트캡 도달 → 하루 마무리 톤
-  turnSignals?: TurnSignals;     // 직전 질문 마무리·단답 연속 동적 경고 (심문 피로 방지)
-  /** 진행 중 인-스레드 스킬 — key="verdict"면 판정 가이드/턴 힌트 주입. 없으면 일반 대화. */
-  activeSkill?: { key: string; assistantTurns: number; forceEnd: boolean } | null;
-  /** 인-스레드 카드뽑기 턴 — 드로우 가이드 + [뽑은 카드] 블록 주입. 없으면 일반 대화. */
-  drawContext?: { spreadLabel: string; cardsBlock: string } | null;
-  /** 패스 없는 무료 인트로 턴 — turn=이번이 몇 번째(1~3), last=이번이 마지막 무료 턴. 없으면 null. */
-  freeIntro?: { turn: number; last: boolean } | null;
-}
-
-export function buildRelationshipSystemMessage(ctx: RelationshipTurnContext): {
-  staticPart: string; dynamicPart: string;
-} {
-  const staticPart = getRelationshipPersona();
-
-  const firstGuide = ctx.isFirstEver
-    ? `\n\n## 첫 진입 가이드\n관계 파일의 호칭으로 상대를 부르며 지금 상황을 가볍게 짚으며 따뜻하게 열어. 처음 만난 낯선 상담이 아니라, 앞으로 이 관계를 계속 함께 볼 친구로. 무겁지 않게, 유저가 편하게 털어놓게.`
-    : "";
-  const checkinGuide = ctx.checkinPrompt
-    ? `\n\n## 복귀 안부 (먼저 물어보기)\n지난번에 이런 처방/약속이 있었어: "${ctx.checkinPrompt}". 이번 응답은 그것부터 자연스럽게 안부로 물어("저번에 ~ 해보기로 했잖아, 어떻게 됐어?"). 확인 후 대화를 이어가.`
-    : "";
-  const closeGuide = ctx.dailyClose
-    ? `\n\n## 오늘 마무리 톤 (하루 소프트캡 도달)\n오늘 나눈 대화가 충분히 쌓였어. 이번 응답은 오늘 얘기를 따뜻하게 매듭짓고 "내일 또 이어서 얘기하자"로 부드럽게 닫아. 단, [END] 마커는 절대 쓰지 마 — 스레드는 계속돼(내일 다시 열려). 새 주제를 크게 벌이지 말고 오늘 흐름을 정리.`
-    : "";
-
-  const freeIntroGuide = ctx.freeIntro
-    ? ctx.freeIntro.last
-      ? `\n\n## 무료 첫 대화 마무리 (${ctx.freeIntro.turn}/${FREE_INTRO_TURNS}턴 — 이번이 마지막 무료 턴)\n지금은 패스 없이 열린 무료 첫 대화의 마지막 턴이야. 이번 응답은 (1) 지금까지 들은 상황과 감정을 따뜻하게 짚어 정리하고 (2) 이 관계를 앞으로도 계속 같이 보고 싶다는 마음을 전하며 (3) "패스를 켜면 지금 이 대화 그대로 이어서 매일 얘기할 수 있어" 결로 부드럽게 닫아. 가격·별 개수 언급 금지, 결제 강요 금지, [END] 금지, 새 질문으로 닫지 말 것.`
-      : `\n\n## 무료 첫 대화 (패스 전, ${ctx.freeIntro.turn}/${FREE_INTRO_TURNS}턴)\n지금은 패스 없이 열린 무료 첫 대화야. 관계 파일을 채워가듯 상황을 자연스럽게 파악하고 공감과 방향 중심으로 답해 — 패스·결제 언급은 하지 마.`
-    : "";
-
-  // 인-스레드 판정 모드 — 가이드(파일) + 턴 힌트(개시/마무리) 주입.
-  const verdictGuide =
-    ctx.activeSkill?.key === "verdict"
-      ? getVerdictInthreadGuide() +
-        (ctx.activeSkill.assistantTurns === 0
-          ? `\n\n## 이번 턴 — 판정 개시(첫 턴)\n아직 판정하지 마. **열린 초대로, 상황과 양쪽 반응을 한 번에** 청해(판정 §1단계) — "무슨 일이었고 너랑 상대가 각각 뭐라고 했는지까지 편하게 다 풀어놔, 양쪽 듣고 판정해줄게" 식으로. 질문 하나로 콕 찌르거나 매 턴 질문으로 끝내지 말고(연속 질문·심문 금지).`
-          : "") +
-        (ctx.activeSkill.forceEnd
-          ? `\n\n## ⚠️ 판정 마무리 의무 (이번 턴에 반드시 종료)\n지금까지 들은 내용만으로 이번 응답에서 비율 판정 + 근거 + 화해 처방을 마무리하고, 맨 마지막 줄에 [SKILL_DONE] 마커를 단독으로 붙여. 더 캐묻지 마.`
-          : "")
-      : "";
-
-  // 인-스레드 카드뽑기 — 드로우 가이드 + 뽑은 카드 목록 주입.
-  const drawGuide = ctx.drawContext
-    ? getRelationshipDrawGuide() +
-      `\n\n## 이번 턴 — 방금 뽑은 카드\n스프레드: ${ctx.drawContext.spreadLabel}\n\n${ctx.drawContext.cardsBlock}`
-    : "";
-
-  const dynamicPart = `---
-## 이번 세션 정보
-${ctx.fileBlock}
----${firstGuide}${checkinGuide}${closeGuide}${freeIntroGuide}${verdictGuide}${drawGuide}${buildTurnSignalBlock(ctx.turnSignals)}`;
-
-  return { staticPart, dynamicPart };
-}
-
-/** older 메시지 델타 요약 (haiku, 저비용). 이전 요약과 합쳐 갱신된 요약 반환. */
-export async function summarizeOlder(
-  prevSummary: string | null,
-  older: { role: "user" | "assistant"; content: string }[],
-  userId?: string | null      // ← 추가. 원가를 유·무료로 분해하려면 필요하다(스펙 §4 1층).
-): Promise<string> {
-  const convo = older.map((m) => `${m.role === "user" ? "유저" : "별콩이"}: ${m.content}`).join("\n");
-  const sys = `너는 연애 상담 대화의 기록 요약가야. 아래 [이전 요약]과 [새 대화]를 합쳐, 이 관계에서 오간 핵심(상황 변화·감정·별콩이 조언/처방·유저 반응)을 한국어 불릿 6~10개로 압축해. 사소한 잡담은 버리고, 나중에 대화를 이어갈 때 필요한 사실만. 200~500자.`;
-  const user = `[이전 요약]\n${prevSummary ?? "(없음)"}\n\n[새 대화]\n${convo}`;
-  const resp = await anthropic.messages.create({
-    model: "claude-haiku-4-5-20251001",
-    max_tokens: 700,
-    system: sys,
-    messages: [{ role: "user", content: user }],
-  });
-  // streamChat 을 안 타는 우회 경로 — 여기서 직접 기록한다(스펙 §4 착점 2).
-  // 매핑은 어댑터에서 재사용한다 — anthropic 회계 규칙(input_tokens 는 캐시 제외 잔여라
-  // 빼지 않는다)이 두 곳에 복제되면 한쪽만 고쳐질 때 조용히 갈라진다.
-  void recordUsage("claude-haiku-4-5-20251001", mapAnthropicUsage(resp.usage), {
-    route: "lib/claude.summarizeOlder",
-    userId,
-  });
-  const text = resp.content.find((b) => b.type === "text");
-  return text && text.type === "text" ? text.text.trim() : (prevSummary ?? "");
-}
-
-// ===== 시뮬레이션(연애 시뮬) 도메인 =====
-// 인형 = 별콩이가 아님(스펙 §5 격리) → 코어를 계승하지 않고 doll_partner.md 단독. 가드레일은 파일 내부에.
-let _cachedDollPersona: string | null = null;
-function getDollPersona(): string {
-  if (_cachedDollPersona === null) {
-    _cachedDollPersona = readFileSync(
-      join(process.cwd(), "data", "persona", "doll_partner.md"),
-      "utf-8"
-    );
-  }
-  return _cachedDollPersona;
-}
-
-// 별콩이 시뮬 오버레이 = 코어 + byeolkong_sim.md (getRelationshipPersona 와 동일 합성 패턴, §9 계승).
-let _cachedSimByeolkongPersona: string | null = null;
-function getSimByeolkongPersona(): string {
-  if (_cachedSimByeolkongPersona === null) {
-    _cachedSimByeolkongPersona =
-      getCore() +
-      "\n\n---\n\n" +
-      readFileSync(join(process.cwd(), "data", "persona", "byeolkong_sim.md"), "utf-8");
-  }
-  return _cachedSimByeolkongPersona;
-}
-
-export interface DollTurnContext {
-  situation: SimSituation;
-  partnerName: string; // 관계 파일 호칭
-  statusLabel: string; // RELATIONSHIP_STATUS_LABELS[status]
-  profileLine: string; // formatPartnerForDoll(...) — 없으면 ""
-  userContext: string | null; // ①-b 라이트 컨텍스트
-}
-
-/** 인형 대사 호출용 시스템 메시지 — doll_partner.md(코어 없음) + 상황 seed·프로필·유저맥락 주입. */
-export function buildDollSystemMessage(ctx: DollTurnContext): { staticPart: string; dynamicPart: string } {
-  const staticPart = getDollPersona();
-  const contextBlock = ctx.userContext?.trim()
-    ? `### 유저가 알려준 이번 맥락\n${ctx.userContext.trim()}`
-    : `### 맥락 메모\n유저가 아직 구체 맥락을 안 줬어. 대화에서 드러나는 대로 반응하면 돼(없는 사실 지어내기 금지).`;
-  const profileBlock = ctx.profileLine.trim() ? `\n\n### 상대(=너, 인형) 프로필\n${ctx.profileLine.trim()}` : "";
-  const dynamicPart = `---
-## 이번 무대 상황
-[상대(인형): ${ctx.partnerName}] [관계: ${ctx.statusLabel}]
-[상황: ${ctx.situation.label} — ${ctx.situation.desc}]
-
-### 너(인형)의 초기 태도
-${ctx.situation.dollStance}
-
-### 무대 시작 상태
-${ctx.situation.opening}${profileBlock}
-
-${contextBlock}
----
-이제 위 태도로, 상대방 본인이 되어 유저의 말에 자연스럽게 반응해. 짧게(1~4문장), 마커·해설 없이.`;
-  return { staticPart, dynamicPart };
-}
-
-export type SimByeolkongMode = "debrief" | "crisis" | "suggest";
-export interface SimByeolkongContext {
-  mode: SimByeolkongMode;
-  situation: SimSituation;
-  partnerName: string;
-  statusLabel: string;
-  userContext: string | null;
-  convoBlock: string; // buildSimContextBlock(...)
-}
-
-const SIM_DEBRIEF_GUIDE = `\n\n## 이번 호출 — 디브리핑 (정리하기)\n인형을 내려놓고 유저 곁으로 돌아왔어. byeolkong_sim.md §디브리핑대로 — 본문은 (1) 통찰 2~3개(무대에서 오간 말 근거, 예측 금지) → (2) 따뜻한 마무리, 두 부분만. 그리고 실제 상대에게 보낼 한 문장은 응답 맨 끝에 [SEND:...] 마커로 한 줄 단독으로만 붙여(화면엔 별도 카드로 표시). ⚠️본문(통찰·마무리)에는 보낼 말을 쓰지 마 — 카드와 중복된다.\n또한 이번 판에서 새로 알게 된 그 사람/유저에 대한 **지속되는 성향 관찰**을 1~2개, [SEND:] 앞에 [PORTRAIT:관찰 한 줄] 마커로 각각 한 줄씩 붙여(화면엔 '초상화'로 누적). ⚠️일회성 사건이 아니라 다음에도 유효한 성향으로, 인형 대사를 되읊지 말고 **유저가 어떻게 반응했나·어떤 상황을 힘들어하나** 같은 실제 드러난 결을 우선해. 새로 알게 된 게 없으면 생략해도 돼. [END] 쓰지 마.`;
-const SIM_CRISIS_GUIDE = `\n\n## ⚠️ 이번 호출 — 위기 신호, 인형 내려놓고 곁으로\n방금 유저 발화에 위기 신호가 있어. 인형 역할극·연습·디브리핑을 멈추고 공통 코어 §위기 그대로 — 판단·재촉 없이 수용하고 정확한 hotline 번호를 얹어 곁에 머물러. [SEND]·3블록 쓰지 말고, 먼저 작별하지 마.`;
-const SIM_SUGGEST_GUIDE = `\n\n## 이번 호출 — 답변 추천 (서로 다른 방향 3가지)\n유저가 이 무대에서 인형(그 사람)에게 **직접 건넬 말**을 고민하다 추천을 부른 순간이야. 지금까지 오간 대화·상황·프로필에 맞춰, 유저가 1인칭으로 보낼 만한 말 **3가지**를 제안하는데 — 어조만 다른 게 아니라 **접근 방향 자체가 서로 달라야 해**. 예를 들어 [마음을 직접 여는 쪽 / 가볍게 분위기부터 푸는 쪽 / 상대 마음을 먼저 물어보는 쪽 / 한 발 물러서 여지를 두는 쪽 / 솔직하게 상황을 인정하는 쪽] 중 **성격이 확실히 다른 셋**을 골라. 세 개가 사실상 같은 말의 말투 변주면 안 돼.\n각 제안마다 아래 두 줄을 한 세트로, 정확히 3세트 출력해:\n[SAY:유저가 그대로 보낼 수 있는 한두 문장]\n[WHY:이 방향을 왜 권하는지 — 어떤 상황·상대 성향에 맞는지 한 문장]\n- 마커 밖 머리말·번호·해설을 붙이지 마. 인형 대사나 별콩이 잡담을 쓰지 마 — 오직 3세트만. 단정·예측 표현 금지(코어 화법).`;
-
-/** 별콩이 노트/디브리핑/위기 호출용 시스템 메시지 — 코어+byeolkong_sim.md + 상황·대화 블록 + 모드 가이드. */
-export function buildSimByeolkongMessage(ctx: SimByeolkongContext): { staticPart: string; dynamicPart: string } {
-  const staticPart = getSimByeolkongPersona();
-  const guide =
-    ctx.mode === "debrief" ? SIM_DEBRIEF_GUIDE
-    : ctx.mode === "suggest" ? SIM_SUGGEST_GUIDE
-    : SIM_CRISIS_GUIDE;
-  const ctxLine = ctx.userContext?.trim() ? `\n[유저가 준 맥락: ${ctx.userContext.trim()}]` : "";
-  const dynamicPart = `---
-## 별콩이가 지켜보는 시뮬 무대
-[상대(인형): ${ctx.partnerName}] [관계: ${ctx.statusLabel}] [상황: ${ctx.situation.label}]${ctxLine}
-
-### 지금까지 무대에서 오간 대화
-${ctx.convoBlock || "(아직 대화 없음)"}
----${guide}`;
   return { staticPart, dynamicPart };
 }

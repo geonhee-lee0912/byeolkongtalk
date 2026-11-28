@@ -4,10 +4,8 @@ import {
   serializeThreadDraw,
   tryParseThreadDraw,
   validateDrawnCards,
-  redactDrawForModel,
   splitByCardMarker,
 } from "./draw-thread.ts";
-import type { ThreadMsg } from "./memory.ts";
 
 const labels = ["지금의 나", "지금의 상대", "둘 사이 에너지", "내가 필요한 것", "상대가 필요한 것", "나아갈 방향"];
 const cards = labels.map((label, i) => ({ position: i, card_id: i + 1, direction: "upright" as const, label }));
@@ -44,19 +42,6 @@ test("validateDrawnCards — 장수 불일치/중복/잘못된 방향/미존재 
   const badId = cards.map((c, i) => (i === 0 ? { ...c, card_id: 9999 } : c));
   assert.equal(validateDrawnCards(badId, 6, labels), null);
   assert.equal(validateDrawnCards("not-an-array", 6, labels), null);
-});
-
-test("redactDrawForModel — 스트립 JSON 을 짧은 자연어로 치환(role·길이 불변)", () => {
-  const rows: ThreadMsg[] = [
-    { role: "user", content: "카드 뽑아줄래?" },
-    { role: "assistant", content: serializeThreadDraw({ skill: "checkin", spread: "checkin_6", cards }) },
-  ];
-  const out = redactDrawForModel(rows);
-  assert.equal(out.length, 2);
-  assert.equal(out[0].content, "카드 뽑아줄래?");
-  assert.equal(out[1].role, "assistant");
-  assert.ok(!out[1].content.startsWith("{"));
-  assert.ok(out[1].content.includes("6장"));
 });
 
 test("splitByCardMarker — [CARD:n] 기준 분할 + 마커 제거", () => {

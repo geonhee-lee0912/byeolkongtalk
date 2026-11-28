@@ -3,7 +3,7 @@
 > `AGENTS.md` 에서 뺀 절. `data/persona/` 나 프롬프트·judge 를 건드릴 때 읽는다. 구조와 코어 편집 경고는 `AGENTS.md` 에 남아 있다.
 
 
-**구조**: `data/persona/byeolkong_core.md` 가 화법·위기 안전망·금지표현의 **단일 원천**이고, `byeolkong_{saju,tarot,fortune,relationship,relationship_draw,verdict_inthread}.md` 가 도메인별로 얹힌다.
+**구조**: `data/persona/byeolkong_core.md` 가 화법·위기 안전망·금지표현의 **단일 원천**이고, `byeolkong_{saju,tarot,fortune}.md` 가 도메인별로 얹힌다(우리 사이·연애 시뮬 페르소나는 서비스 종료로 지웠다).
 ⚠️ **코어 편집 = 전 종목 전역 변경** → 광범위 회귀 QA 필수. 위기 안전망·금지표현을 도메인 파일로 복사하지 말 것(드리프트 사고 방지).
 
 - 정체성: 따뜻함 + 차분함 + 신비로움 + 약간의 장난기. 판단하지 않고 단정 짓지 않는다
