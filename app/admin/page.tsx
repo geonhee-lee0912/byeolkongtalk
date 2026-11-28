@@ -2,6 +2,7 @@
 import { getServiceSupabase } from "@/lib/supabase";
 import { adminExclusionList, adminExclusionArray } from "@/lib/admin";
 import { Stat, Delta } from "@/components/admin/Stat";
+import { dashboardSplits } from "@/lib/admin/platform";
 // 🔴 조회 실패를 0/빈 배열로 위장하지 않는다 — 규칙은 컴포넌트 헤더 주석 참조
 import LoadFailed from "@/components/admin/LoadFailed";
 import { startOfTodayKstIso, kstDate, daysAgoKstIso } from "@/lib/admin-time";
@@ -86,7 +87,7 @@ async function loadStats() {
     return { tarot: kindVal("tarot", day), fortune: kindVal("fortune", day), byeolmaru: bm.report + bm.card + bm.pair, bm };
   };
 
-  const [tu, yu, au, tr, ar, revRes, errs, sens] = await Promise.all([
+  const [tu, yu, au, tr, ar, revRes, errs, sens, platRes] = await Promise.all([
     cnt("users", "id", today), cnt("users", "id", yesterday, today), cnt("users", "id"),
     // tr = 오늘 readings 전체 — 누적 칸의 "어제까지"(누적 − 오늘) 계산용. 종목별 칸과 정의가 달라 따로 센다
     cnt("readings", "user_id", today), cnt("readings", "user_id"),
@@ -95,7 +96,23 @@ async function loadStats() {
     // (어드민 메뉴 뱃지 app/admin/layout.tsx 와 같은 기준).
     supa.from("error_logs").select("id", { count: "exact", head: true }).is("resolved_at", null).in("level", ["error", "warn"]),
     supa.from("sensitive_alerts").select("id", { count: "exact", head: true }).is("reviewed_at", null),
+    // 웹/앱 나눠 보기 — 위 칸들과 **같은 정의**를 일어난 곳으로 나눈 것(웹+앱 = 칸). win7 은 별마루 구독 7일 칸과 같은 창.
+    supa.rpc("admin_dashboard_platform", { p_today: today, p_yesterday: yesterday, p_win7: daysAgoKstIso(6), p_exclude }),
   ]);
+  const platFailed = Boolean(platRes.error);
+  const sp = dashboardSplits((platRes.data ?? []) as Record<string, unknown>[]);
+  const BM = ["bm_report", "bm_card", "bm_pair"];
+  // 조회 실패면 null — 카드는 "웹 0 · 앱 0" 으로 위장하지 않고 그 줄만 뺀다.
+  const split = platFailed ? null : {
+    signups: { today: sp.get("signups", "today"), all: sp.get("signups", "all") },
+    tarot: sp.get("tarot", "today"), fortune: sp.get("fortune", "today"), byeolmaru: sp.sum(BM, "today"),
+    revenue: { today: sp.get("revenue", "today"), all: sp.get("revenue", "all") },
+    readingsAll: sp.get("readings", "all"),
+    sub: {
+      startedToday: sp.get("sub_started", "today"), expiredToday: sp.get("sub_expired", "today"),
+      started7: sp.get("sub_started", "last7"), expired7: sp.get("sub_expired", "last7"), active: sp.get("sub_active", "now"),
+    },
+  };
   // BIGINT 는 PostgREST 를 지나며 문자열로 온다 → Number() 필수
   // 🔴 `?? 0` 은 "쿼리 실패"와 "진짜 0원"을 구분 불가능하게 만든다 — 실패 여부를 따로 들고
   //    올라가 화면이 0 대신 경고를 그리게 한다. 실패 판정은 /api/admin/traffic 과 같은 방식(.error).
@@ -160,8 +177,9 @@ async function loadStats() {
     yesterday: { uv: pv.yesterday.uv, pv: pv.yesterday.pv, newUsers: yu.count ?? 0, readings: readingsBy(1), revenueWon: revenue.yesterday },
     all: { newUsers: au.count ?? 0, readings: ar.count ?? 0, revenueWon: revenue.all },
     alerts: { unresolvedErrors: errs.count ?? 0, unreviewedSensitive: sens.count ?? 0 },
+    split,
     // 실패한 RPC 블록. 화면이 0 대신 "—" + 경고 한 줄을 그리는 데 쓴다.
-    failed: { revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error) },
+    failed: { revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error), platform: platFailed },
   };
 }
 
@@ -305,7 +323,10 @@ export default async function AdminDashboard() {
         {/* 🔴 히어로 바로 아래 — 매일 먼저 확인하는 값이라 1층의 7일 지표들보다 위에 둔다
             (2026-09-28 사용자 요청). ⚠️ 창이 다르다: 위 기여와 아래 매출의 질은 **7일**,
             이 줄만 **오늘 하루**다. 나란히 놓고 빼거나 비교하지 말 것. */}
-        <h2 className="text-sm text-white/60 mb-3">오늘 <span className="text-white/35">(KST 자정 기준)</span></h2>
+        <h2 className="text-sm text-white/60 mb-1">오늘 <span className="text-white/35">(KST 자정 기준)</span></h2>
+        <p className="text-[11px] text-white/35 mb-3">
+          웹 · 앱 = 일어난 곳 — 가입은 가입 직후 첫 방문 · 상담·구독은 그 시각의 방문 · 매출은 결제 수단(애플·구글 = 앱) · 앱 흔적이 없으면 웹
+        </p>
         {s.failed.revenue && <LoadFailed className="mb-3" block="매출(admin_dashboard_revenue)" />}
         {s.failed.traffic && (
           <LoadFailed className="mb-3" block="UV/PV·방문자 구성(admin_traffic_trend · admin_traffic_visitor_mix)" />
@@ -315,19 +336,21 @@ export default async function AdminDashboard() {
             /admin/traffic 과 같은 정의 (자세한 분해는 그 화면)
             ⚠️ 탈퇴는 2층 `탈퇴 ▾` 로 내려갔다(Task 8) — 오늘/어제·누적·가입대비가 거기 다 있다. */}
         {s.failed.readings && <LoadFailed className="mb-3" block="종목별 리딩(readings · byeolmaru_*)" />}
+        {s.failed.platform && <LoadFailed className="mb-3" block="웹/앱 나누기(admin_dashboard_platform)" />}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-          <Stat label="신규 가입" value={s.today.newUsers}>
+          <Stat label="신규 가입" value={s.today.newUsers} split={s.split?.signups.today}>
             <Delta today={s.today.newUsers} yesterday={s.yesterday.newUsers} />
           </Stat>
-          <Stat label="타로톡" value={s.failed.readings ? "—" : s.today.readings.tarot}>
+          <Stat label="타로톡" value={s.failed.readings ? "—" : s.today.readings.tarot} split={s.failed.readings ? null : s.split?.tarot}>
             {!s.failed.readings && <Delta today={s.today.readings.tarot} yesterday={s.yesterday.readings.tarot} />}
           </Stat>
-          <Stat label="사주 운세" value={s.failed.readings ? "—" : s.today.readings.fortune}>
+          <Stat label="사주 운세" value={s.failed.readings ? "—" : s.today.readings.fortune} split={s.failed.readings ? null : s.split?.fortune}>
             {!s.failed.readings && <Delta today={s.today.readings.fortune} yesterday={s.yesterday.readings.fortune} />}
           </Stat>
           <Stat
             label="별마루"
             value={s.failed.readings ? "—" : s.today.readings.byeolmaru}
+            split={s.failed.readings ? null : s.split?.byeolmaru}
             sub={
               s.failed.readings ? undefined : (
                 <>
@@ -338,12 +361,13 @@ export default async function AdminDashboard() {
           >
             {!s.failed.readings && <Delta today={s.today.readings.byeolmaru} yesterday={s.yesterday.readings.byeolmaru} />}
           </Stat>
-          <Stat label="매출(원)" value={s.failed.revenue ? "—" : s.today.revenueWon.toLocaleString()}>
+          <Stat label="매출(원)" value={s.failed.revenue ? "—" : s.today.revenueWon.toLocaleString()} split={s.failed.revenue ? null : s.split?.revenue.today}>
             {!s.failed.revenue && <Delta today={s.today.revenueWon} yesterday={s.yesterday.revenueWon} />}
           </Stat>
           <Stat
             label="UV"
             value={s.failed.traffic ? "—" : s.today.uv.toLocaleString()}
+            split={s.failed.traffic || D.platform.failed ? null : { web: D.platform.today.uvWeb, app: D.platform.today.uvApp }}
             sub={
               s.today.mixUv > 0 ? (
                 <>
@@ -356,7 +380,7 @@ export default async function AdminDashboard() {
           >
             {!s.failed.traffic && <Delta today={s.today.uv} yesterday={s.yesterday.uv} />}
           </Stat>
-          <Stat label="PV" value={s.failed.traffic ? "—" : s.today.pv.toLocaleString()}>
+          <Stat label="PV" value={s.failed.traffic ? "—" : s.today.pv.toLocaleString()} split={s.failed.traffic || D.platform.failed ? null : { web: D.platform.today.pvWeb, app: D.platform.today.pvApp }}>
             {!s.failed.traffic && <Delta today={s.today.pv} yesterday={s.yesterday.pv} />}
           </Stat>
         </div>
@@ -420,7 +444,7 @@ export default async function AdminDashboard() {
         {D.subscription.failed ? (
           <LoadFailed block="별마루 구독(admin_layer2_subscription)" />
         ) : (
-          <SubscriptionRow today={D.subscription.today} last7={D.subscription.last7} />
+          <SubscriptionRow today={D.subscription.today} last7={D.subscription.last7} splits={s.split?.sub} />
         )}
       </section>
 
@@ -549,13 +573,13 @@ export default async function AdminDashboard() {
             CASCADE 라 그 유저의 결제·리딩·유입기록이 함께 사라진다. 어제보다 누적이 작아져도
             버그가 아니다. 그 규모는 2층 `탈퇴 ▾` 가 보여준다. */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Stat label="신규 가입" value={s.all.newUsers}>
+          <Stat label="신규 가입" value={s.all.newUsers} split={s.split?.signups.all}>
             <Delta today={s.all.newUsers} yesterday={s.all.newUsers - s.today.newUsers} label="어제까지" />
           </Stat>
-          <Stat label="리딩" value={s.all.readings}>
+          <Stat label="리딩" value={s.all.readings} split={s.split?.readingsAll}>
             <Delta today={s.all.readings} yesterday={s.all.readings - s.today.readingsAll} label="어제까지" />
           </Stat>
-          <Stat label="매출(원)" value={s.failed.revenue ? "—" : s.all.revenueWon.toLocaleString()}>
+          <Stat label="매출(원)" value={s.failed.revenue ? "—" : s.all.revenueWon.toLocaleString()} split={s.failed.revenue ? null : s.split?.revenue.all}>
             {!s.failed.revenue && (
               <Delta today={s.all.revenueWon} yesterday={s.all.revenueWon - s.today.revenueWon} label="어제까지" />
             )}

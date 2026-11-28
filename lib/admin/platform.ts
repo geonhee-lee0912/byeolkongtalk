@@ -84,3 +84,26 @@ export function payersWindowLabel(todayKst: string): string {
   };
   return `${shift(8)} ~ ${shift(2)}`;
 }
+
+// ── 대시보드 웹/앱 나눠 보기 (admin_dashboard_platform, 20261129000000) ──
+
+export type Split = { web: number; app: number };
+
+/** RPC 행 (metric, win, web, app) → 조회기. 없는 조합은 0(행이 없는 날·창). 키는 Map 이라 동적 키에 안전하다. */
+export function dashboardSplits(rows: Record<string, unknown>[]) {
+  const byKey = new Map(rows.map((r) => [`${r.metric}|${r.win}`, r]));
+  const get = (metric: string, win: string): Split => {
+    const r = byKey.get(`${metric}|${win}`);
+    return { web: Number(r?.web ?? 0) || 0, app: Number(r?.app ?? 0) || 0 };
+  };
+  const sum = (metrics: string[], win: string): Split =>
+    metrics.reduce((a, m) => { const s = get(m, win); return { web: a.web + s.web, app: a.app + s.app }; }, { web: 0, app: 0 });
+  return { get, sum };
+}
+
+/** 오늘 결제 줄의 웹/앱 — 결제 수단 기준(앱 안 별 충전은 스토어 결제만). */
+export function paymentChannel(pgProvider: string | null): string {
+  if (pgProvider === "apple") return "앱(애플)";
+  if (pgProvider === "google") return "앱(구글)";
+  return "웹";
+}
