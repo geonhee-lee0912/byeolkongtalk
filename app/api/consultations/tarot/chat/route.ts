@@ -241,7 +241,7 @@ export async function POST(request: NextRequest) {
   // 단 강제 종료 직전(abs−1)이면 질문·예고 고리 없이 정리(settle)로 끝낸다 — 다음 턴이 강제 종료라 질문(ask)·예고(invite)로 열면 유저가 따라온 뒤 곧장 작별을 받는다(마지막 수렴 턴 가이드의 "새 질문 X" 와 같은 규칙).
   // 프롬프트와 저장되는 turn_close 가 같은 값을 쓰도록 turnSignals 자체를 캡한 값으로 만든다.
   const keepOpenSignals = keepOpenTurn
-    ? computeTurnSignals(pastMessages ?? [], lastMessage.content, { wrapMode: "free", ...signalCtx })
+    ? computeTurnSignals(pastMessages ?? [], lastMessage.content, { wrapMode: "free", ...signalCtx, keepOpenTurn: true })
     : null;
   const turnSignals = keepOpenSignals
     ? {
@@ -284,12 +284,13 @@ export async function POST(request: NextRequest) {
 
   // 프리미엄 첫 풀이 절단 방지 — 스트리밍 경로는 stopReason 을 버려 max_tokens 초과 시 [END]/종합 없이 조용히 잘림.
   // 7장(목표 3,900~4,800자, luna 실측 상단 ~5,900자 ≈ 3,600~3,900 tokens)은 3,600 캡에 걸려 절단됨(실측) → 5,000 상향.
-  // 5·6장은 luna 실측상 3,600 tokens(≈5,900자) 내 안전. 후속 턴·소형 스프레드는 기본값. (max_tokens 는 상한 — 실제 생성분만 과금)
+  // 5·6장은 2026-11-29 화법 버전 2(분량 = 화면 약속 ±10%)에서 6장 상단이 빠듯해 3,600 → 4,500 으로 미리 올렸다(운영자 결정).
+  // 후속 턴·소형 스프레드는 기본값. (max_tokens 는 상한 — 실제 생성분만 과금)
   const maxTokens =
     assistantTurnsSoFar === 0 && drawnCards.length >= 7
       ? 5000
       : assistantTurnsSoFar === 0 && drawnCards.length >= 5
-        ? 3600
+        ? 4500
         : undefined;
 
   const responseHeaders: Record<string, string> = {
