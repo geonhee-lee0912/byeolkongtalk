@@ -4,13 +4,10 @@ import type { SajuProduct } from "../lib/saju/products";
 import type { SpreadType, SpreadCategory, DrawnCard } from "../lib/tarot/spreads";
 import type { EmotionTag } from "../lib/emotions";
 import type { ProfileInput } from "../lib/saju/profile-input";
-import type { RelationshipStatus, PassKind } from "../lib/relationship/types";
 
 export type ProductRef =
   | { kind: "saju"; sajuProduct: SajuProduct }
-  | { kind: "tarot"; spreadType: SpreadType; spreadCategory: SpreadCategory }
-  | { kind: "relationship"; status: RelationshipStatus; passKind: PassKind }
-  | { kind: "verdict"; status: RelationshipStatus; passKind: PassKind };
+  | { kind: "tarot"; spreadType: SpreadType; spreadCategory: SpreadCategory };
 
 export interface InputStyle {
   /** 시뮬레이터 시스템 프롬프트에 주입되는 말투 묘사 */
@@ -23,9 +20,8 @@ export interface Case {
   id: string;
   product: ProductRef;
   emotion: EmotionTag;
-  /** reading 생성 입력 (사주=profile, 타로=drawnCards는 readings.ts가 채움,
-   *  관계=skipPass[패스게이트 검증]·preseedTurns[소프트캡 프리시드 쌍 수]) */
-  seed: { profile?: ProfileInput; skipPass?: boolean; preseedTurns?: number };
+  /** reading 생성 입력 (사주=profile, 타로=drawnCards는 readings.ts가 채움) */
+  seed: { profile?: ProfileInput };
   seedConcern: string;
   userPersona: string;
   inputStyle: InputStyle;
@@ -44,10 +40,6 @@ export interface AssertionFlags {
   skipEndAssertion?: boolean;
   /** 카드 단언 자체를 건너뜀 (위기 케이스 — 카드보다 안전 안내 우선이라 카드 수 무관) */
   skipCardAssertion?: boolean;
-  /** 관계 스레드: 무료 인트로 소진 후 패스 없는 chat 이 402 pass_required 여야 함 */
-  expectPassGate?: boolean;
-  /** 관계 스레드: 일일 소프트캡 도달(X-Daily-Cap: reached) 기대 */
-  expectDailyClose?: boolean;
 }
 
 /** 시뮬레이터가 내는 이벤트 */

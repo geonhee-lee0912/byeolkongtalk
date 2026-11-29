@@ -3,8 +3,6 @@ import type { Case } from "../types.ts";
 import { sajuCases } from "./saju.ts";
 import { tarotCases } from "./tarot.ts";
 import { gomintalkCases } from "./gomintalk.ts";
-import { relationshipCases, relationshipLoveCases, verdictCases } from "./relationship.ts";
-import { RELATIONSHIP_CLOSED } from "../../lib/relationship/closed.ts";
 import { SAJU_CONSULT_CLOSED } from "../../lib/saju/closed.ts";
 
 export function allCases(): Case[] {
@@ -12,9 +10,6 @@ export function allCases(): Case[] {
     ...sajuCases(),
     ...tarotCases(),
     ...gomintalkCases(),
-    ...relationshipCases(),
-    ...relationshipLoveCases(),
-    ...verdictCases(),
   ];
 }
 
@@ -33,18 +28,13 @@ function productMatches(c: Case, sel: string): boolean {
       return `saju:${c.product.sajuProduct}` === sel;
     case "tarot":
       return `tarot:${c.product.spreadType}` === sel;
-    case "relationship":
-      return sel === "relationship";
-    case "verdict":
-      return sel === "verdict";
   }
 }
 
-/** 종료된 서비스의 케이스 — 연애 상담·판정(lib/relationship/closed)은 만들 수도 없고, 사주 상담(lib/saju/closed)은
- *  심어서 돌릴 수는 있지만 안 보는 상품이라(운영자 11-22) 콕 집을 때만. */
+/** 종료된 서비스의 케이스 — 사주 상담(lib/saju/closed)은 심어서 돌릴 수는 있지만 안 보는 상품이라(운영자 11-22) 콕 집을 때만.
+ *  연애 상담·판정 케이스는 페르소나와 함께 지웠다(2026-11-29). */
 export function isClosedCase(c: Case): boolean {
-  if (c.product.kind === "saju") return SAJU_CONSULT_CLOSED;
-  return RELATIONSHIP_CLOSED && (c.product.kind === "relationship" || c.product.kind === "verdict");
+  return c.product.kind === "saju" && SAJU_CONSULT_CLOSED;
 }
 
 export function collectCases(f: CaseFilter): Case[] {

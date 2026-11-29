@@ -29,12 +29,10 @@ const ROOT = join(import.meta.dirname, "..", "..");
 const PRICE_FILE = "lib/tarot/pricing.ts";
 
 /** 우리 사이 스킬 가격 읽기 — RELATIONSHIP_SKILLS[].starCost(lib/relationship/skills.ts)는 이름만 같은 다른 필드다.
- *  파일째 풀지 않는다: ThreadDrawModal·chat route 는 SPREAD_INFO 도 같이 쓰니, 파일을 풀면 그 안의 SPREAD_INFO[…].starCost 가 새 나간다.
+ *  파일째 풀지 않는다: ThreadDrawModal 은 SPREAD_INFO 도 같이 쓰니, 파일을 풀면 그 안의 SPREAD_INFO[…].starCost 가 새 나간다.
  *  그래서 파일마다 "starCost 를 읽는 변수 이름"까지 못 박는다 — 받는 쪽이 목록 밖의 이름이거나 식(SPREAD_INFO[x].starCost)이면 걸린다.
  *  lib/relationship/* 는 정의(starCost: 45)만 있고 읽는 곳이 없어 목록에 없다. */
 const SKILL_PRICE_READS: Record<string, string[]> = {
-  // 서버 — 스킬 실행 때 스킬 가격 차감·환불(스킬 가격은 그룹과 무관)
-  "app/api/relationship/chat/route.ts": ["drawSkill", "skill"],
   // 입력창 ⚡ 스킬 시트의 가격 칩
   "components/relationship/SkillSheet.tsx": ["s"],
   // 스레드 안 스킬 확인 시트의 가격·충전 안내
