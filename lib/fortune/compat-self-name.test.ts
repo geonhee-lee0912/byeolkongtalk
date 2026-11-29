@@ -29,15 +29,13 @@ const FAKED = [
   "stars",
   "reading-dedupe",
   "ratelimit",
-  "relationship/closed",
-  "relationship/passes",
   "logger",
   "meta-capi",
   "claude",
 ].map((m) => `/lib/${m}.ts`);
 
 type Post = (request: NextRequest) => Promise<Response>;
-let loaded: Promise<{ fakes: typeof Fakes; fortune: Post; thread: Post }> | null = null;
+let loaded: Promise<{ fakes: typeof Fakes; fortune: Post }> | null = null;
 function load() {
   loaded ??= (async () => {
     registerHooks!({
@@ -52,8 +50,7 @@ function load() {
     });
     const fakes = (await import(FAKES_URL)) as typeof Fakes;
     const fortune = (await import("@/app/api/fortune/create/route")).POST;
-    const thread = (await import("@/app/api/relationship/chat/route")).POST;
-    return { fakes, fortune, thread };
+    return { fakes, fortune };
   })();
   return loaded;
 }
@@ -120,42 +117,3 @@ for (const type of ["compat", "compat_social"]) {
     });
   }
 }
-
-async function runThread(partner: typeof PARTNER) {
-  const { fakes, thread } = await load();
-  fakes.reset();
-  fakes.state.profiles = [ME, partner];
-  fakes.state.relationship = {
-    id: "rel",
-    user_id: "test-user",
-    self_profile_id: ME.id,
-    partner_profile_id: partner.id,
-    thread_reading_id: "thread",
-    memo: {},
-  };
-  await thread(post("/api/relationship/chat", { relationshipId: "rel", skillStart: "compat" }));
-  return fakes;
-}
-
-test("우리 사이 궁합 스킬(종료를 되돌려도) — 본인은 너", async () => {
-  const fakes = await runThread(PARTNER);
-
-  assert.equal(fakes.state.prompts.length, 2, "첫 호출 + 파싱 실패 재시도");
-  for (const prompt of fakes.state.prompts) {
-    assert.ok(!prompt.includes(SELF_NAME), "본인 이름이 AI 입력에 실렸다");
-    assert.ok(prompt.includes("첫 번째 사람 사주판 — 너]"));
-    assert.ok(prompt.includes("두 번째 사람 사주판 — 지우]"));
-    assert.ok(prompt.includes(callLine("첫")), "본인 호칭 줄");
-  }
-});
-
-test("우리 사이 궁합 스킬 — 상대 이름이 너여도 본인과 구분", async () => {
-  const fakes = await runThread(NAMED_NEO);
-
-  assert.equal(fakes.state.prompts.length, 2, "첫 호출 + 파싱 실패 재시도");
-  for (const prompt of fakes.state.prompts) {
-    assert.ok(prompt.includes("첫 번째 사람 사주판 — 너]"));
-    assert.ok(prompt.includes(`두 번째 사람 사주판 — ${SECOND}]`), "상대 자리엔 순번");
-    assert.ok(prompt.includes(callLine("첫")) && !prompt.includes(callLine("두")), "본인 호칭 줄은 첫째만");
-  }
-});

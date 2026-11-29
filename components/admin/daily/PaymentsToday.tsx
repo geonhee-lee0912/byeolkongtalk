@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { PAYMENTS_LIMIT, type TodayPayment } from "@/lib/admin/daily-load";
 import { kstTimeLabel } from "@/lib/admin/daily";
+import { paymentChannel } from "@/lib/admin/platform";
 
 const hhmm = (iso: string) => kstTimeLabel(iso);
 
@@ -26,6 +27,7 @@ export function PaymentsToday({
               <th className="px-3 py-2 font-normal">패키지</th>
               <th className="px-3 py-2 font-normal text-right">금액</th>
               <th className="px-3 py-2 font-normal">첫/재</th>
+              <th className="px-3 py-2 font-normal">웹/앱</th>
               <th className="px-3 py-2 font-normal">오늘 쓴 곳</th>
             </tr>
           </thead>
@@ -44,6 +46,9 @@ export function PaymentsToday({
                   <span className={`rounded px-1.5 py-0.5 text-[11px] ${p.repeat ? "bg-emerald-400/15 text-emerald-300" : "bg-amber-300/15 text-amber-200"}`}>
                     {p.repeat ? "재" : "첫"}
                   </span>
+                </td>
+                <td className={`px-3 py-2 ${p.pg_provider === "apple" || p.pg_provider === "google" ? "text-sky-300" : "text-white/70"}`}>
+                  {paymentChannel(p.pg_provider)}
                 </td>
                 <td className="px-3 py-2 text-white/70">{p.spends || "—"}</td>
               </tr>
