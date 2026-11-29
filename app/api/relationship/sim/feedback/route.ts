@@ -1,5 +1,5 @@
 // app/api/relationship/sim/feedback/route.ts — 인형 대사 피드백(👍/👎) → 상대 성격 personality 즉시 반영.
-// 인형은 다음 say 턴에 loadSim 이 갱신된 personality 를 재조회 → buildDollSystemMessage 가 자동 반영(별도 배선 없음).
+// (2026-11-21 서비스 종료 — 410 만 돌려준다. 이걸 읽던 시뮬 대화 라우트와 인형 페르소나는 지웠다.)
 import { NextRequest, NextResponse } from "next/server";
 import { relationshipClosedResponse } from "@/lib/relationship/closed";
 import { getServiceSupabase } from "@/lib/supabase";

@@ -4,7 +4,7 @@
 // 종목별 컨텍스트 창이 다르다:
 //  - full_history: 사주/타로 상담. 매 턴 전체 히스토리를 보내므로 입력이 초선형으로 커진다.
 //  - windowed:     연애 상담 스레드. 최근 N메시지 + rolling_summary 라 입력이 상한에 수렴한다.
-//                  (lib/relationship/memory.ts RECENT_MSGS = 24)
+//                  (옛 lib/relationship/memory.ts RECENT_MSGS = 24 — 서비스 종료로 2026-11-29 지움, 옛 행 배분엔 그대로)
 
 export type Turn = { role: "user" | "assistant"; chars: number };
 export type CostTrack = "full_history" | "windowed";

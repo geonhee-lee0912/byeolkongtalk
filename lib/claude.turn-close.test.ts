@@ -46,50 +46,57 @@ test("computeTurnClose — 발화가 직전보다 20자 이상 길어지면 ask"
   );
 });
 
-test("computeTurnClose — 첫 풀이인데 고민이 40자 미만이면 ask (C1 대응)", () => {
-  assert.equal(
-    computeTurnClose({
-      ...base,
-      prevUserText: null,
-      currentUserText: "재결합 가능할까요",
-      isFirstTurn: true,
-      questionLen: 11,
-    }),
-    "ask",
-  );
-});
-
-test("computeTurnClose — 첫 풀이는 고민이 길면 물음표가 있어도 ask 아님 (프로덕션 형태)", () => {
-  // 프로덕션에서 첫 턴의 currentUserText 는 고민 본문 그 자체다 — 둘이 같은 문자열이다.
-  // 고민 끝의 물음표로 ask 가 뜨면 §6('첫 풀이는 디테일 질문으로 닫지 마')이 무력해진다.
-  const concern =
-    "세 달 전에 헤어진 남자친구가 있는데 아직 연락은 하고 지내. 다시 만날 수 있을까요?";
-  assert.equal(
-    computeTurnClose({
-      ...base,
-      prevUserText: null,
-      currentUserText: concern,
-      isFirstTurn: true,
-      questionLen: concern.length,
-    }),
-    "invite",
-  );
-});
-
-test("computeTurnClose — 첫 풀이 짧은 고민은 물음표 유무와 무관하게 ask", () => {
-  for (const concern of ["재결합 가능할까요?", "재결합 될까", "언제 연락 올까"]) {
+test("computeTurnClose — 첫 풀이는 고민 길이·물음표와 무관하게 ask (2026-11-28)", () => {
+  // invite("나중에 ~하면 들려줘")로 닫은 첫 풀이가 작별 인사로 읽혀 이탈이 높았다 → 첫 풀이는 늘 ask.
+  const long =
+    "세 달 전에 헤어진 남자친구가 있는데 아직 연락은 하고 지내. 그런데 요즘 답장이 점점 늦어지고 짧아져서 마음이 불안해. 다시 만날 수 있을까요?";
+  for (const concern of ["재결합 가능할까요?", "재결합 될까", "언제 연락 올까", long, long.replace("?", "")]) {
     assert.equal(
       computeTurnClose({
         ...base,
         prevUserText: null,
         currentUserText: concern,
         isFirstTurn: true,
-        questionLen: concern.length,
       }),
       "ask",
-      `짧은 고민 "${concern}" 이 ask 가 아님`,
+      `첫 풀이 고민 "${concern.slice(0, 12)}…" 이 ask 가 아님`,
     );
   }
+});
+
+test("computeTurnClose — 별콩이 질문에 길게(30자 초과) 답하면 두 번째 질문을 연다 (버전 2, 운영자 결정 11-29)", () => {
+  const long = "응 아직 연락은 가끔 해. 근데 먼저 오는 건 거의 없어서 그게 제일 불안해";
+  assert.ok(long.length > 30);
+  assert.equal(computeTurnClose({ ...base, currentUserText: long, lastTurnEndedWithQuestion: true, isFirstTurn: false }), "ask");
+});
+
+test("computeTurnClose — 별콩이 질문에 짧게(30자 이하) 답하면 지금처럼 invite", () => {
+  const short = "응 가끔 연락해. 먼저 오는 건 거의 없어";
+  assert.ok(short.length <= 30);
+  assert.equal(computeTurnClose({ ...base, currentUserText: short, lastTurnEndedWithQuestion: true, isFirstTurn: false }), "invite");
+});
+
+test("computeTurnClose — 세 번 연속 질문은 막는다 (직전 두 별콩이 턴이 모두 질문이면 길게 답해도 invite)", () => {
+  const long = "응 아직 연락은 가끔 해. 근데 먼저 오는 건 거의 없어서 그게 제일 불안해";
+  assert.equal(
+    computeTurnClose({ ...base, currentUserText: long, lastTurnEndedWithQuestion: true, prevTurnAlsoEndedWithQuestion: true }),
+    "invite",
+  );
+});
+
+test("computeTurnClose — 열어 둔 턴(allowSecondQuestion=false)은 길게 답해도 invite (마무리선 동작 유지)", () => {
+  const long = "응 아직 연락은 가끔 해. 근데 먼저 오는 건 거의 없어서 그게 제일 불안해";
+  assert.equal(
+    computeTurnClose({ ...base, currentUserText: long, lastTurnEndedWithQuestion: true, allowSecondQuestion: false }),
+    "invite",
+  );
+});
+
+test("computeTurnClose — 첫 풀이도 수렴·단답 조건이면 settle 이 우선", () => {
+  assert.equal(
+    computeTurnClose({ ...base, prevUserText: null, isFirstTurn: true, wrapMode: "converge" }),
+    "settle",
+  );
 });
 
 test("computeTurnClose — 후속 턴에서는 물음표 게이트가 그대로 산다", () => {
@@ -158,7 +165,6 @@ test("computeTurnClose — 첫 풀이 고민이 0자여도 ask (가장 극단적
       prevUserText: null,
       currentUserText: "그냥 그래",
       isFirstTurn: true,
-      questionLen: 0,
     }),
     "ask",
   );
@@ -191,7 +197,7 @@ test("buildTurnSignalBlock — ask 상태는 질문 허용을 명시한다", () 
   assert.match(out, /턴 마무리 상태/);
   assert.match(out, /`질문`/);
   assert.doesNotMatch(out, /ask/); // 영문 상태명은 프롬프트에 노출 금지 (모델 독백 유출 대비)
-  assert.match(out, /내려 —/);
+  assert.match(out, /②③④로/);
 });
 
 test("buildTurnSignalBlock — settle 은 질문·되묻기 둘 다 닫는다", () => {
@@ -215,8 +221,7 @@ test("buildTurnSignalBlock — 상태가 없으면 빈 문자열 (기존 동작 
 
 test("buildTurnSignalBlock — settle 은 ①·② 를 명시적으로 닫는다 (누수 차단)", () => {
   const out = buildTurnSignalBlock({ turnClose: "settle" });
-  assert.match(out, /여기가 제일 아래야/);
-  assert.match(out, /②\(다음 볼거리 예고\)도 쓰지 마/);
+  assert.match(out, /①\(질문\)도 ②\(다음 볼거리 예고\)도 쓰지 마/);
 });
 
 test("buildTurnSignalBlock — 하강 목록에 ④ 가 포함된다 (연애상담 정본 마무리)", () => {
@@ -224,11 +229,10 @@ test("buildTurnSignalBlock — 하강 목록에 ④ 가 포함된다 (연애상�
   assert.match(buildTurnSignalBlock({ turnClose: "invite" }), /③④/);
 });
 
-test("buildTurnSignalBlock — invite 에 실제 고리 예시가 들어 있다", () => {
+test("buildTurnSignalBlock — invite 는 예시 문장 없이 §턴 마무리 ②를 가리킨다 (버전 2 — 예시 베끼기 방지)", () => {
   const out = buildTurnSignalBlock({ turnClose: "invite" });
-  assert.match(out, /들려줘/);
-  // "한 장 더 펼쳐서"(타로 전용 문구)는 도메인 누수라 도메인 중립 예시로 교체됨 — 새 문구로 갱신
-  assert.match(out, /짚어줄 수 있어/);
+  assert.match(out, /§턴 마무리 ②/);
+  assert.doesNotMatch(out, /들려줘/);
 });
 
 test("buildTurnSignalBlock — 헤더가 위기 최우선을 명시한다 (안전)", () => {
@@ -283,11 +287,10 @@ test("computeTurnSignals — ctx 를 주면 turnClose 에 반영된다", () => {
   );
 });
 
-test("computeTurnSignals — 첫 턴 짧은 고민은 ask", () => {
+test("computeTurnSignals — 첫 턴은 ask", () => {
   const s = computeTurnSignals([], "재결합 가능할까요", {
     wrapMode: "free",
     isFirstTurn: true,
-    questionLen: 11,
   });
   assert.equal(s.turnClose, "ask");
 });
@@ -318,8 +321,11 @@ test("computeTurnSignals — 직전 턴이 질문이면 열어 둔 턴(free)의 
   ];
   // 짧은 답 · 직전보다 20자 이상 길어진 답(성장 게이트가 ask 조건을 켜도) · 물음표가 든 답 — 전부 invite
   for (const reply of ["일주일 전쯤", "일주일 전쯤인데 그 뒤로는 내가 먼저 연락하기가 좀 그래서 계속 미루고 있었어", "일주일 전쯤인데 왜?"]) {
-    assert.equal(computeTurnSignals(past, reply, { wrapMode: "free" }).turnClose, "invite", reply);
+    assert.equal(computeTurnSignals(past, reply, { wrapMode: "free", keepOpenTurn: true }).turnClose, "invite", reply);
   }
+  // 버전 2: 열어 둔 턴이 아닌 평소 턴이면, 길게(30자 초과) 답한 경우에만 두 번째 질문을 연다
+  assert.equal(computeTurnSignals(past, "일주일 전쯤인데 그 뒤로는 내가 먼저 연락하기가 좀 그래서 계속 미루고 있었어", { wrapMode: "free" }).turnClose, "ask");
+  assert.equal(computeTurnSignals(past, "일주일 전쯤인데 왜?", { wrapMode: "free" }).turnClose, "invite");
   // 대조: 직전 턴이 질문이 아니면 같은 물음표 답이 ask 를 연다
   const notAsked = [past[0], { role: "assistant", content: "이 흐름은 열려 있어." }];
   assert.equal(computeTurnSignals(notAsked, "일주일 전쯤인데 왜?", { wrapMode: "free" }).turnClose, "ask");

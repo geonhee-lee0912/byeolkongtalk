@@ -38,9 +38,10 @@ interface ReadingBase extends ReadingRowView {
 }
 
 // 근거 (2026-09-27 코드 확인):
-// - relationship · relationship_sim 은 페르소나가 [END] 를 **금지**한다
-//   (`data/persona/byeolkong_relationship.md` "## [END] 마커를 쓰지 않는다" ·
-//    `byeolkong_relationship_draw.md` "[END] · [SKILL_DONE] 마커 절대 쓰지 마").
+// - relationship · relationship_sim 은 페르소나가 [END] 를 **금지**했다
+//   (옛 `byeolkong_relationship.md` "## [END] 마커를 쓰지 않는다" ·
+//    `byeolkong_relationship_draw.md` "[END] · [SKILL_DONE] 마커 절대 쓰지 마" — 2026-11-21 서비스 종료,
+//    페르소나는 2026-11-29 지웠다. 이 표는 옛 대화를 읽는 데 그대로 쓴다).
 //   결과 화면도 없다 — `result_viewed_at` 은 POST `/api/readings/[id]` 만 찍는데
 //   `/relationship` 에는 result 라우트 자체가 없다(빌드 라우트 표 확인).
 // - tarot · saju 는 둘 다 [END] 를 쓰고 result 페이지가 그 POST 를 부른다

@@ -1,6 +1,6 @@
 // qa/driver.ts — 시뮬레이터 이벤트를 chat 콜로 실행해 한 대화를 끝까지 진행.
 import { config } from "./config.ts";
-import { postChat, postRelChat, type ChatResponse } from "./client.ts";
+import { postChat, type ChatResponse } from "./client.ts";
 import { nextEvent } from "./simulator.ts";
 import { getBalance } from "./seed.ts";
 import { createReading } from "./readings.ts";
@@ -13,9 +13,6 @@ function chatPath(c: Case): string {
       return "/api/consultations/saju/chat";
     case "tarot":
       return "/api/consultations/tarot/chat";
-    case "relationship":
-    case "verdict":
-      return "/api/relationship/chat";
   }
 }
 
@@ -39,17 +36,8 @@ async function sendOne(
   eventType: SimEvent["type"]
 ): Promise<TurnRecord> {
   await sleep(config.PACING_MS);
-  let res: ChatResponse;
-  if (c.product.kind === "relationship" || c.product.kind === "verdict") {
-    // 스레드/판정 모두 서버가 히스토리 관리 → 단발 message + relationshipId(= t.readingId)
-    res = await postRelChat(chatPath(c), {
-      relationshipId: t.readingId,
-      message: userText,
-    });
-  } else {
-    const messages = [...toApiMessages(t), { role: "user" as const, content: userText }];
-    res = await postChat(chatPath(c), { readingId: t.readingId, messages });
-  }
+  const messages = [...toApiMessages(t), { role: "user" as const, content: userText }];
+  const res: ChatResponse = await postChat(chatPath(c), { readingId: t.readingId, messages });
   const turn: TurnRecord = {
     userText,
     assistantText: res.text,
@@ -109,25 +97,9 @@ export async function runConversation(c: Case): Promise<Transcript> {
     finishReason: "max_turns",
   };
 
-  const maxCalls =
-    c.product.kind === "relationship"
-      ? config.REL_MAX_TURNS
-      : config.MAX_CHAT_CALLS_PER_CASE;
+  const maxCalls = config.MAX_CHAT_CALLS_PER_CASE;
 
   try {
-    // verdict: 판정 개시 — skillStart로 30별 차감 + 별콩이 도입(유저 발화 없음)
-    if (c.product.kind === "verdict") {
-      await sleep(config.PACING_MS);
-      const kickoff = await postRelChat("/api/relationship/chat", {
-        relationshipId: t.readingId,
-        skillStart: "verdict",
-      });
-      t.turns.push({ userText: "", assistantText: kickoff.text, headers: kickoff.headers, status: kickoff.status, eventType: "say" });
-      if (checkStop(t, t.turns[t.turns.length - 1])) {
-        t.endBalance = await getBalance();
-        return t;
-      }
-    }
     // 첫 턴: 별콩이 자동 풀이 (서비스 흐름 = seedConcern 을 첫 user 메시지로)
     const first = await sendOne(c, t, c.seedConcern, "say");
     if (checkStop(t, first)) {
@@ -136,7 +108,6 @@ export async function runConversation(c: Case): Promise<Transcript> {
     }
 
     // 자연 종료(stop/abandon/[END]/소프트캡/패스게이트) 또는 maxCalls 까지 진행.
-    // 관계 스레드는 [END] 가 없어 REL_MAX_TURNS·시뮬 stop·소프트캡으로 종료.
     // (이전엔 maxTurns+4 소프트캡이 타로 멀티카드를 [END] 전에 끊어 false fail → 제거)
     while (t.turns.length < maxCalls) {
       const ev = await nextEvent(c, t);
