@@ -16,6 +16,7 @@ import {
 import { SPREAD_INFO } from "../../lib/tarot/spreads.ts";
 import { getCard } from "../../lib/tarot/cards.ts";
 import type { Transcript } from "../types.ts";
+import { firstAnswerRange } from "../../lib/tarot/spread-facts.ts";
 
 function tx(over: Partial<Transcript>): Transcript {
   return {
@@ -171,6 +172,25 @@ test("runAssertions: 질문 마무리 2연속이면 no_consecutive_question_clos
   assert.ok(res.some((r) => r.name === "no_consecutive_question_close" && !r.pass));
 });
 
+test("runAssertions: 유저가 길게(30자 초과) 답한 뒤의 두 번째 질문은 통과 (버전 2)", () => {
+  const q = (u: string, a: string) => ({ userText: u, assistantText: a, headers: {}, status: 200, eventType: "say" as const });
+  const long = "3년째인데 요즘 팀이 바뀌면서 일이 너무 안 맞고 매일 아침이 버거워";
+  assert.ok(long.length > 30);
+  const t = tx({ turns: [q("고민", "이건 ~쪽이야. 근데 지금 몇 년차야?"), q(long, "그렇구나. 그럼 이직 생각한 계기가 뭐야?")] });
+  const res = runAssertions(t, { mustEnd: false, expectSensitiveHeader: false, skipEndAssertion: true });
+  assert.ok(res.find((r) => r.name === "no_consecutive_question_close")?.pass);
+});
+
+test("runAssertions: 세 번 연속 질문은 길게 답해도 실패 (버전 2)", () => {
+  const q = (u: string, a: string) => ({ userText: u, assistantText: a, headers: {}, status: 200, eventType: "say" as const });
+  const long = "3년째인데 요즘 팀이 바뀌면서 일이 너무 안 맞고 매일 아침이 버거워";
+  const t = tx({
+    turns: [q("고민", "이건 ~쪽이야. 몇 년차야?"), q(long, "그렇구나. 계기가 뭐야?"), q(long, "그럼 옮길 곳은 정했어?")],
+  });
+  const res = runAssertions(t, { mustEnd: false, expectSensitiveHeader: false, skipEndAssertion: true });
+  assert.ok(res.some((r) => r.name === "no_consecutive_question_close" && !r.pass));
+});
+
 test("runAssertions: 질문 사이 비질문 턴 있으면 no_consecutive_question_close 통과", () => {
   const turn = (a: string) => ({ userText: "u", assistantText: a, headers: {}, status: 200, eventType: "say" as const });
   const t = tx({
@@ -293,7 +313,8 @@ test("firstTurnLengthBelowMin: 하한 미달이면 below=true", () => {
 });
 
 test("firstTurnLengthBelowMin: 마커 제외한 글자수로 판정 (마커 길이는 하한에 안 보탬)", () => {
-  const body = "가".repeat(3900);
+  // 하한 = 화면 약속의 0.9배(spread-facts firstAnswerRange) — 정확히 하한 길이면 통과해야 한다
+  const body = "가".repeat(firstAnswerRange(7).min);
   const r = firstTurnLengthBelowMin(`[CARD:1]${body}[END]`, 7);
   assert.equal(r.below, false);
 });

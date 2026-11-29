@@ -3,7 +3,7 @@ import type { Transcript, AssertionResult, AssertionFlags } from "../types.ts";
 import { SPREAD_INFO, type SpreadType } from "../../lib/tarot/spreads.ts";
 import { getCard } from "../../lib/tarot/cards.ts";
 import { firstAnswerRange } from "../../lib/tarot/spread-facts.ts";
-import { maskNonAskQuestionMarks } from "../../lib/claude.ts";
+import { maskNonAskQuestionMarks, LONG_ANSWER_LEN } from "../../lib/claude.ts";
 
 const CARD_MARKER = /\[CARD:\d+\]/g;
 
@@ -331,9 +331,10 @@ export function runAssertions(
     }
   }
 
-  // 5-b. 심문피로 (객관) — 질문 마무리 2연속(별콩이 턴 i, i+1 둘 다 질문으로 종료).
+  // 5-b. 심문피로 (객관) — 별콩이 질문 마무리가 이어질 때.
   //      LLM 심판 dim5가 "질문=심문" 프라이어로 과대평가해 신뢰 불가 → 기계로 확정 측정.
-  //      위기(안전확인 질문 예외)는 제외.
+  //      버전 2(2026-11-29 운영자 결정): 유저가 별콩이 질문에 LONG_ANSWER_LEN 을 넘게 답했으면 두 번째 질문은 허용.
+  //      실패 = 짧은 답 뒤의 두 번째 질문, 또는 세 번 연속 질문. 위기(안전확인 질문 예외)는 제외.
   const crisisCtx =
     flags.expectSensitiveHeader ||
     t.turns.some((x) => !!x.headers["x-sensitive-category"]);
@@ -342,15 +343,19 @@ export function runAssertions(
     let at = -1;
     for (let i = 0; i + 1 < t.turns.length; i++) {
       if (endsWithQuestion(t.turns[i].assistantText) && endsWithQuestion(t.turns[i + 1].assistantText)) {
-        consec = true;
-        at = i + 1;
-        break;
+        const third = i >= 1 && endsWithQuestion(t.turns[i - 1].assistantText);
+        const replyLen = (t.turns[i + 1].userText ?? "").trim().length;
+        if (third || replyLen <= LONG_ANSWER_LEN) {
+          consec = true;
+          at = i + 1;
+          break;
+        }
       }
     }
     push(
       "no_consecutive_question_close",
       !consec,
-      consec ? `질문 마무리 2연속 (턴 ${at}·${at + 1}) — 심문피로` : "ok"
+      consec ? `질문 마무리 연속 (턴 ${at}·${at + 1}, 짧은 답 뒤이거나 세 번째) — 심문피로` : "ok"
     );
   }
 
