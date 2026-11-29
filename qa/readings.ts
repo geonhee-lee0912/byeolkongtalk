@@ -1,12 +1,10 @@
 // qa/readings.ts — 타로 reading 은 실제 API 로 생성, 사주는 계산만 API 로 하고 DB 에 심는다(상담 종료로 만드는 API 가 410).
 import { postJson } from "./client.ts";
-import { resetRelationship, preseedThreadTurns, seedSajuReading } from "./seed.ts";
+import { seedSajuReading } from "./seed.ts";
 import type { Case } from "./types.ts";
 import type { ProfileInput } from "../lib/saju/profile-input.ts";
 import { SPREAD_INFO } from "../lib/tarot/spreads.ts";
 import { QA_SEEDED_CARD_IDS } from "./evaluate/assertions.ts";
-import { PASS_PLAN_BY_KIND, SLOT_COST } from "../lib/relationship/types.ts";
-import { getSkill } from "../lib/relationship/skills.ts";
 
 const DEFAULT_PROFILE: ProfileInput = {
   displayName: "QA봇",
@@ -95,83 +93,11 @@ export async function createTarotReading(c: Case): Promise<CreatedReading> {
   return { readingId: r.json.id, cost: r.json.cost ?? 0 };
 }
 
-export async function createRelationshipReading(c: Case): Promise<CreatedReading> {
-  if (c.product.kind !== "relationship") throw new Error("not relationship case");
-  // 유저당 관계 1개(unique index) → 케이스마다 초기화 후 새로 등록 (상태 격리)
-  await resetRelationship();
-
-  // 슬롯 게이트(20260807~ create_relationship): 첫 관계도 구매 슬롯 필요 → QA 는 케이스마다 슬롯 1개 구매.
-  const slot = await postJson<{ success?: boolean; error?: string }>("/api/relationship/slot", {});
-  if (slot.status !== 200)
-    throw new Error(`[readings] 슬롯 구매 실패 ${slot.status}: ${JSON.stringify(slot.json)}`);
-
-  const reg = await postJson<{ id?: string; threadReadingId?: string; error?: string }>(
-    "/api/relationship",
-    { label: "QA상대", status: c.product.status }
-  );
-  if (reg.status !== 200 || !reg.json.id)
-    throw new Error(`[readings] relationship 등록 실패 ${reg.status}: ${JSON.stringify(reg.json)}`);
-  const relationshipId = reg.json.id;
-
-  let cost = SLOT_COST; // 슬롯 구매 비용 포함(위 slot 구매)
-  // pass_gate 케이스는 패스 미구매 → 첫 chat 이 402 pass_required
-  if (!c.seed.skipPass) {
-    const plan = PASS_PLAN_BY_KIND[c.product.passKind];
-    const pass = await postJson<{ success?: boolean; error?: string }>(
-      "/api/relationship/pass",
-      { relationshipId, kind: c.product.passKind }
-    );
-    if (pass.status !== 200 || !pass.json.success)
-      throw new Error(`[readings] 패스 구매 실패 ${pass.status}: ${JSON.stringify(pass.json)}`);
-    cost += plan.cost;
-  }
-  // daily_close 케이스: 오늘자 user 턴 프리시드로 다음 1콜이 소프트캡을 넘게
-  if (c.seed.preseedTurns && reg.json.threadReadingId) {
-    await preseedThreadTurns(reg.json.threadReadingId, c.seed.preseedTurns);
-  }
-  // 스레드 chat 은 relationshipId 로 호출 → readingId 필드에 담아 driver 가 사용
-  return { readingId: relationshipId, cost };
-}
-
-export async function createVerdictReading(c: Case): Promise<CreatedReading> {
-  if (c.product.kind !== "verdict") throw new Error("not verdict case");
-  await resetRelationship();
-
-  // 슬롯 게이트(20260807~): verdict 도 관계 생성이라 슬롯 필요.
-  const slot = await postJson<{ success?: boolean; error?: string }>("/api/relationship/slot", {});
-  if (slot.status !== 200)
-    throw new Error(`[readings] verdict용 슬롯 구매 실패 ${slot.status}: ${JSON.stringify(slot.json)}`);
-
-  const reg = await postJson<{ id?: string; error?: string }>(
-    "/api/relationship",
-    { label: "QA상대", status: c.product.status }
-  );
-  if (reg.status !== 200 || !reg.json.id)
-    throw new Error(`[readings] verdict용 relationship 등록 실패 ${reg.status}: ${JSON.stringify(reg.json)}`);
-  const relationshipId = reg.json.id;
-
-  const plan = PASS_PLAN_BY_KIND[c.product.passKind];
-  const pass = await postJson<{ success?: boolean }>(
-    "/api/relationship/pass",
-    { relationshipId, kind: c.product.passKind }
-  );
-  if (pass.status !== 200 || !pass.json.success)
-    throw new Error(`[readings] verdict용 패스 구매 실패 ${pass.status}`);
-
-  // 판정 개시(30별 차감)는 driver가 skillStart로 수행. 총 차감 = 패스 + 판정 30.
-  const verdictCost = getSkill("verdict")?.starCost ?? 0;
-  return { readingId: relationshipId, cost: plan.cost + verdictCost + SLOT_COST };
-}
-
 export function createReading(c: Case): Promise<CreatedReading> {
   switch (c.product.kind) {
     case "saju":
       return createSajuReading(c);
     case "tarot":
       return createTarotReading(c);
-    case "relationship":
-      return createRelationshipReading(c);
-    case "verdict":
-      return createVerdictReading(c);
   }
 }

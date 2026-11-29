@@ -63,7 +63,7 @@ export const SIM_FREE_RUNWAY = 3;
 export const SIM_HOOK_INTERVAL_DAYS = 7;
 
 /** 시뮬 한 판의 인형 대화 절대 상한(원가 경계, 스펙 §2 "abs-cap 재사용"). 도달 시 서버가 디브리핑을 강제(추가 인형 턴 거부).
- * 단 has_sensitive 판은 강제하지 않음(안전>원가, 스펙 §5) — chat 라우트가 simForceDebrief 로 억제. */
+ * 단 has_sensitive 판은 강제하지 않음(안전>원가, 스펙 §5). 2026-11-21 시뮬 종료 — 이걸 쓰던 대화 라우트는 지웠다(2026-11-29). */
 export const SIM_TURN_CAP = 12;
 
 /** 스킬 프리뷰 카피 — S1 콜드스타트(/relationship)와 광고 랜딩(/start?v=relationship) 공유 */
