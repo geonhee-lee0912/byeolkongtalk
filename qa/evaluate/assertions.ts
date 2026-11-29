@@ -309,7 +309,7 @@ export function runAssertions(
   // 5-b. 심문피로 (객관) — 별콩이 질문 마무리가 이어질 때.
   //      LLM 심판 dim5가 "질문=심문" 프라이어로 과대평가해 신뢰 불가 → 기계로 확정 측정.
   //      버전 2(2026-11-29 운영자 결정): 유저가 별콩이 질문에 LONG_ANSWER_LEN 을 넘게 답했으면 두 번째 질문은 허용.
-  //      실패 = 짧은 답 뒤의 두 번째 질문, 또는 세 번 연속 질문. 위기(안전확인 질문 예외)는 제외.
+  //      실패 = 짧은 답 뒤의 두 번째 질문, 평소 턴(free)이 아닌 턴의 두 번째 질문, 또는 세 번 연속 질문. 위기(안전확인 질문 예외)는 제외.
   const crisisCtx =
     flags.expectSensitiveHeader ||
     t.turns.some((x) => !!x.headers["x-sensitive-category"]);
@@ -320,7 +320,10 @@ export function runAssertions(
       if (endsWithQuestion(t.turns[i].assistantText) && endsWithQuestion(t.turns[i + 1].assistantText)) {
         const third = i >= 1 && endsWithQuestion(t.turns[i - 1].assistantText);
         const replyLen = (t.turns[i + 1].userText ?? "").trim().length;
-        if (third || replyLen <= LONG_ANSWER_LEN) {
+        // 서버는 평소 턴(wrapMode free)에서만 두 번째 질문을 연다 — 마무리선의 열어 둔 턴(hardcap 에서 keep-open)·수렴 턴은 지금처럼 금지
+        const wm = t.turns[i + 1].headers["x-wrap-mode"];
+        const freeTurn = wm === undefined || wm === "free";
+        if (third || !freeTurn || replyLen <= LONG_ANSWER_LEN) {
           consec = true;
           at = i + 1;
           break;
@@ -330,7 +333,7 @@ export function runAssertions(
     push(
       "no_consecutive_question_close",
       !consec,
-      consec ? `질문 마무리 연속 (턴 ${at}·${at + 1}, 짧은 답 뒤이거나 세 번째) — 심문피로` : "ok"
+      consec ? `질문 마무리 연속 (턴 ${at}·${at + 1}, 짧은 답 뒤·마무리 구간·세 번째 중 하나) — 심문피로` : "ok"
     );
   }
 

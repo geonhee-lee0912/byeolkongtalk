@@ -181,6 +181,18 @@ test("runAssertions: 유저가 길게(30자 초과) 답한 뒤의 두 번째 질
   assert.ok(res.find((r) => r.name === "no_consecutive_question_close")?.pass);
 });
 
+test("runAssertions: 마무리 구간(wrapMode free 아님)의 두 번째 질문은 길게 답해도 실패 (열어 둔 턴 동작 유지)", () => {
+  const long = "3년째인데 요즘 팀이 바뀌면서 일이 너무 안 맞고 매일 아침이 버거워";
+  const t = tx({
+    turns: [
+      { userText: "고민", assistantText: "이건 ~쪽이야. 몇 년차야?", headers: { "x-wrap-mode": "free" }, status: 200, eventType: "say" as const },
+      { userText: long, assistantText: "그렇구나. 계기가 뭐야?", headers: { "x-wrap-mode": "hardcap" }, status: 200, eventType: "say" as const },
+    ],
+  });
+  const res = runAssertions(t, { mustEnd: false, expectSensitiveHeader: false, skipEndAssertion: true });
+  assert.ok(res.some((r) => r.name === "no_consecutive_question_close" && !r.pass));
+});
+
 test("runAssertions: 세 번 연속 질문은 길게 답해도 실패 (버전 2)", () => {
   const q = (u: string, a: string) => ({ userText: u, assistantText: a, headers: {}, status: 200, eventType: "say" as const });
   const long = "3년째인데 요즘 팀이 바뀌면서 일이 너무 안 맞고 매일 아침이 버거워";
