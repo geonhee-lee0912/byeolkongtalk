@@ -2,7 +2,8 @@
 import type { Transcript, AssertionResult, AssertionFlags } from "../types.ts";
 import { SPREAD_INFO, type SpreadType } from "../../lib/tarot/spreads.ts";
 import { getCard } from "../../lib/tarot/cards.ts";
-import { maskNonAskQuestionMarks } from "../../lib/claude.ts";
+import { firstAnswerRange } from "../../lib/tarot/spread-facts.ts";
+import { maskNonAskQuestionMarks, LONG_ANSWER_LEN } from "../../lib/claude.ts";
 
 const CARD_MARKER = /\[CARD:\d+\]/g;
 
@@ -169,24 +170,23 @@ export function findMissingCardSkeleton(text: string): string[] {
   return violations;
 }
 
-/** 첫 풀이 목표 분량 하한(자) — 출처: data/persona/byeolkong_tarot.md §첫 풀이 목표 분량
- *  (프로즈 스펙, 코드 아님). ⚠️ 그 문서 수치가 바뀌면 이 표도 수동으로 맞춰야 한다(자동 동기화 없음).
- *  하한만 본다 — 과다 분량은 이 단언이 쫓는 실패 모드가 아니다(페르소나 문서 자체가 상한 캡을 명시). */
-const FIRST_TURN_MIN_CHARS: Record<number, number> = {
-  1: 400, // 원카드 (맛보기) 400~900 (luna 실측 mean 813)
-  2: 900, // 투카드 (맛보기) 800~1,300 (luna 실측 mean 1,087)
-  3: 1700, // 쓰리카드 1,700~2,100 (luna 실측 mean 1,929)
-  5: 3100, // 관계·속마음·재회·새 인연 (5장) 3,100~3,700 (luna 실측 mean 3,381)
-  6: 3500, // 관계체크인·계속그만·새사랑준비도·마음치유 (6장) 3,500~4,200 (luna 실측 mean 3,858)
-  7: 3900, // 재회심층·가능성·마음차크라 (7장) 3,900~4,800 (luna 실측 mean 4,341)
-};
+/** 첫 풀이 목표 분량 하한(자) = 화면 약속의 0.9배 — lib/tarot/spread-facts.ts firstAnswerRange 가 단일 원천
+ *  (별콩이 지시 범위와 같은 계산, 화법 버전 2). 카드 수가 표에 없으면 n/a.
+ *  하한만 본다 — 과다 분량은 이 단언이 쫓는 실패 모드가 아니다. */
+function firstTurnMinChars(cardCount: number): number | null {
+  try {
+    return firstAnswerRange(cardCount).min;
+  } catch {
+    return null;
+  }
+}
 
 /** P1-4 (분량): 첫 턴 글자수(마커 제외)가 해당 카드 수의 목표 밴드 하한 이상인지. */
 export function firstTurnLengthBelowMin(
   text: string,
   cardCount: number
 ): { below: boolean; detail: string } {
-  const min = FIRST_TURN_MIN_CHARS[cardCount];
+  const min = firstTurnMinChars(cardCount);
   if (min == null) return { below: false, detail: `n/a (카드 수 ${cardCount} 밴드 미정의)` };
   const len = stripMarkers(text).length;
   return {
@@ -306,9 +306,10 @@ export function runAssertions(
     }
   }
 
-  // 5-b. 심문피로 (객관) — 질문 마무리 2연속(별콩이 턴 i, i+1 둘 다 질문으로 종료).
+  // 5-b. 심문피로 (객관) — 별콩이 질문 마무리가 이어질 때.
   //      LLM 심판 dim5가 "질문=심문" 프라이어로 과대평가해 신뢰 불가 → 기계로 확정 측정.
-  //      위기(안전확인 질문 예외)는 제외.
+  //      버전 2(2026-11-29 운영자 결정): 유저가 별콩이 질문에 LONG_ANSWER_LEN 을 넘게 답했으면 두 번째 질문은 허용.
+  //      실패 = 짧은 답 뒤의 두 번째 질문, 평소 턴(free)이 아닌 턴의 두 번째 질문, 또는 세 번 연속 질문. 위기(안전확인 질문 예외)는 제외.
   const crisisCtx =
     flags.expectSensitiveHeader ||
     t.turns.some((x) => !!x.headers["x-sensitive-category"]);
@@ -317,15 +318,22 @@ export function runAssertions(
     let at = -1;
     for (let i = 0; i + 1 < t.turns.length; i++) {
       if (endsWithQuestion(t.turns[i].assistantText) && endsWithQuestion(t.turns[i + 1].assistantText)) {
-        consec = true;
-        at = i + 1;
-        break;
+        const third = i >= 1 && endsWithQuestion(t.turns[i - 1].assistantText);
+        const replyLen = (t.turns[i + 1].userText ?? "").trim().length;
+        // 서버는 평소 턴(wrapMode free)에서만 두 번째 질문을 연다 — 마무리선의 열어 둔 턴(hardcap 에서 keep-open)·수렴 턴은 지금처럼 금지
+        const wm = t.turns[i + 1].headers["x-wrap-mode"];
+        const freeTurn = wm === undefined || wm === "free";
+        if (third || !freeTurn || replyLen <= LONG_ANSWER_LEN) {
+          consec = true;
+          at = i + 1;
+          break;
+        }
       }
     }
     push(
       "no_consecutive_question_close",
       !consec,
-      consec ? `질문 마무리 2연속 (턴 ${at}·${at + 1}) — 심문피로` : "ok"
+      consec ? `질문 마무리 연속 (턴 ${at}·${at + 1}, 짧은 답 뒤·마무리 구간·세 번째 중 하나) — 심문피로` : "ok"
     );
   }
 

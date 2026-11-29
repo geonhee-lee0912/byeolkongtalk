@@ -8,6 +8,30 @@ import { WRAP_THRESHOLDS } from "./constants.ts";
  *  2026-10-25 재확인(9/1~ 새 리딩): 1장 812 · 2장 1,208 · 3장 2,044 · 5장 3,101~3,606 · 6장 3,840(1건) · 7장 4,707~4,748 — 표 그대로. */
 const FIRST_ANSWER_CHARS: Record<number, number> = { 1: 800, 2: 1200, 3: 2000, 5: 3500, 6: 3800, 7: 4700 };
 
+/**
+ * 별콩이에게 주는 첫 풀이 분량 범위 = 화면 약속 ±10% (운영자 결정 2026-11-29, 화법 버전 2).
+ * 페르소나에 숫자를 손으로 적지 않고 여기서 계산한다 — 화면 약속을 바꾸면 별콩이 지시·QA 하한이 같이 따라간다.
+ */
+export function firstAnswerRange(cardCount: number): { min: number; max: number } {
+  const promised = FIRST_ANSWER_CHARS[cardCount];
+  if (promised == null) throw new Error(`첫 풀이 분량 약속이 없는 카드 수: ${cardCount}`);
+  return { min: Math.round(promised * 0.9), max: Math.round(promised * 1.1) };
+}
+
+const CARD_COUNT_NAME: Record<number, string> = { 1: "원카드", 2: "투카드", 3: "쓰리카드", 5: "5장", 6: "6장", 7: "7장" };
+
+/**
+ * 타로 페르소나(정적 프롬프트) 끝에 붙는 [첫 풀이 분량] 표. 상수에서만 만들어 턴마다 같은 문자열 —
+ * 프롬프트 캐시 계약(staticPart 불변)을 지킨다.
+ */
+export function firstAnswerRangeTable(): string {
+  const parts = Object.keys(CARD_COUNT_NAME).map(Number).map((n) => {
+    const { min, max } = firstAnswerRange(n);
+    return `${CARD_COUNT_NAME[n]} ${min.toLocaleString("ko-KR")}~${max.toLocaleString("ko-KR")}자`;
+  });
+  return `[첫 풀이 분량] (첫 풀이 한 개의 글자 수 — 마커 제외) ${parts.join(" · ")}`;
+}
+
 /** "~1,200자" — 첫 답 하나의 길이(대화 전체 분량이 아니다). 카드 수가 표에 없으면 던진다 */
 export function firstAnswerChars(spreadType: SpreadType): string {
   return `~${FIRST_ANSWER_CHARS[SPREAD_INFO[spreadType].cardCount].toLocaleString("ko-KR")}자`;
