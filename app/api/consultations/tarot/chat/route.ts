@@ -25,6 +25,7 @@ import {
   isClarifierCandidate,
   shouldKeepOpen,
   capTurnCloseBeforeAbsCap,
+  capTurnCloseForClarifierOffer,
   finalizeAssistantText,
   createEndMarkerFilter,
 } from "@/lib/tarot/inchat-offer";
@@ -243,7 +244,7 @@ export async function POST(request: NextRequest) {
   const keepOpenSignals = keepOpenTurn
     ? computeTurnSignals(pastMessages ?? [], lastMessage.content, { wrapMode: "free", ...signalCtx, keepOpenTurn: true })
     : null;
-  const turnSignals = keepOpenSignals
+  const signalsBeforeOffer = keepOpenSignals
     ? {
         ...keepOpenSignals,
         turnClose: capTurnCloseBeforeAbsCap(keepOpenSignals.turnClose, { keepOpenTurn, assistantTurnsSoFar, effAbsTurnCap }),
@@ -260,8 +261,13 @@ export async function POST(request: NextRequest) {
       .filter((m) => m.role === "assistant")
       .map((m) => m.content as string),
     userAsking: userTurn.asking,
-    userShortStreak: turnSignals.userShortStreak === true,
+    userShortStreak: signalsBeforeOffer.userShortStreak === true,
   });
+  // '카드 한 장 더' 후보 턴은 질문(ask) 대신 여지(invite)로 닫는다 — 두 지시가 부딪히면 모델이 질문을 골라 제안을 빼먹는다(lib/tarot/inchat-offer.ts)
+  const turnSignals = {
+    ...signalsBeforeOffer,
+    turnClose: capTurnCloseForClarifierOffer(signalsBeforeOffer.turnClose, clarifierCandidate),
+  };
 
   const systemMessage = buildTarotSystemMessage({
     spreadType,

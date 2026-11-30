@@ -92,6 +92,20 @@ export function capTurnCloseBeforeAbsCap(
   return i.keepOpenTurn && nextTurnIsForcedClose && (turnClose === "ask" || turnClose === "invite") ? "settle" : turnClose;
 }
 
+/**
+ * '카드 한 장 더' 판단 지시가 붙는 후보 턴에서는 턴 마무리 `질문`(ask)을 `여지`(invite)로 낮춘다.
+ * 같은 턴에 "질문으로 닫아"와 "제안 한 문장으로 끝, 질문 덧붙이지 마"가 함께 가면 모델이 질문을 골라 제안을 빼먹는다 —
+ * 2026-11-30 운영 판독: 후보 턴 중 ask 턴만 11-23 배포 뒤 제안이 급감했고(버전 2 에선 거의 0), invite 턴은 그대로였다(숫자는 회사 저장소).
+ * 후보를 고르는 조건(isClarifierCandidate)은 그대로 두고 그 턴의 마무리 모양만 바꾼다. invite·settle·미정은 그대로.
+ * 프롬프트와 저장되는 messages.turn_close 가 같은 값을 쓰도록 호출부는 turnSignals 자체를 이 결과로 만든다.
+ */
+export function capTurnCloseForClarifierOffer(
+  turnClose: TurnCloseLike | undefined,
+  clarifierCandidate: boolean,
+): TurnCloseLike | undefined {
+  return clarifierCandidate && turnClose === "ask" ? "invite" : turnClose;
+}
+
 // '카드 한 장' 은 넣지 않는다 — 마무리 인사("카드 한 장으로 다 풀리진 않지만")·평범한 문장에 걸려
 // 제안 없는 칩이 붙는다(prod 표본 25건 중 제안 1건, 2026-10-04). spec §3-5 ③
 const OFFER_PHRASE_RE = /한\s*장\s*(?:을\s*)?더/;
