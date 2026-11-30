@@ -8,7 +8,6 @@ import {
   createEndMarkerFilter,
   finalizeAssistantText,
   capTurnCloseBeforeAbsCap,
-  capTurnCloseForClarifierOffer,
   type KeepOpenInput,
 } from "./inchat-offer.ts";
 import { tarotEndState, type ReopenReadingRow } from "./reopen.ts";
@@ -542,20 +541,4 @@ test("capTurnCloseBeforeAbsCap — ⑥ 턴(별콩이가 질문한 직후의 답 
   assert.equal(capTurnCloseBeforeAbsCap(signals.turnClose, { keepOpenTurn: true, assistantTurnsSoFar: 10, effAbsTurnCap: eff.absTurnCap }), "settle");
   // 같은 신호가 abs−2 의 열어 둔 턴이면 그대로 invite
   assert.equal(capTurnCloseBeforeAbsCap(signals.turnClose, { keepOpenTurn: true, assistantTurnsSoFar: 9, effAbsTurnCap: eff.absTurnCap }), "invite");
-});
-
-// ── '카드 한 장 더' 후보 턴의 마무리 — 질문 지시와 제안 지시가 부딪히지 않게 ask 만 invite 로 (2026-11-30 운영 판독) ──
-test("capTurnCloseForClarifierOffer — 후보 턴의 ask 는 invite 로 낮춘다", () => {
-  assert.equal(capTurnCloseForClarifierOffer("ask", true), "invite");
-});
-
-test("capTurnCloseForClarifierOffer — 후보 턴이어도 invite·settle·미정은 그대로", () => {
-  assert.equal(capTurnCloseForClarifierOffer("invite", true), "invite");
-  assert.equal(capTurnCloseForClarifierOffer("settle", true), "settle");
-  assert.equal(capTurnCloseForClarifierOffer(undefined, true), undefined);
-});
-
-test("capTurnCloseForClarifierOffer — 후보가 아닌 턴은 ask 그대로(첫 풀이·지친 신호 등은 손대지 않는다)", () => {
-  assert.equal(capTurnCloseForClarifierOffer("ask", false), "ask");
-  assert.equal(capTurnCloseForClarifierOffer("invite", false), "invite");
 });

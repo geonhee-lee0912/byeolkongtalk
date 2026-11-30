@@ -73,8 +73,8 @@ test("buildTarotSystemMessage — 자연 마무리선 + keepOpen 이면 대화 �
 
 test("buildTarotSystemMessage — clarifierCandidate 일 때만 '한 장 더' 판단 지시", () => {
   const c = { ...ctxBase, assistantTurnsSoFar: 2, cumulativeAssistantChars: 1500 };
-  assert.ok(buildTarotSystemMessage({ ...c, clarifierCandidate: true }).dynamicPart.includes("## 이번 턴: '카드 한 장 더' 제안"));
-  assert.ok(!buildTarotSystemMessage({ ...c, clarifierCandidate: false }).dynamicPart.includes("## 이번 턴: '카드 한 장 더' 제안"));
+  assert.ok(buildTarotSystemMessage({ ...c, clarifierCandidate: true }).dynamicPart.includes("'카드 한 장 더' 제안 판단"));
+  assert.ok(!buildTarotSystemMessage({ ...c, clarifierCandidate: false }).dynamicPart.includes("'카드 한 장 더' 제안 판단"));
 });
 
 // ── keep-open · '한 장 더' 지시의 우선순위와 빌더 방어 게이트 (spec 2026-10-04 §3-3·§3-5) ──
@@ -82,7 +82,7 @@ test("buildTarotSystemMessage — clarifierCandidate 일 때만 '한 장 더' �
 const KEEP_OPEN_HEAD = "## 대화 열어 두기";
 const MUST_CLOSE_HEAD = "마무리 의무"; // absHardcapGuide — forceEnd·절대 턴캡
 const CRISIS_HEAD = "위기 시그널 감지"; // CRISIS_STAY_GUIDE
-const CLARIFIER_HEAD = "## 이번 턴: '카드 한 장 더' 제안";
+const CLARIFIER_HEAD = "'카드 한 장 더' 제안 판단";
 
 type Ctx = Parameters<typeof buildTarotSystemMessage>[0];
 const dyn = (ctx: Ctx) => buildTarotSystemMessage(ctx).dynamicPart;
