@@ -37,9 +37,18 @@ const CARD_DRAW_REQUEST_RE =
 // 보조 카드 구매 직후 클라가 보내는 문구("방금 보조 카드로 …를 더 뽑았어")는 요청이 아니다 — 라우트도 synthetic 판정으로 한 번 더 거른다.
 const SYNTHETIC_PREFIX_RE = /^방금 보조 카드로/;
 
+// 걸린 동사(뽑·펼·볼·봐) 바로 앞뒤가 거절·과거면 요청이 아니다 — "더 뽑지 말고", "더 뽑고 싶지 않아", "더 뽑았는데", "그만 뽑을래", "더 볼 필요 없어".
+const NEGATED_BEFORE_RE = /(안|못|그만)\s*$/;
+const NEGATED_AFTER_RE = /^(지\s*(마|말|않)|기\s*(싫|말)|고\s*싶지|았|었|\S{0,2}\s*필요\s*없)/;
+
 export function isCardDrawRequest(text: string): boolean {
   const t = text.trim();
-  return !SYNTHETIC_PREFIX_RE.test(t) && CARD_DRAW_REQUEST_RE.test(t);
+  if (SYNTHETIC_PREFIX_RE.test(t)) return false;
+  for (const m of t.matchAll(new RegExp(CARD_DRAW_REQUEST_RE.source, "g"))) {
+    const verb = m.index + m[0].search(/[뽑펼볼봐]/);
+    if (!NEGATED_BEFORE_RE.test(t.slice(0, verb)) && !NEGATED_AFTER_RE.test(t.slice(verb + 1))) return true;
+  }
+  return false;
 }
 
 /** 서버가 고르는 '한 장 더' 후보 턴 — 최종 제안 여부는 별콩이가 기준을 보고 정한다 */

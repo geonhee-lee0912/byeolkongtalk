@@ -575,6 +575,22 @@ test("isCardDrawRequest — 지난 일·남의 일·카드 뜻 질문·구매 �
   }
 });
 
+test("isCardDrawRequest — 더 뽑기를 거절·지난 일로 말하면 요청이 아니다(Codex #111)", () => {
+  for (const s of [
+    "카드 더 뽑지 말고 지금 카드로 설명해줘",
+    "카드는 더 뽑고 싶지 않아",
+    "아까 더 뽑았는데 똑같더라",
+    "그만 뽑을래",
+    "더 안 뽑을래",
+    "한 장 더 볼 필요 없어",
+    "더 뽑을 필요 없어",
+  ]) {
+    assert.equal(isCardDrawRequest(s), false, s);
+  }
+  // 거절·과거 뒤에 진짜 요청이 이어지면 요청이다
+  assert.equal(isCardDrawRequest("아까 더 뽑았는데 한 장 더 뽑을래"), true);
+});
+
 test("손님이 먼저 카드를 청하면 — 지친 신호·대화당 1회·질문 여부와 무관하게 후보", () => {
   const req = { ...base, userRequestsCard: true };
   assert.equal(isClarifierCandidate({ ...req, userShortStreak: true, userAsking: false }), true);
