@@ -25,6 +25,21 @@ export interface ClarifierCandidateInput {
    * 코어 페르소나가 지친 신호로 보는 구간이라 이때는 유료 카드를 권하지 않는다(사용자 결정 2026-10-04).
    */
   userShortStreak: boolean;
+  /** isCardDrawRequest(이번 유저 말) — 손님이 먼저 카드를 더 뽑고 싶다고 했다 */
+  userRequestsCard?: boolean;
+}
+
+// 손님이 먼저 카드를 더 뽑고 싶다고 하는 말 — "카드 한 장 더 뽑을래"·"12월 인연운 뽑아줘"·"카드로 뽑을 수 있을까"·"어케 뽑니".
+// 2026-12-04 운영 대화 판독: 이런 말에 별콩이가 "카드를 섞어 뽑고 이름을 알려줘"(실물 덱 안내)로 답해 결제하려던 손님을 놓쳤다.
+// 지난 일("세 장 뽑았잖아")·남의 일("뽑아줬어"·"뽑혔어")은 안 걸리게 요청·의향 꼴만 본다.
+const CARD_DRAW_REQUEST_RE =
+  /(뽑을래|뽑고\s*싶|뽑아\s*(줘|줄래|볼래|봐도|도\s*돼)|뽑을\s*수\s*있|더\s*뽑|어(떻게|케)\s*뽑|(한\s*장|하나)\s*만?\s*더\s*(펼|볼|봐)|더\s*펼쳐)/;
+// 보조 카드 구매 직후 클라가 보내는 문구("방금 보조 카드로 …를 더 뽑았어")는 요청이 아니다 — 라우트도 synthetic 판정으로 한 번 더 거른다.
+const SYNTHETIC_PREFIX_RE = /^방금 보조 카드로/;
+
+export function isCardDrawRequest(text: string): boolean {
+  const t = text.trim();
+  return !SYNTHETIC_PREFIX_RE.test(t) && CARD_DRAW_REQUEST_RE.test(t);
 }
 
 /** 서버가 고르는 '한 장 더' 후보 턴 — 최종 제안 여부는 별콩이가 기준을 보고 정한다 */
@@ -32,8 +47,11 @@ export function isClarifierCandidate(i: ClarifierCandidateInput): boolean {
   if (i.assistantTurnsSoFar < 1) return false; // 첫 풀이 턴
   if (i.wrapMode !== "free") return false; // 정리·마무리 구간
   if (i.crisisActive || i.forceEnd) return false;
-  if (i.userShortStreak) return false; // 지친 신호 — 결제 제안 X
-  if (i.clarifierCount > 0) return false; // 이미 보조 카드 구매
+  // 지친 신호 — 결제 제안 X. 단 손님이 먼저 카드를 청했으면 지친 게 아니다
+  if (i.userShortStreak && !i.userRequestsCard) return false;
+  if (i.clarifierCount > 0) return false; // 이미 보조 카드 구매 — 화면이 두 번째 구매를 못 띄운다
+  // 손님이 먼저 원하면 대화당 1회·질문 여부와 무관하게 연다(먼저 권하는 빈도는 그대로 — 운영자 2026-11-30)
+  if (i.userRequestsCard) return true;
   if (i.pastAssistantTexts.some(hasClarifierMarker)) return false; // 대화당 1회
   return i.userAsking;
 }
