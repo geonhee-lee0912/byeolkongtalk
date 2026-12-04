@@ -773,6 +773,15 @@ const TAROT_FIRST_TURN_GUIDE = `\n\n## 첫 턴 가이드\n\n타로 첫 풀이야
 const TAROT_KEEP_OPEN_GUIDE = `\n\n## 대화 열어 두기 (유저가 아직 이야기 중)\n\n유저가 방금 질문·답·요청(또는 새 고민)을 건넸어. **이번 턴은 그 말에 먼저 충실히 답하고, 대화는 열어 둬.**\n- [END] 마커 금지(정리 요청이 와도 이번 턴은 요약까지만, [END] 없이). 작별 인사·"오늘은 여기까지"·"또 와" 같은 닫는 말 금지.\n- 새 주제를 먼저 꺼내지는 말고, 마무리 방식은 아래 \`턴 마무리 상태\`대로.`;
 
 // 2026-10-04 (spec §3-5) — 서버가 고른 후보 턴에만 붙는다. 최종 제안 여부는 아래 기준으로 별콩이가 판단.
+// 2026-11-30 운영 대화 판독 — 손님이 같은 걱정을 모양만 바꿔 되물으면 별콩이가 같은 행동 조언을 처음부터 다시 풀었다.
+// 코어(정적·캐시) 규칙 한 줄로는 실제 답이 안 바뀌어서(재생으로 확인) 턴마다 붙는 동적 지시로 둔다. 셋째 답부터 · 위기·마무리 턴 제외(그때는 핵심을 다시 짚는 게 맞다).
+const TAROT_NO_REPEAT_GUIDE = `
+
+## 이번 턴: 앞에서 한 말 되풀이 금지
+
+- 앞 답에서 이미 자세히 한 행동 조언(연락 멈추기·재촉하지 않기·행동을 보고 판단하기 같은)과 카드 풀이는 다시 풀어 설명하지 마. 꼭 필요하면 한 줄로만.
+- 손님이 같은 걱정을 모양만 바꿔 다시 물었으면 같은 매듭이라고 짧게 이어 받고, 이번 답의 중심은 **아직 안 한 말 하나**로: 카드에서 아직 안 쓴 디테일, 새로 해볼 행동, 아니면 그 걱정 밑에 있는 마음.`;
+
 const TAROT_CLARIFIER_OFFER_GUIDE = `\n\n## 이번 턴: '카드 한 장 더' 제안 판단\n\n- 펼친 카드로 답할 수 있는 질문(카드 뜻 재질문, 이미 나온 흐름 확인)이면 **제안하지 마**.\n- 같은 고민의 새 측면(그 사람 속마음·행동·연락, 시기, 두 선택지 비교, 카드끼리 엇갈리는 지점)을 물었으면: 펼친 카드로 먼저 방향 있는 답 → '카드 한 장 더 펼치면 이 부분이 더 보이고, 지금 얘기를 이어가도 된다'는 뜻의 평서문 한 문장으로 끝(질문 덧붙이지 마 — \`턴 마무리 상태\`가 \`질문\`이어도) → **맨 끝에 [RECO:tarot:clarifier] 마커를 단독 줄로**. 제안하지 않는 턴은 \`턴 마무리 상태\`대로.\n- 별·가격·결제 언급 금지, 불안을 자극해서 권하지 마. 이 대화에서 이미 제안했다면 다시 하지 마.`;
 
 // fresh 이어가기(새 카드 전체 재추첨, 정가 결제 — /api/readings/continue 의 tarot_fresh_uses_draw_flow
@@ -852,7 +861,7 @@ export function buildTarotSystemMessage(ctx: TarotReadingContext): {
 ${formatDrawnCardsBlock(ctx.drawnCards)}
 
 ---
-${emotionBlock}${firstTurnGuide}${wrapGuide}${ctx.crisisActive || keepOpenSelected ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.clarifierCandidate && !ctx.crisisActive && !ctx.forceEnd && mode === "free" && ctx.turnSignals?.turnClose !== "settle" ? TAROT_CLARIFIER_OFFER_GUIDE : ""}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "카드") : ""}`;
+${emotionBlock}${firstTurnGuide}${wrapGuide}${ctx.crisisActive || keepOpenSelected ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.assistantTurnsSoFar >= 2 && !ctx.crisisActive && !ctx.forceEnd && mode !== "hardcap" ? TAROT_NO_REPEAT_GUIDE : ""}${ctx.clarifierCandidate && !ctx.crisisActive && !ctx.forceEnd && mode === "free" && ctx.turnSignals?.turnClose !== "settle" ? TAROT_CLARIFIER_OFFER_GUIDE : ""}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "카드") : ""}`;
 
   return { staticPart, dynamicPart };
 }
