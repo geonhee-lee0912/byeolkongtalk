@@ -700,6 +700,12 @@ export interface TarotReadingContext {
    */
   clarifierCandidate?: boolean;
   /**
+   * 손님이 먼저 카드를 더 뽑고 싶다고 한 턴(isCardDrawRequest) — 라우트가 고른다.
+   * "offer" = 이 대화에서 한 장 더를 열 수 있음(clarifierCandidate 와 같이 온다) · "redirect" = 못 엶(이미 한 장 더를 샀거나 자유 구간 밖).
+   * 위기·forceEnd 에는 진다.
+   */
+  cardRequest?: "offer" | "redirect";
+  /**
    * 보조 카드로 다시 연 직후 카드 풀이 턴 — 모드와 무관하게 열어 두기 가이드 (사용자 결정 2026-10-04 ⑦). 위기·forceEnd·강제 종료선에는 진다.
    * 연장(③)을 산 리딩은 이 턴이 abs−1(마지막 수렴 턴)이라 유료 카드 풀이가 짧은 정리 톤·출구 문구로 얇아진다 — 그걸 막는다. 라우트가 고른다(isClarifierReopenTurn + 유저 말이 구매 직후 synthetic 메시지).
    */
@@ -784,6 +790,22 @@ const TAROT_NO_REPEAT_GUIDE = `
 
 const TAROT_CLARIFIER_OFFER_GUIDE = `\n\n## 이번 턴: '카드 한 장 더' 제안 판단\n\n- 펼친 카드로 답할 수 있는 질문(카드 뜻 재질문, 이미 나온 흐름 확인)이면 **제안하지 마**.\n- 같은 고민의 새 측면(그 사람 속마음·행동·연락, 시기, 두 선택지 비교, 카드끼리 엇갈리는 지점)을 물었으면: 펼친 카드로 먼저 방향 있는 답 → '카드 한 장 더 펼치면 이 부분이 더 보이고, 지금 얘기를 이어가도 된다'는 뜻의 평서문 한 문장으로 끝(질문 덧붙이지 마 — \`턴 마무리 상태\`가 \`질문\`이어도) → **맨 끝에 [RECO:tarot:clarifier] 마커를 단독 줄로**. 제안하지 않는 턴은 \`턴 마무리 상태\`대로.\n- 별·가격·결제 언급 금지, 불안을 자극해서 권하지 마. 이 대화에서 이미 제안했다면 다시 하지 마.`;
 
+// 2026-12-04 운영 대화 판독 — 손님이 먼저 "카드 한 장 더 뽑을래"라고 하면 별콩이가 실물 덱 안내("섞어서 뽑고 이름을 알려줘")로 답했다.
+// 손님이 청한 턴에만 붙는다(라우트 isCardDrawRequest). 먼저 권하는 빈도(위 제안 판단 지시)는 그대로다.
+const TAROT_CARD_REQUEST_OFFER_GUIDE = `
+
+## 이번 턴: 손님이 카드를 더 뽑고 싶어 해
+
+- 손님이 먼저 카드를 더 펼쳐 보고 싶다고 했어. 길게 풀지 말고, 더 보고 싶은 그 부분을 한두 문장으로 받은 뒤 '카드 한 장 더 펼쳐서 같이 보자'는 뜻의 평서문으로 끝 → **맨 끝에 [RECO:tarot:clarifier] 마커를 단독 줄로**(화면에 뽑기 카드가 떠). \`턴 마무리 상태\`보다 이 지시가 먼저야.
+- 실물 카드를 뽑으라거나 카드 이름·방향을 알려 달라고 하지 마. 별·가격·결제 언급 금지.`;
+
+const TAROT_CARD_REQUEST_REDIRECT_GUIDE = `
+
+## 이번 턴: 손님이 카드를 더 뽑고 싶어 해 (이 대화에선 더 못 펼침)
+
+- 이 대화에서는 카드를 더 펼칠 수 없어. 실물 카드를 뽑으라거나 카드 이름·방향을 알려 달라고 하지 마.
+- 펼친 카드로 답할 수 있는 건 먼저 답하고, 새 카드로 보고 싶으면 상담을 마무리한 뒤 결과 화면의 '이 고민으로 카드 다시 뽑기'로(다른 고민이면 새 상담에서) 펼칠 수 있다고 한 문장으로 알려 줘. 마커 없음. 새로 뽑으면 이 대화는 이어지지 않으니 기억하고 있겠다고 말하지 마.`;
+
 // fresh 이어가기(새 카드 전체 재추첨, 정가 결제 — /api/readings/continue 의 tarot_fresh_uses_draw_flow
 // 로 인해 실제로는 /api/consultations/tarot 드로우 플로우를 거쳐 여기로 들어옴)는 짧은 이어가기 가이드가 아니라
 // 정규 첫 턴 가이드(스프레드 흐름+마커 규칙+골격)를 그대로 쓰고, 맥락 연결구만 앞에 붙인다.
@@ -861,7 +883,7 @@ export function buildTarotSystemMessage(ctx: TarotReadingContext): {
 ${formatDrawnCardsBlock(ctx.drawnCards)}
 
 ---
-${emotionBlock}${firstTurnGuide}${wrapGuide}${ctx.crisisActive || keepOpenSelected ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.assistantTurnsSoFar >= 2 && !ctx.crisisActive && !ctx.forceEnd && mode !== "hardcap" ? TAROT_NO_REPEAT_GUIDE : ""}${ctx.clarifierCandidate && !ctx.crisisActive && !ctx.forceEnd && mode === "free" && ctx.turnSignals?.turnClose !== "settle" ? TAROT_CLARIFIER_OFFER_GUIDE : ""}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "카드") : ""}`;
+${emotionBlock}${firstTurnGuide}${wrapGuide}${ctx.crisisActive || keepOpenSelected ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.assistantTurnsSoFar >= 2 && !ctx.crisisActive && !ctx.forceEnd && mode !== "hardcap" ? TAROT_NO_REPEAT_GUIDE : ""}${ctx.crisisActive || ctx.forceEnd ? "" : ctx.cardRequest === "offer" && ctx.clarifierCandidate && mode === "free" ? TAROT_CARD_REQUEST_OFFER_GUIDE : ctx.cardRequest ? TAROT_CARD_REQUEST_REDIRECT_GUIDE : ctx.clarifierCandidate && mode === "free" && ctx.turnSignals?.turnClose !== "settle" ? TAROT_CLARIFIER_OFFER_GUIDE : ""}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "카드") : ""}`;
 
   return { staticPart, dynamicPart };
 }
