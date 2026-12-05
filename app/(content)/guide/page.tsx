@@ -4,6 +4,7 @@ import tagContent from "@/data/seo/tag-content.json";
 import spreadContent from "@/data/seo/spread-content.json";
 import cardContent from "@/data/seo/card-content.json";
 import { contentMetadata } from "@/lib/seo/metadata";
+import { QUESTIONS } from "@/lib/seo/questions";
 
 export const metadata = contentMetadata({
   title: "별콩이의 타로 가이드 — 고민별 타로·스프레드·무료 카드",
@@ -44,6 +45,8 @@ export default function GuideHome() {
       show: Object.keys(CARDS).length > 0,
     },
   ].filter((h) => h.show);
+  // 고민 글 — 최신순. 0편이면 절 자체를 숨긴다(빈 목록은 thin page)
+  const questions = Object.entries(QUESTIONS).sort(([, a], [, b]) => b.publishedAt.localeCompare(a.publishedAt));
 
   return (
     <div>
@@ -86,6 +89,22 @@ export default function GuideHome() {
           </Link>
         ))}
       </div>
+
+      {questions.length > 0 && (
+        <>
+          <h2 className="text-15 font-bold text-eye-purple mt-6 mb-3">
+            고민별로 읽기
+          </h2>
+          <div className="flex flex-col gap-2.5">
+            {questions.map(([slug, q]) => (
+              <Link key={slug} href={`/guide/q/${slug}`} className="card transition">
+                <p className="text-14 font-bold text-eye-purple break-keep">{q.title}</p>
+                <p className="text-12 text-text-light mt-0.5 line-clamp-1">{q.answer}</p>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       <h2 className="text-15 font-bold text-eye-purple mt-6 mb-3">
         고민별 타로 가이드

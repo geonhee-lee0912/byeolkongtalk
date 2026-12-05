@@ -1,0 +1,109 @@
+// 지난주 콘텐츠 성과 한 장 — 매체마다 따로 부르고, 실패한 매체는 그 줄만 표시한다.
+// 실행: <env 올린 셸> node --import tsx scripts/content/weekly-report.ts  → content-assets/reports/<주>.md
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import type { SearchRow } from "./sources/search-console.ts";
+import type { ReelStat } from "./sources/instagram.ts";
+import type { ShortStat } from "./sources/youtube.ts";
+import { readEnv } from "./creds.ts";
+
+type Landing = { source: string; landing: string; people: number; logged_in: number; read_after: number };
+type Key = "gsc" | "instagram" | "youtube" | "landings";
+export type ReportInput = { week: string; sources: Partial<Record<Key, unknown>>; errors: Partial<Record<Key, string>> };
+
+const LABEL: Record<Key, string> = { gsc: "서치콘솔", instagram: "인스타", youtube: "유튜브", landings: "우리 DB" };
+
+function section(title: string, key: Key, input: ReportInput, body: (data: unknown) => string): string {
+  const err = input.errors[key];
+  const data = input.sources[key];
+  const content = err ? `${LABEL[key]}: ${err}` : data === undefined ? "연결 안 됨" : body(data);
+  return `## ${title}\n\n${content}\n`;
+}
+
+const cell = (s: string | number) => String(s).replace(/\|/g, "/");
+const table = (head: string[], rows: (string | number)[][]) =>
+  rows.length === 0
+    ? "(없음)"
+    : [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n");
+
+export function buildReport(input: ReportInput): string {
+  const parts = [`# 콘텐츠 주간 리포트 — ${input.week} 주\n`];
+  parts.push(
+    section("사이트(콘텐츠로 처음 온 사람)", "landings", input, (d) =>
+      table(["출처", "처음 온 곳", "사람", "로그인", "리딩"], (d as Landing[]).map((l) => [l.source, l.landing, l.people, l.logged_in, l.read_after])),
+    ),
+  );
+  parts.push(
+    section("검색", "gsc", input, (d) =>
+      table(
+        ["검색어", "페이지", "클릭", "노출", "순위"],
+        [...(d as SearchRow[])]
+          .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+          .slice(0, 20)
+          .map((r) => [r.query, r.page.replace(/^https?:\/\/[^/]+/, ""), r.clicks, r.impressions, r.position.toFixed(1)]),
+      ),
+    ),
+  );
+  parts.push(
+    section("인스타 릴스", "instagram", input, (d) =>
+      table(
+        ["올린 때", "도달", "조회", "저장", "공유", "평균 시청(ms)", "링크"],
+        (d as ReelStat[]).map((r) => [r.timestamp.slice(0, 10), r.metrics.reach ?? "-", r.metrics.views ?? "-", r.metrics.saved ?? "-", r.metrics.shares ?? "-", r.metrics.ig_reels_avg_watch_time ?? "-", r.permalink]),
+      ),
+    ),
+  );
+  parts.push(
+    section("유튜브 쇼츠", "youtube", input, (d) =>
+      table(
+        ["영상", "조회", "참여 조회", "평균 시청(초)", "좋아요", "공유"],
+        (d as ShortStat[]).map((s) => [s.videoId, s.views, s.engagedViews, s.avgViewDurationSec, s.likes, s.shares]),
+      ),
+    ),
+  );
+  return parts.join("\n");
+}
+
+async function fetchLandings(): Promise<Landing[]> {
+  const pat = readEnv("SUPABASE_PAT");
+  if (!pat) throw new Error("연결 안 됨: SUPABASE_PAT");
+  const sql = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "landings.sql"), "utf8");
+  const ref = readEnv("SUPABASE_PROJECT_REF") ?? "etczntmzobherqyjoyvj";
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${pat}`, "content-type": "application/json" },
+    body: JSON.stringify({ query: sql, read_only: true }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as Landing[];
+}
+
+async function main() {
+  const { fetchSearchQueries } = await import("./sources/search-console.ts");
+  const { fetchReels, refreshIgToken } = await import("./sources/instagram.ts");
+  const { fetchShorts } = await import("./sources/youtube.ts");
+  const day = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
+  const week = day(0);
+  const input: ReportInput = { week, sources: {}, errors: {} };
+  // 인스타 토큰은 60일짜리 — 주간 리포트가 돌 때마다 늘려 둔다. 실패해도 기존 토큰은 그대로(파일은 성공 때만 쓴다)
+  console.log(`인스타 토큰: ${(await refreshIgToken()).detail}`);
+  const jobs: [Key, () => Promise<unknown>][] = [
+    ["landings", fetchLandings],
+    ["gsc", () => fetchSearchQueries({ start: day(10), end: day(3) })],
+    ["instagram", () => fetchReels(day(28))],
+    ["youtube", () => fetchShorts(day(28), day(0))],
+  ];
+  for (const [key, job] of jobs) {
+    try {
+      input.sources[key] = await job();
+    } catch (e) {
+      input.errors[key] = (e as Error).message;
+    }
+  }
+  const out = resolve(process.cwd(), "content-assets/reports", `${week}.md`);
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, buildReport(input));
+  console.log(`리포트: ${out}`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) void main();
