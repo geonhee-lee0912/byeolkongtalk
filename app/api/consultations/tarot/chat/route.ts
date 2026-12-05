@@ -23,6 +23,7 @@ import { sendCapiEvent, capiSignalsFromRequest } from "@/lib/meta-capi";
 import { classifyUserTurn } from "@/lib/tarot/user-turn";
 import {
   isClarifierCandidate,
+  isCardDrawRequest,
   shouldKeepOpen,
   capTurnCloseBeforeAbsCap,
   finalizeAssistantText,
@@ -250,6 +251,10 @@ export async function POST(request: NextRequest) {
       }
     : baseSignals;
 
+  // 손님이 먼저 카드를 더 뽑고 싶다고 했나 — 첫 풀이 턴·보조 카드 구매 직후 자동 문구는 아니다
+  const userRequestsCard =
+    assistantTurnsSoFar >= 1 && !isClarifierSyntheticMessage(lastMessage.content) && isCardDrawRequest(lastMessage.content);
+
   const clarifierCandidate = isClarifierCandidate({
     assistantTurnsSoFar,
     wrapMode,
@@ -261,6 +266,7 @@ export async function POST(request: NextRequest) {
       .map((m) => m.content as string),
     userAsking: userTurn.asking,
     userShortStreak: turnSignals.userShortStreak === true,
+    userRequestsCard,
   });
 
   const systemMessage = buildTarotSystemMessage({
@@ -280,6 +286,7 @@ export async function POST(request: NextRequest) {
     keepOpen,
     clarifierReopenTurn,
     clarifierCandidate,
+    cardRequest: userRequestsCard ? (clarifierCandidate ? "offer" : "redirect") : undefined,
   });
 
   // 프리미엄 첫 풀이 절단 방지 — 스트리밍 경로는 stopReason 을 버려 max_tokens 초과 시 [END]/종합 없이 조용히 잘림.
