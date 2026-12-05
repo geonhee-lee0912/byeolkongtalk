@@ -6,9 +6,13 @@ import { FORTUNE_CONFIG, type FortuneType } from "../fortune/types.ts";
 import { EMOTION_TO_CATEGORY } from "../tarot/spreads.ts";
 import { INDEXABLE_FORTUNE_PATHS } from "./indexable.ts";
 import type { RelatedLink } from "./related.ts";
+import { EXTRA_ROOMS } from "./rooms.ts";
 import { SLUG_TO_TAG } from "./tags.ts";
 
 function pairFor(tagSlug: string): FortuneType[] {
+  // 상담 태그가 없는 방(금전운)은 방에 적어 둔 사주 짝을 쓴다
+  const extra = EXTRA_ROOMS[tagSlug]?.fortune;
+  if (extra) return extra.filter((t) => INDEXABLE_FORTUNE_PATHS.includes(FORTUNE_CONFIG[t].href));
   const primary = SAJU_BY_CATEGORY[EMOTION_TO_CATEGORY[SLUG_TO_TAG[tagSlug]]];
   const second = RELATED_SAJU[primary]?.[0];
   return [primary, ...(second ? [second] : [])].filter((t) =>

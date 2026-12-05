@@ -5,10 +5,12 @@ import { notFound } from "next/navigation";
 import tagContent from "@/data/seo/tag-content.json";
 import spreadContent from "@/data/seo/spread-content.json";
 import { contentMetadata } from "@/lib/seo/metadata";
-import { SLUG_TO_TAG, findTagBySlug } from "@/lib/seo/tags";
+import { roomConsultTag, roomSlugs, roomSpreads } from "@/lib/seo/rooms";
+import { QUESTIONS } from "@/lib/seo/questions";
+import { questionsForRoom } from "@/lib/seo/guide-links";
 import { TAG_HERO } from "@/lib/seo/tag-hero";
 import { buildSpreadSlug } from "@/lib/seo/spread-slugs";
-import { SPREAD_INFO, TAG_SPREADS } from "@/lib/tarot/spreads";
+import { SPREAD_INFO } from "@/lib/tarot/spreads";
 import GuideCta from "@/components/seo/GuideCta";
 import Icon from "@/components/common/Icon";
 
@@ -24,7 +26,7 @@ const HERO_EDGE = "linear-gradient(to right, transparent, black 5%, black 95%, t
 
 /** 본문이 작성된 태그만 발행 (thin page 방지 — json 에 항목 추가 = 페이지 발행) */
 export function generateStaticParams() {
-  return Object.keys(SLUG_TO_TAG)
+  return roomSlugs()
     .filter((slug) => slug in CONTENT)
     .map((tag) => ({ tag }));
 }
@@ -51,14 +53,16 @@ export default async function ThemePage({
   params: Promise<{ tag: string }>;
 }) {
   const { tag } = await params;
-  const emotionTag = findTagBySlug(tag);
+  const emotionTag = roomConsultTag(tag);
   const entry = CONTENT[tag];
   if (!emotionTag || !entry) notFound();
 
   // 본문이 작성된 스프레드만 링크 (배치 발행 중 깨진 링크 방지)
-  const spreads = TAG_SPREADS[emotionTag].filter(
+  const spreads = roomSpreads(tag).filter(
     (s) => s in SPREADS_PUBLISHED
   );
+  // 이 방에 쌓인 고민 글 — 방(테마)이 큰 검색어를, 글이 작은 검색어를 맡고 서로 잇는다
+  const questions = questionsForRoom(tag, QUESTIONS);
   const hero = TAG_HERO[tag];
 
   return (
@@ -118,6 +122,21 @@ export default async function ThemePage({
       <p className="text-14 text-eye-purple/90 leading-relaxed mt-4">
         {entry.intro}
       </p>
+
+      {questions.length > 0 && (
+        <>
+          <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2">
+            이 고민의 글
+          </h2>
+          <div className="flex flex-col gap-2.5">
+            {questions.map((l) => (
+              <Link key={l.href} href={l.href} className="card transition">
+                <p className="text-14 font-bold text-eye-purple break-keep">{l.label}</p>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       {spreads.length > 0 && (
         <>

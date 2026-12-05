@@ -1,12 +1,12 @@
 // 고민 글 — data/seo/question-content.json 항목 하나가 /guide/q/{slug} 페이지 하나.
 import questionContent from "../../data/seo/question-content.json";
 import { findBannedPhrases } from "../content/banned-phrases.ts";
-import { SLUG_TO_TAG } from "./tags.ts";
+import { roomSlugs } from "./rooms.ts";
 import { getAllCardSlugs } from "./tarot-slugs.ts";
 
 export type QuestionEntry = {
   title: string;
-  /** SLUG_TO_TAG 키 */
+  /** 방 슬러그(rooms.ts roomSlugs) */
   tag: string;
   /** 첫머리 손님 말풍선 */
   opener: string;
@@ -20,6 +20,8 @@ export type QuestionEntry = {
   cards?: string[];
   /** YYYY-MM-DD */
   publishedAt: string;
+  /** YYYY-MM-DD — 이날까지 가이드 첫 화면 '지금 많이 찾는' 띠에 올린다(신년처럼 시기 타는 글) */
+  featuredUntil?: string;
 };
 
 export const QUESTIONS = questionContent as Record<string, QuestionEntry>;
@@ -27,11 +29,18 @@ export const QUESTIONS = questionContent as Record<string, QuestionEntry>;
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// 형식만 보면 2026-12-32 가 통과하고, sitemap 의 toISOString 이 RangeError 로 사이트 sitemap 전체를 깨뜨린다.
+// 2026-02-30 처럼 넘치는 날도 Date 가 3월로 굴려 받아 주므로, 되돌린 글자가 같은지까지 본다
+function isRealDate(d: string): boolean {
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return DATE_RE.test(d) && !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
+
 /** 오류 문장 목록(빈 배열 = 통과) */
 export function validateQuestion(slug: string, e: QuestionEntry): string[] {
   const errs: string[] = [];
   if (!SLUG_RE.test(slug)) errs.push(`slug "${slug}" 는 영문 소문자·숫자 케밥이어야 해`);
-  if (!(e.tag in SLUG_TO_TAG)) errs.push(`tag "${e.tag}" 가 SLUG_TO_TAG 에 없어`);
+  if (!roomSlugs().includes(e.tag)) errs.push(`tag "${e.tag}" 는 없는 방이야`);
   if (!e.title?.trim()) errs.push("title 이 비었어");
   if (!e.opener?.trim()) errs.push("opener 가 비었어");
   if (!e.answer?.trim()) errs.push("answer 가 비었어");
@@ -43,12 +52,9 @@ export function validateQuestion(slug: string, e: QuestionEntry): string[] {
   (e.asks ?? []).forEach((a, i) => {
     if ((a ?? "").trim().length < 10) errs.push(`asks[${i}] 는 10자 이상이어야 해(지금 ${(a ?? "").trim().length}자)`);
   });
-  // 형식만 보면 2026-12-32 가 통과하고, sitemap 의 toISOString 이 RangeError 로 사이트 sitemap 전체를 깨뜨린다
-  const d = e.publishedAt ?? "";
-  const t = Date.parse(`${d}T00:00:00Z`);
-  // 2026-02-30 처럼 넘치는 날도 Date 가 3월로 굴려 받아 주므로, 되돌린 글자가 같은지까지 본다
-  if (!DATE_RE.test(d) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d)
-    errs.push("publishedAt 은 실제 있는 YYYY-MM-DD 여야 해");
+  if (!isRealDate(e.publishedAt ?? "")) errs.push("publishedAt 은 실제 있는 YYYY-MM-DD 여야 해");
+  if (e.featuredUntil !== undefined && !isRealDate(e.featuredUntil))
+    errs.push("featuredUntil 은 실제 있는 YYYY-MM-DD 여야 해");
   const cardSlugs = new Set(getAllCardSlugs());
   for (const c of e.cards ?? []) if (!cardSlugs.has(c)) errs.push(`cards "${c}" 는 없는 카드야`);
 

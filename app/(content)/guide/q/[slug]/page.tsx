@@ -8,10 +8,10 @@ import { contentMetadata } from "@/lib/seo/metadata";
 import { QUESTIONS, buildQuestionJsonLd } from "@/lib/seo/questions";
 import { relatedForQuestion, type RelatedLink } from "@/lib/seo/related";
 import { DAILY_CARD_LINK, fortuneLinksForTag } from "@/lib/seo/cross-links";
-import { SLUG_TO_TAG } from "@/lib/seo/tags";
+import { roomConsultTag, roomHashtag, roomIcon } from "@/lib/seo/rooms";
+import tagContent from "@/data/seo/tag-content.json";
 import { findCardBySlug } from "@/lib/seo/tarot-slugs";
 import { getCardImagePath } from "@/lib/tarot/cards";
-import { EMOTION_OPTIONS } from "@/lib/emotions";
 import Icon from "@/components/common/Icon";
 import GuideOpener from "@/components/seo/GuideOpener";
 import AskChips from "@/components/seo/AskChips";
@@ -52,10 +52,14 @@ function Paragraphs({ text }: { text: string }) {
 export default async function QuestionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const e = QUESTIONS[slug];
-  const tag = e ? SLUG_TO_TAG[e.tag] : undefined;
+  const tag = e ? roomConsultTag(e.tag) : undefined;
   if (!e || !tag) notFound();
 
-  const option = EMOTION_OPTIONS.find((o) => o.tag === tag);
+  const icon = roomIcon(e.tag);
+  const hashtag = roomHashtag(e.tag);
+  // 글은 고민 방 안의 글 — 경로 표시를 방 이름으로(방 페이지가 있을 때만 링크)
+  const room = (tagContent as Record<string, { title: string }>)[e.tag];
+  const roomName = room ? room.title.split("—")[0].trim() : undefined;
   const related = relatedForQuestion(slug, e, QUESTIONS, CARDS_PUBLISHED, SPREADS_PUBLISHED);
   const cards = related
     .filter((l) => l.kind === "card")
@@ -84,17 +88,23 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
           별콩이의 타로 보는 법
         </Link>
         <span className="mx-1"><Icon name="chev_r" size={16} /></span>
-        <span>고민 글</span>
+        {roomName ? (
+          <Link href={`/guide/themes/${e.tag}`} className="hover:text-eye-purple">
+            {roomName}
+          </Link>
+        ) : (
+          <span>고민 글</span>
+        )}
       </nav>
 
       <div className="flex items-start gap-3">
-        {option && (
-          <Image src={option.icon} alt="" width={52} height={52} className="shrink-0 rounded-2xl bg-lilac-soft" aria-hidden />
+        {icon && (
+          <Image src={icon} alt="" width={52} height={52} className="shrink-0 rounded-2xl bg-lilac-soft" aria-hidden />
         )}
         <div className="min-w-0">
           <h1 className="font-display text-22 text-eye-purple leading-snug break-keep text-pretty">{e.title}</h1>
           <p className="text-12 text-text-light mt-1">
-            별콩이 · {minutes}분 읽기{option?.hashtags[0] ? ` · #${option.hashtags[0]}` : ""}
+            별콩이 · {minutes}분 읽기{hashtag ? ` · #${hashtag}` : ""}
           </p>
         </div>
       </div>

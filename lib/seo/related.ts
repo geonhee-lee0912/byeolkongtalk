@@ -1,9 +1,9 @@
 // 고민 글 아래 "같이 보면 좋은 것" — 발행된 것만 고른다(빈 페이지로 보내지 않게).
 import type { FortuneType } from "../fortune/types.ts";
-import { TAG_SPREADS, SPREAD_INFO, type SpreadType } from "../tarot/spreads.ts";
+import { SPREAD_INFO, type SpreadType } from "../tarot/spreads.ts";
 import type { QuestionEntry } from "./questions.ts";
 import { buildSpreadSlug } from "./spread-slugs.ts";
-import { SLUG_TO_TAG } from "./tags.ts";
+import { roomSpreads } from "./rooms.ts";
 import { findCardBySlug } from "./tarot-slugs.ts";
 
 export type RelatedLink = {
@@ -42,8 +42,7 @@ export function relatedForQuestion(
     }));
 
   // 태그 전용 배열법 먼저 — 원·투·쓰리카드는 어느 고민에나 붙어서 덜 구체적이다
-  const tag = SLUG_TO_TAG[entry.tag];
-  const pool = tag ? TAG_SPREADS[tag] : [];
+  const pool = roomSpreads(entry.tag);
   const spreads = [...pool.filter((t) => !GENERIC.includes(t)), ...pool.filter((t) => GENERIC.includes(t))]
     .filter((t: SpreadType) => t in publishedSpreads)
     .slice(0, 2)

@@ -25,8 +25,14 @@ test("슬러그는 ASCII 케밥이어야 한다", () => {
   assert.ok(validateQuestion("헤어진-남친", ok).length >= 1);
 });
 
-test("tag 는 SLUG_TO_TAG 키여야 한다", () => {
+test("tag 는 있는 방이어야 한다 — 상담 태그 방과 금전운 방", () => {
   assert.ok(validateQuestion("a", { ...ok, tag: "nope" }).some((e) => e.includes("tag")));
+  assert.deepEqual(validateQuestion("a", { ...ok, tag: "money" }), []);
+});
+
+test("featuredUntil 은 있으면 실제 있는 날짜여야 한다", () => {
+  assert.deepEqual(validateQuestion("a", { ...ok, featuredUntil: "2027-01-31" }), []);
+  assert.ok(validateQuestion("a", { ...ok, featuredUntil: "2027-02-30" }).some((e) => e.includes("featuredUntil")));
 });
 
 test("faq 는 2개 이상", () => {
