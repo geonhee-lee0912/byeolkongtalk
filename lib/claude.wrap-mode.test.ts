@@ -126,6 +126,41 @@ test("'한 장 더' 지시는 서버 마커 상수(CLARIFIER_MARKER)를 그대�
   assert.ok(dyn({ ...freeCtx, clarifierCandidate: true }).includes(CLARIFIER_MARKER));
 });
 
+const REQ_OFFER_HEAD = "## 이번 턴: 손님이 카드를 더 뽑고 싶어 해\n";
+const REQ_REDIRECT_HEAD = "## 이번 턴: 손님이 카드를 더 뽑고 싶어 해 (이 대화에선 더 못 펼침)";
+
+test("손님이 카드를 청한 턴(offer) — 턴 마무리가 '정리'여도 마커 지시가 붙고, 먼저 권하는 판단 지시는 안 붙는다", () => {
+  const settle = { turnClose: "settle" as const, userShortStreak: true };
+  const d = dyn({ ...freeCtx, clarifierCandidate: true, cardRequest: "offer", turnSignals: settle } as Ctx);
+  assert.ok(d.includes(REQ_OFFER_HEAD));
+  assert.ok(d.includes(CLARIFIER_MARKER));
+  assert.ok(!d.includes(CLARIFIER_HEAD));
+  assert.ok(!d.includes(REQ_REDIRECT_HEAD));
+});
+
+test("손님이 카드를 청했는데 못 여는 턴(redirect) — '다시 뽑기' 안내, 마커 지시 없음", () => {
+  for (const ctx of [
+    { ...freeCtx, cardRequest: "redirect" },
+    { ...convergeCtx, cardRequest: "redirect" },
+    { ...convergeCtx, clarifierCandidate: true, cardRequest: "offer" }, // 빌더 방어: 자유 구간 밖이면 offer 도 redirect
+  ] as Ctx[]) {
+    const d = dyn(ctx);
+    assert.ok(d.includes(REQ_REDIRECT_HEAD));
+    assert.ok(d.includes("이 고민으로 카드 다시 뽑기"));
+    assert.ok(!d.includes(REQ_OFFER_HEAD));
+    assert.ok(!d.includes(CLARIFIER_MARKER));
+  }
+});
+
+test("카드 청한 턴 지시도 위기·마무리 버튼에는 진다", () => {
+  for (const extra of [{ crisisActive: true }, { forceEnd: true }]) {
+    for (const cardRequest of ["offer", "redirect"] as const) {
+      const d = dyn({ ...freeCtx, clarifierCandidate: true, cardRequest, ...extra });
+      assert.ok(!d.includes("손님이 카드를 더 뽑고 싶어 해"), `${JSON.stringify(extra)} ${cardRequest}`);
+    }
+  }
+});
+
 test("staticPart 는 플래그 조합과 무관하게 동일하다 (프롬프트 캐시 계약)", () => {
   const base = buildTarotSystemMessage(ctxBase).staticPart;
   assert.ok(base.length > 0);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   CLARIFIER_MARKER,
   isClarifierCandidate,
+  isCardDrawRequest,
   shouldKeepOpen,
   repairClarifierMarker,
   createEndMarkerFilter,
@@ -541,4 +542,71 @@ test("capTurnCloseBeforeAbsCap — ⑥ 턴(별콩이가 질문한 직후의 답 
   assert.equal(capTurnCloseBeforeAbsCap(signals.turnClose, { keepOpenTurn: true, assistantTurnsSoFar: 10, effAbsTurnCap: eff.absTurnCap }), "settle");
   // 같은 신호가 abs−2 의 열어 둔 턴이면 그대로 invite
   assert.equal(capTurnCloseBeforeAbsCap(signals.turnClose, { keepOpenTurn: true, assistantTurnsSoFar: 9, effAbsTurnCap: eff.absTurnCap }), "invite");
+});
+
+// 2026-12-04 운영 대화 판독 — 손님이 먼저 카드를 청한 말(실제 문장)과 걸리면 안 되는 말
+test("isCardDrawRequest — 손님이 카드를 더 뽑고 싶다는 말", () => {
+  for (const s of [
+    "카드한장 더뽑을래",
+    "그럼 카드 뽑을래",
+    "12월 인연운을 뽑아줘",
+    "나도내맘을 잘모르겠어 카드로 뽑을수있을까",
+    "어케뽑니?",
+    "한 장 더 뽑고 싶어",
+    "카드 하나 더 볼래",
+    "한장 더 펼쳐줘",
+    "카드 더 뽑아도 돼?",
+    "한장만 더 볼래",
+  ]) {
+    assert.equal(isCardDrawRequest(s), true, s);
+  }
+});
+
+test("isCardDrawRequest — 지난 일·남의 일·카드 뜻 질문·구매 직후 자동 문구는 아니다", () => {
+  for (const s of [
+    "카드 세장뽑았잖아",
+    "아까 뽑은 카드 뜻이 뭐야?",
+    "걔가 나를 뽑아줬어",
+    "회사에 뽑혔어",
+    "그 사람이 나를 좋아할까?",
+    clarifierSyntheticMessage("'연인' (역방향)"),
+  ]) {
+    assert.equal(isCardDrawRequest(s), false, s);
+  }
+});
+
+test("isCardDrawRequest — 더 뽑기를 거절·지난 일로 말하면 요청이 아니다(Codex #111)", () => {
+  for (const s of [
+    "카드 더 뽑지 말고 지금 카드로 설명해줘",
+    "카드는 더 뽑고 싶지 않아",
+    "아까 더 뽑았는데 똑같더라",
+    "그만 뽑을래",
+    "더 안 뽑을래",
+    "한 장 더 볼 필요 없어",
+    "더 뽑을 필요 없어",
+  ]) {
+    assert.equal(isCardDrawRequest(s), false, s);
+  }
+  // 거절·과거 뒤에 진짜 요청이 이어지면 요청이다
+  assert.equal(isCardDrawRequest("아까 더 뽑았는데 한 장 더 뽑을래"), true);
+});
+
+test("손님이 먼저 카드를 청하면 — 지친 신호·대화당 1회·질문 여부와 무관하게 후보", () => {
+  const req = { ...base, userRequestsCard: true };
+  assert.equal(isClarifierCandidate({ ...req, userShortStreak: true, userAsking: false }), true);
+  assert.equal(isClarifierCandidate({ ...req, pastAssistantTexts: ["첫 풀이", `제안\n${CLARIFIER_MARKER}`] }), true);
+});
+
+test("손님이 청해도 — 첫 풀이·자유 구간 밖·위기·마무리 버튼·이미 한 장 더 산 대화는 후보 아님", () => {
+  const req = { ...base, userRequestsCard: true };
+  assert.equal(isClarifierCandidate({ ...req, assistantTurnsSoFar: 0 }), false);
+  assert.equal(isClarifierCandidate({ ...req, wrapMode: "converge" }), false);
+  assert.equal(isClarifierCandidate({ ...req, crisisActive: true }), false);
+  assert.equal(isClarifierCandidate({ ...req, forceEnd: true }), false);
+  assert.equal(isClarifierCandidate({ ...req, clarifierCount: 1 }), false);
+});
+
+test("청하지 않은 턴은 예전 그대로 — 지친 신호·대화당 1회면 후보 아님", () => {
+  assert.equal(isClarifierCandidate({ ...base, userShortStreak: true }), false);
+  assert.equal(isClarifierCandidate({ ...base, pastAssistantTexts: [`제안\n${CLARIFIER_MARKER}`] }), false);
 });
