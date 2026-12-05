@@ -102,7 +102,9 @@ export default function GuideHome() {
       </div>
 
       {more.length > 0 && (
-        <div className="flex flex-col gap-2.5 mt-6">
+        <>
+        <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">배열법으로 보기</h2>
+        <div className="flex flex-col gap-2.5">
           {more.map((h) => (
             <Link key={h.href} href={h.href} className="card transition">
               <p className="text-14 font-bold text-eye-purple">{h.title}</p>
@@ -110,6 +112,7 @@ export default function GuideHome() {
             </Link>
           ))}
         </div>
+        </>
       )}
     </div>
   );
