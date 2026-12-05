@@ -81,7 +81,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
 
       <nav className="text-11 text-text-light mb-3">
         <Link href="/guide" className="hover:text-eye-purple">
-          별콩이의 타로 가이드
+          별콩이의 타로 보는 법
         </Link>
         <span className="mx-1"><Icon name="chev_r" size={16} /></span>
         <span>고민 글</span>

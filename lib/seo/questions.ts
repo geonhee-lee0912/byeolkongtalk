@@ -68,7 +68,7 @@ export function validateQuestion(slug: string, e: QuestionEntry): string[] {
 }
 
 /** FAQPage JSON-LD 문자열 — `<` 를 이스케이프해 본문이 <script> 블록을 끝내지 못하게 한다 */
-export function buildQuestionJsonLd(e: QuestionEntry): string {
+export function buildQuestionJsonLd(e: Pick<QuestionEntry, "faq">): string {
   return JSON.stringify({
     "@context": "https://schema.org",
     "@type": "FAQPage",

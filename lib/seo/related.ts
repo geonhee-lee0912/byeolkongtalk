@@ -9,12 +9,12 @@ import { findCardBySlug } from "./tarot-slugs.ts";
 export type RelatedLink = {
   href: string;
   label: string;
-  kind: "question" | "spread" | "card" | "fortune" | "free";
+  kind: "question" | "spread" | "card" | "fortune" | "free" | "theme";
   /** 작은 보조 글씨(예: "사주", "무료") */
   sub?: string;
   /** kind=fortune 일 때 아이콘용 */
   fortuneType?: FortuneType;
-  /** kind=card 일 때 카드 그림 — 서버에서 채운다(카드 표를 클라로 보내지 않게) */
+  /** kind=card 일 때 카드 그림, kind=theme 일 때 고민 아이콘 — 서버에서 채운다(카드 표를 클라로 보내지 않게) */
   iconSrc?: string;
 };
 

@@ -82,7 +82,7 @@ export default async function ThemePage({
       />
       <nav className="text-11 text-text-light mb-3">
         <Link href="/guide" className="hover:text-eye-purple">
-          별콩이의 타로 가이드
+          별콩이의 타로 보는 법
         </Link>
         <span className="mx-1"><Icon name="chev_r" size={16} /></span>
         <span>{entry.title.split("—")[0].trim()}</span>

@@ -5,11 +5,13 @@ import spreadContent from "@/data/seo/spread-content.json";
 import cardContent from "@/data/seo/card-content.json";
 import { contentMetadata } from "@/lib/seo/metadata";
 import { QUESTIONS } from "@/lib/seo/questions";
+import { buildHubGroups } from "@/lib/seo/guide-links";
+import Icon from "@/components/common/Icon";
 
 export const metadata = contentMetadata({
-  title: "별콩이의 타로 가이드 — 고민별 타로·스프레드·무료 카드",
+  title: "별콩이의 타로 보는 법 — 고민별 타로 배열·무료 오늘의 카드",
   description:
-    "재회·짝사랑·썸 같은 고민별 타로 가이드와 스프레드 보는 법을 별콩이가 정리했어. 오늘의 카드는 가입 없이 무료.",
+    "재회·속마음·연락운 같은 고민을 타로로 보는 법과 배열법을 별콩이가 정리했어. 오늘의 카드는 가입 없이 무료.",
   path: "/guide",
 });
 
@@ -25,28 +27,13 @@ const HERO_BG = "linear-gradient(to bottom, rgb(244 231 253) 0%, rgb(243 232 253
 const HERO_EDGE = "linear-gradient(to right, transparent, black 14%, black 86%, transparent)";
 
 export default function GuideHome() {
-  const hubs = [
-    {
-      href: "/free/daily-card",
-      title: "오늘의 카드",
-      desc: "가입 없이 한 장, 무료",
-      show: true,
-    },
-    {
-      href: "/guide/spreads",
-      title: "스프레드 가이드",
-      desc: "배열별로 언제·어떻게 보는지",
-      show: Object.keys(SPREADS).length > 0,
-    },
-    {
-      href: "/guide/tarot-cards",
-      title: "타로 카드 도감",
-      desc: "78장의 의미, 연애 맥락으로",
-      show: Object.keys(CARDS).length > 0,
-    },
+  // 첫 화면 = 무료로 바로 보기 → 고민별로 보기(테마 + 그 고민의 글, 재회 먼저) → 배열법·카드 모아 보기.
+  // 검색 손님은 대부분 배열법 페이지로 바로 들어오고 여긴 '다른 글도 있네'로 넘어온 사람이 본다(12-05 검색 조사)
+  const groups = buildHubGroups(THEMES, QUESTIONS);
+  const more = [
+    { href: "/guide/spreads", title: "배열법 모아 보기", desc: "배열별로 언제·어떻게 펼치는지", show: Object.keys(SPREADS).length > 0 },
+    { href: "/guide/tarot-cards", title: "타로 카드 도감", desc: "78장의 의미, 연애 맥락으로", show: Object.keys(CARDS).length > 0 },
   ].filter((h) => h.show);
-  // 고민 글 — 최신순. 0편이면 절 자체를 숨긴다(빈 목록은 thin page)
-  const questions = Object.entries(QUESTIONS).sort(([, a], [, b]) => b.publishedAt.localeCompare(a.publishedAt));
 
   return (
     <div>
@@ -68,63 +55,62 @@ export default function GuideHome() {
         </div>
       </div>
 
-      {/* 앱에선 앱 머리 '타로 가이드'와 두 번이라 숨긴다(web-only) — 웹·검색엔 h1 그대로 */}
+      {/* 앱에선 앱 머리 '타로 보는 법'과 두 번이라 숨긴다(web-only) — 웹·검색엔 h1 그대로 */}
       <h1 className="web-only mb-1.5 font-display text-22 text-eye-purple">
-        별콩이의 타로 가이드
+        별콩이의 타로 보는 법
       </h1>
       <p className="text-13 text-text-light leading-relaxed break-keep">
-        카드가 처음이어도 괜찮아 — 고민별로 무엇을 어떻게 보는지 차근차근
-        정리해뒀어.
+        고민별로 카드 펼치는 법, 별콩이가 정리해 뒀어.
       </p>
 
-      <div className="flex flex-col gap-2.5 mt-5">
-        {hubs.map((h) => (
-          <Link
-            key={h.href}
-            href={h.href}
-            className="card transition"
-          >
-            <p className="text-14 font-bold text-eye-purple">{h.title}</p>
-            <p className="text-12 text-text-light mt-0.5">{h.desc}</p>
-          </Link>
-        ))}
-      </div>
+      <h2 className="text-15 font-bold text-eye-purple mt-5 mb-2.5">무료로 바로 보기</h2>
+      <Link href="/free/daily-card" className="card transition flex items-center gap-3">
+        <Image src="/icons/fortune/tarot_daily.webp" alt="" width={44} height={44} className="rounded-xl shrink-0" aria-hidden />
+        <div className="min-w-0">
+          <p className="text-14 font-bold text-eye-purple">오늘의 카드</p>
+          <p className="text-12 text-text-light mt-0.5">가입 없이 한 장, 무료</p>
+        </div>
+      </Link>
 
-      {questions.length > 0 && (
-        <>
-          <h2 className="text-15 font-bold text-eye-purple mt-6 mb-3">
-            고민별로 읽기
-          </h2>
-          <div className="flex flex-col gap-2.5">
-            {questions.map(([slug, q]) => (
-              <Link key={slug} href={`/guide/q/${slug}`} className="card transition">
-                <p className="text-14 font-bold text-eye-purple break-keep">{q.title}</p>
-                <p className="text-12 text-text-light mt-0.5 line-clamp-1">{q.answer}</p>
-              </Link>
-            ))}
-          </div>
-        </>
-      )}
-
-      <h2 className="text-15 font-bold text-eye-purple mt-6 mb-3">
-        고민별 타로 가이드
-      </h2>
+      <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">고민별로 보기</h2>
       <div className="flex flex-col gap-2.5">
-        {Object.entries(THEMES).map(([slug, t]) => (
-          <Link
-            key={slug}
-            href={`/guide/themes/${slug}`}
-            className="card transition"
-          >
-            <p className="text-14 font-bold text-eye-purple">
-              {t.title.split("—")[0].trim()}
-            </p>
-            <p className="text-12 text-text-light mt-0.5">
-              {t.title.split("—")[1].trim()}
-            </p>
-          </Link>
+        {groups.map((g) => (
+          <div key={g.slug} className="card">
+            <Link href={`/guide/themes/${g.slug}`} className="flex items-center gap-3">
+              {g.iconSrc && (
+                <Image src={g.iconSrc} alt="" width={40} height={40} className="rounded-xl bg-lilac-soft shrink-0" aria-hidden />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-14 font-bold text-eye-purple">{g.title}</p>
+                <p className="text-12 text-text-light mt-0.5 break-keep">{g.sub}</p>
+              </div>
+              <Icon name="chev_r" size={16} />
+            </Link>
+            {g.questions.length > 0 && (
+              <ul className="mt-2.5 pt-2.5 border-t border-lilac-soft flex flex-col gap-1.5">
+                {g.questions.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className="text-13 text-eye-purple/90 hover:text-eye-purple break-keep">
+                      · {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         ))}
       </div>
+
+      {more.length > 0 && (
+        <div className="flex flex-col gap-2.5 mt-6">
+          {more.map((h) => (
+            <Link key={h.href} href={h.href} className="card transition">
+              <p className="text-14 font-bold text-eye-purple">{h.title}</p>
+              <p className="text-12 text-text-light mt-0.5">{h.desc}</p>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

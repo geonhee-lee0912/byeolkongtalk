@@ -17,6 +17,8 @@ function LinkIcon({ l }: { l: RelatedLink }) {
     );
   if (l.kind === "free")
     return <Image src="/icons/fortune/tarot_daily.webp" alt="" width={40} height={40} className="rounded-xl" />;
+  if (l.kind === "theme" && l.iconSrc)
+    return <Image src={l.iconSrc} alt="" width={40} height={40} className="rounded-xl bg-lilac-soft" />;
   if (l.kind === "card" && l.iconSrc)
     return (
       <span className="relative w-[26px] h-10 rounded-lg overflow-hidden shadow-card">
@@ -38,7 +40,7 @@ export default function GuideNext({
   title = "같이 보면 좋은 것",
 }: {
   items: RelatedLink[];
-  page: "question" | "card";
+  page: "question" | "card" | "spread" | "free";
   slug: string;
   title?: string;
 }) {
