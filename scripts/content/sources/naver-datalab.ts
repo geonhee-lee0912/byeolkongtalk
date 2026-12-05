@@ -1,7 +1,8 @@
 // 네이버 데이터랩 검색어 트렌드 — 상대값(기간 내 최대 = 100). 읽기 전용.
+// 네이버 클라우드 NAVER API HUB 쪽이다 — developers.naver.com 앱 키로는 안 된다(12-05 실호출로 확인).
 import { type Env, type SourceCheck, httpFail, readEnv } from "../creds.ts";
 
-const URL_ = "https://openapi.naver.com/v1/datalab/search";
+const URL_ = "https://naverapihub.apigw.ntruss.com/search-trend/v1/search";
 const SOURCE = "네이버 데이터랩";
 
 export type TimeUnit = "date" | "week" | "month";
@@ -33,7 +34,7 @@ export async function fetchTrend(
   if (!id || !secret) throw new SourceError("연결 안 됨: NAVER_DATALAB_CLIENT_ID·SECRET");
   const res = await fetchFn(URL_, {
     method: "POST",
-    headers: { "X-Naver-Client-Id": id, "X-Naver-Client-Secret": secret, "content-type": "application/json" },
+    headers: { "X-NCP-APIGW-API-KEY-ID": id, "X-NCP-APIGW-API-KEY": secret, "Content-Type": "application/json" },
     body: JSON.stringify(buildTrendBody(groups, start, end, timeUnit)),
   });
   if (!res.ok) throw new SourceError(await httpFail(res));

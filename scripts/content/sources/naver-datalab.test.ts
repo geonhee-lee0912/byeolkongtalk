@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTrendBody, parseTrend, checkNaverDatalab } from "./naver-datalab.ts";
+import { buildTrendBody, parseTrend, checkNaverDatalab, fetchTrend } from "./naver-datalab.ts";
 
 test("그룹은 최대 5개", () => {
   const g = Array.from({ length: 6 }, (_, i) => ({ name: `g${i}`, keywords: ["a"] }));
@@ -32,4 +32,22 @@ test("403 이면 실패", async () => {
   const r = await checkNaverDatalab(f, { NAVER_DATALAB_CLIENT_ID: "a", NAVER_DATALAB_CLIENT_SECRET: "b" });
   assert.equal(r.ok, false);
   assert.ok(r.detail.includes("403"));
+});
+
+// 데이터랩은 네이버 클라우드 NAVER API HUB 로 옮겨 갔다(developers.naver.com 키는 401) — 12-05 실호출 200 확인
+test("NAVER API HUB 주소·헤더로 부른다", async () => {
+  let url = "";
+  let headers: Record<string, string> = {};
+  const f = (async (u: string, init: RequestInit) => {
+    url = u;
+    headers = init.headers as Record<string, string>;
+    return Response.json({ results: [] });
+  }) as unknown as typeof fetch;
+  await fetchTrend([{ name: "t", keywords: ["타로"] }], "2026-11-01", "2026-11-30", "month", f, {
+    NAVER_DATALAB_CLIENT_ID: "id",
+    NAVER_DATALAB_CLIENT_SECRET: "sec",
+  });
+  assert.equal(url, "https://naverapihub.apigw.ntruss.com/search-trend/v1/search");
+  assert.equal(headers["X-NCP-APIGW-API-KEY-ID"], "id");
+  assert.equal(headers["X-NCP-APIGW-API-KEY"], "sec");
 });

@@ -81,16 +81,18 @@ NAVER_SEARCHAD_SECRET=...(비밀키)
 
 ## 4. 네이버 데이터랩 (검색어 추이)
 
-1. [developers.naver.com](https://developers.naver.com) → **Application → 애플리케이션 등록.**
-2. 입력할 것
-   - 이름: `byeolkong-content`
-   - 사용 API: **데이터랩 (검색어트렌드)**
-   - 환경: **WEB 설정**, URL: `https://byeolkongtalk.com`
-3. 등록 뒤 나오는 **Client ID**와 **Client Secret**을 적는다.
+데이터랩 검색어 트렌드는 이제 **네이버 클라우드의 NAVER API HUB**에서 받는다. developers.naver.com 에서 만든 키로는 인증이 안 된다(12-05 실호출로 확인).
+
+1. [console.ncloud.com](https://console.ncloud.com)에 로그인한다.
+2. 왼쪽 위 **Menu → Services → Application Services → NAVER API HUB**로 간다.
+3. 왼쪽 **Application → [Application 등록]**을 누른다.
+   - 쓸 API 에서 **검색어 트렌드(Search Trend)**를 고르고 [다음]을 누른다.
+   - 이름은 `byeolkong-content`로 하고 [완료]를 누른다.
+4. 만든 Application 을 고르고 **API 관리 → [인증 정보]**에서 Client ID 와 Client Secret 을 복사한다.
 
 ```
-NAVER_DATALAB_CLIENT_ID=...
-NAVER_DATALAB_CLIENT_SECRET=...
+NAVER_DATALAB_CLIENT_ID=...(Client ID)
+NAVER_DATALAB_CLIENT_SECRET=...(Client Secret)
 ```
 
 ## 5. 인스타그램 (릴스 성과)
