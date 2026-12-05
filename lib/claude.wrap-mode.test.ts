@@ -321,3 +321,20 @@ test("페르소나의 '한 장 더' 포인터는 서버 지시 헤딩을 그대�
     `페르소나가 서버 지시 헤딩 "${heading}" 을 인용해야 한다 — 가이드 헤딩을 바꿨다면 data/persona/byeolkong_tarot.md 의 포인터도 같이 고칠 것`,
   );
 });
+
+// ── 되풀이 금지 지시 (2026-11-30 운영 대화 판독) — 셋째 답부터, 위기·마무리 의무·hardcap 턴엔 안 붙는다 ──
+const NO_REPEAT_HEAD = "## 이번 턴: 앞에서 한 말 되풀이 금지";
+test("되풀이 금지 지시 — 셋째 답(자유 구간)부터 붙는다", () => {
+  assert.ok(dyn(freeCtx).includes(NO_REPEAT_HEAD));
+  assert.ok(dyn(convergeCtx).includes(NO_REPEAT_HEAD));
+  assert.ok(!dyn({ ...ctxBase, assistantTurnsSoFar: 0, cumulativeAssistantChars: 0 }).includes(NO_REPEAT_HEAD), "첫 풀이엔 없음");
+  assert.ok(!dyn({ ...ctxBase, assistantTurnsSoFar: 1, cumulativeAssistantChars: 1200 }).includes(NO_REPEAT_HEAD), "둘째 답엔 없음");
+});
+test("되풀이 금지 지시 — 위기·forceEnd 턴엔 붙지 않는다(안전 안내·마무리 요약은 다시 짚는 게 맞다)", () => {
+  assert.ok(!dyn({ ...freeCtx, crisisActive: true }).includes(NO_REPEAT_HEAD));
+  assert.ok(!dyn({ ...freeCtx, forceEnd: true }).includes(NO_REPEAT_HEAD));
+});
+test("되풀이 금지 지시 — '한 장 더' 지시보다 앞(제안 지시가 마지막 말)", () => {
+  const d = dyn({ ...freeCtx, clarifierCandidate: true });
+  assert.ok(d.indexOf(NO_REPEAT_HEAD) > 0 && d.indexOf(NO_REPEAT_HEAD) < d.indexOf(CLARIFIER_HEAD));
+});
