@@ -3,6 +3,8 @@
 // 사주 상품 설명 페이지 아래 고정 버튼 — 누르면 사주 고르기 페이지(/fortune/[type]/buy).
 // 스크롤해도 아래 탭 바로 위에 붙어 있다(/tarot 의 시작 버튼과 같은 방식). 디자인 다듬기 묶음 4 페이지 나누기, 운영자 11-15.
 // 계측은 옛 위 버튼과 같은 fortune_landing_cta_clicked.
+// 🔴 이 버튼을 담는 <main> 에 아래 여백(pb-*)을 두지 말 것 — 맨 아래까지 내리면 고정이 풀려 제자리로 돌아가고,
+//    그 여백만큼 버튼과 아래 탭 사이가 빈다(12-06 제보). 계약은 lib/fortune/landing-buybar-gap.test.ts
 import Link from "next/link";
 import Icon from "@/components/common/Icon";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
