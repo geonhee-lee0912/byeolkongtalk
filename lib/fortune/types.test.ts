@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import {
   FORTUNE_CONFIG,
   FORTUNE_CATEGORY,
-  FORTUNE_CHIPS,
   DEFAULT_FORTUNE_CHIP,
   SAJU_SINGLE_COST,
   fortuneListAt,
+  fortuneChips,
   fortuneProductsByCategory,
   parseFortuneChip,
+  yearChipProducts,
   type FortuneType,
 } from "./types.ts";
 import { WELCOME_BONUS_STARS } from "../constants.ts";
@@ -27,74 +28,95 @@ test("오늘의 운세는 완전 무료 — 무료 한도·유료 전환 없음"
 test("진열 상품이 정확한 카테고리에 매핑된다", () => {
   assert.equal(FORTUNE_CATEGORY.compat, "love_relation");
   assert.equal(FORTUNE_CATEGORY.compat_social, "love_relation");
-  assert.equal(FORTUNE_CATEGORY.saju_full, "timing");
-  assert.equal(FORTUNE_CATEGORY.monthly, "timing");
-  assert.equal(FORTUNE_CATEGORY.good_days, "timing");
   assert.equal(FORTUNE_CATEGORY.daily, "free");
 });
 
-test("연애·관계 = 궁합 2종 + 신규 3종 (진열 순서 보존)", () => {
-  const love = fortuneProductsByCategory("love_relation", NOV).map((f) => f.type);
-  assert.deepEqual(love, ["compat", "compat_social", "love_self", "love_year", "marriage"]);
+// 2026-12-06 운영자 — 연도별 판은 연도 칩에만, 나머지 칩은 연애·궁합 · 나 · 재미 셋.
+test("연도별 판 4종(연간 사주·연애·재물·취업)은 전부 연도 칩", () => {
+  for (const t of ["saju_full", "saju_2027", "love_year", "wealth_year", "career_timing"] as const) {
+    assert.equal(FORTUNE_CATEGORY[t], "year", t);
+  }
 });
 
-test("신규 칩 — 나·돈일·재미 매핑", () => {
+test("연애·궁합 = 궁합 2종 + 내 연애 사주 + 결혼운 (연도 판 없음)", () => {
   assert.deepEqual(
-    fortuneProductsByCategory("identity", NOV).map((f) => f.type),
-    ["nature_self", "talent_path", "user_manual", "element_balance", "life_full"]
+    fortuneProductsByCategory("love_relation", DEC).map((f) => f.type),
+    ["compat", "compat_social", "love_self", "marriage"]
   );
+});
+
+test("나 = 타고난 것 5종 + 재물 그릇 + 맨 끝 이번달 운세", () => {
   assert.deepEqual(
-    fortuneProductsByCategory("money_work", NOV).map((f) => f.type),
-    ["wealth_vessel", "wealth_year", "career_timing"]
+    fortuneProductsByCategory("identity", DEC).map((f) => f.type),
+    ["nature_self", "talent_path", "user_manual", "element_balance", "life_full", "wealth_vessel", "monthly"]
   );
+});
+
+test("재미 칩은 그대로", () => {
   assert.deepEqual(
     fortuneProductsByCategory("fun", NOV).map((f) => f.type),
     ["fact_bomb", "past_life", "saju_report_card", "life_graph"]
   );
 });
 
-test("타이밍엔 daily 없음, 2026 사주 포함", () => {
-  const timing = fortuneProductsByCategory("timing", NOV).map((f) => f.type);
-  assert.ok(!timing.includes("daily"));
-  assert.ok(timing.includes("saju_full"));
+test("연도 칩 — 12월엔 다음 해 판 4개가 앞, 올해 판 4개는 따로(접는 줄)", () => {
+  const { current, previous } = yearChipProducts(DEC);
+  assert.deepEqual(current.map((f) => [f.type, f.year]), [
+    ["saju_2027", 2027], ["love_year", 2027], ["wealth_year", 2027], ["career_timing", 2027],
+  ]);
+  assert.deepEqual(previous.map((f) => [f.type, f.year]), [
+    ["saju_full", 2026], ["love_year", 2026], ["wealth_year", 2026], ["career_timing", 2026],
+  ]);
 });
 
-test("2027년 사주 분석 — 12월엔 타이밍 칩, 2026 사주 바로 앞", () => {
-  const timing = fortuneProductsByCategory("timing", DEC).map((f) => f.type);
-  assert.equal(timing.indexOf("saju_2027") + 1, timing.indexOf("saju_full"));
-  const c = FORTUNE_CONFIG.saju_2027;
-  assert.equal(c.label, "2027년 사주 분석");
-  assert.equal(c.href, "/fortune/saju_2027");
-  assert.equal(c.emotionTag, "fortune:saju_2027");
-  assert.equal(c.active, true);
-  assert.equal(FORTUNE_CATEGORY.saju_2027, "timing");
+test("연도 칩 — 1월이 되면 지난해 판이 없다", () => {
+  const { current, previous } = yearChipProducts(new Date("2027-01-01T00:00:00+09:00"));
+  assert.deepEqual(current.map((f) => f.year), [2027, 2027, 2027, 2027]);
+  assert.deepEqual(previous, []);
+});
+
+test("연도 칩 이름은 지금 파는 최신 판 연도 — 12월 1일(한국 시간)에 넘어간다", () => {
+  assert.equal(fortuneChips(NOV)[0].label, "2026년");
+  assert.equal(fortuneChips(new Date("2026-11-30T23:59:59+09:00"))[0].label, "2026년");
+  assert.equal(fortuneChips(new Date("2026-12-01T00:00:00+09:00"))[0].label, "2027년");
 });
 
 test("2탭 유료 전용화 — 무료 칩 제거 · daily 진열 은퇴", () => {
   assert.ok(!fortuneListAt(DEC).some((f) => f.type === "daily"), "진열에 daily 없음");
-  assert.ok(!FORTUNE_CHIPS.some((c) => c.key === "free"), "FORTUNE_CHIPS 에 free 칩 없음");
+  assert.ok(!fortuneChips(DEC).some((c) => c.key === "free"), "칩에 free 없음");
   assert.equal(FORTUNE_CONFIG.daily.active, false, "daily active:false 은퇴");
   assert.equal(FORTUNE_CATEGORY.daily, "free", "daily category 레코드는 보존");
 });
 
-test("칩 5개 · 순서 · 기본은 연애·관계", () => {
+test("칩 4개 · 순서 · 기본은 연도 칩", () => {
   assert.deepEqual(
-    FORTUNE_CHIPS.map((c) => c.key),
-    ["love_relation", "identity", "fun", "money_work", "timing"]
+    fortuneChips(DEC).map((c) => [c.key, c.label]),
+    [["year", "2027년"], ["love_relation", "연애·궁합"], ["identity", "나"], ["fun", "재미"]]
   );
-  assert.equal(DEFAULT_FORTUNE_CHIP, "love_relation");
+  assert.equal(DEFAULT_FORTUNE_CHIP, "year");
+});
+
+test("모든 진열 상품이 칩 하나에 들어간다(빠지는 상품 없음)", () => {
+  const shown = fortuneChips(DEC).flatMap((c) =>
+    c.key === "year"
+      ? [...yearChipProducts(DEC).current, ...yearChipProducts(DEC).previous]
+      : fortuneProductsByCategory(c.key, DEC)
+  );
+  assert.equal(shown.length, fortuneListAt(DEC).length);
 });
 
 test("parseFortuneChip — 진열 칩 키만 통과, 나머지는 null", () => {
-  for (const c of FORTUNE_CHIPS) assert.equal(parseFortuneChip(c.key), c.key);
+  for (const c of fortuneChips(DEC)) assert.equal(parseFortuneChip(c.key), c.key);
   assert.equal(parseFortuneChip("fun"), "fun");
-  // 진열 안 하는 카테고리·임의값·배열·빈값은 기본 칩으로 떨어지게 null
+  // 없어진 칩(12-06 운영자)·진열 안 하는 카테고리·임의값·배열·빈값은 기본 칩으로 떨어지게 null
+  assert.equal(parseFortuneChip("timing"), null);
+  assert.equal(parseFortuneChip("money_work"), null);
   assert.equal(parseFortuneChip("free"), null);
   assert.equal(parseFortuneChip("FUN"), null);
   assert.equal(parseFortuneChip("__proto__"), null);
   assert.equal(parseFortuneChip(""), null);
   assert.equal(parseFortuneChip(undefined), null);
-  assert.equal(parseFortuneChip(["fun", "timing"]), null);
+  assert.equal(parseFortuneChip(["fun", "year"]), null);
 });
 
 // 2026-10 메뉴판·별경제 §3-3 — 사주 단품 16종은 미끼 가격, 큰 상품 셋만 따로.
