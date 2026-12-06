@@ -74,7 +74,7 @@ export default async function SajuMbtiPage({
 
   const copy = FORTUNE_LANDING.saju_mbti;
   return (
-    <main className="flex flex-1 flex-col pb-10 w-full animate-fade-in">
+    <main className="flex flex-1 flex-col w-full animate-fade-in">
       <SajuMbtiResume />
       <FortuneLandingHero
         title="사주 MBTI"

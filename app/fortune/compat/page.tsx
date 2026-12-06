@@ -20,7 +20,7 @@ export const metadata = productMetadata({
 export default function CompatPage() {
   const related = (RELATED_SAJU.compat ?? []).filter((t) => FORTUNE_CONFIG[t]?.active);
   return (
-    <main className="flex flex-1 flex-col pb-10 w-full animate-fade-in">
+    <main className="flex flex-1 flex-col w-full animate-fade-in">
       <FortuneLandingHero
         title={cfg.label}
         hook={copy.hook}
