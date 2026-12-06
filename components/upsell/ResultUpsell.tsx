@@ -57,7 +57,7 @@ export default function ResultUpsell({
             {c.iconSrc ? (
               <Image src={c.iconSrc} alt="" width={36} height={36} className="object-contain" />
             ) : c.fortuneType ? (
-              <FortuneIcon type={c.fortuneType} size={36} />
+              <FortuneIcon type={c.fortuneType} year={c.fortuneYear} size={36} />
             ) : null}
           </div>
           <div className="flex-1 min-w-0">

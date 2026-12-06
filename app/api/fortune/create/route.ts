@@ -20,7 +20,13 @@ import {
 import { parseReportCardJson, buildReportCardReport, serializeReportCardReport } from "@/lib/fortune/report-card-report";
 import { parseLifeGraphJson, buildLifeGraphReport, serializeLifeGraphReport, alignDecadeAges } from "@/lib/fortune/life-graph-report";
 import { profileRowToSajuInput } from "@/lib/saju/profile-input";
-import { FORTUNE_CONFIG, MAX_TOKENS_BY_FORTUNE, getTarotPositions, type FortuneType } from "@/lib/fortune/types";
+import {
+  MAX_TOKENS_BY_FORTUNE,
+  fortuneConfigByKey,
+  fortuneProductKey,
+  getTarotPositions,
+  isFortuneOnSale,
+} from "@/lib/fortune/types";
 import { buildFortuneSystem, FORTUNE_KICKOFF, type TarotDrawnForPrompt } from "@/lib/fortune/prompt";
 import { promptNameFor, type PromptName } from "@/lib/fortune/prompt-name";
 import { getCard } from "@/lib/tarot/cards";
@@ -187,11 +193,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
 
-  const type = body.type as FortuneType;
-  const cfg = type && (type in FORTUNE_CONFIG) ? FORTUNE_CONFIG[type] : null;
+  // type = 상품 꼬리표. 연도별 판 상품은 판마다 다르다(love_year_2027 등 — lib/fortune/yearly.ts).
+  const type = typeof body.type === "string" ? body.type : "";
+  const cfg = fortuneConfigByKey(type);
   if (!cfg || !cfg.active) {
     return NextResponse.json({ error: "invalid_type" }, { status: 400 });
   }
+  // 지난해 판(1월부터)·아직 안 연 판은 못 산다 — 진열과 같은 날짜 규칙. 12월에 열어 둔 고르기 화면에서
+  // 1월에 누르는 사람이 있어 따로 알려 준다(화면이 '판매 끝'으로 안내하고 지금 판으로 바꾼다).
+  if (!isFortuneOnSale(cfg)) {
+    return NextResponse.json({ error: "edition_ended" }, { status: 400 });
+  }
+  /** 판까지 가리키는 상품 키 — 별 차감 source 에 쓴다(어드민 별 내역이 판을 구분). */
+  const productKey = fortuneProductKey(cfg);
 
   // 오늘의 운세는 하루 한 장 — 같은 날(KST) 이미 본 게 있으면 생성·과금 없이 그 리딩으로 보낸다.
   if (cfg.type === "daily") {
@@ -381,7 +395,7 @@ export async function POST(req: NextRequest) {
   // 생성·저장이 실패하면 차감했던 별을 자동 환불한다(refundOnFailure).
   let spentBalance: number | undefined;
   if (effectiveCost > 0) {
-    const spend = await spendStars(userId, effectiveCost, { source: `fortune_${cfg.type}` });
+    const spend = await spendStars(userId, effectiveCost, { source: `fortune_${productKey}` });
     if (!spend.success) {
       return NextResponse.json(
         { error: "Insufficient stars", code: "INSUFFICIENT_STARS", reason: spend.reason, balance: spend.balance, required: effectiveCost },
@@ -393,7 +407,7 @@ export async function POST(req: NextRequest) {
 
   const refundOnFailure = async () => {
     if (effectiveCost > 0) {
-      await chargeStars(userId, effectiveCost, `refund_${randomUUID()}`, `fortune_refund_${cfg.type}`);
+      await chargeStars(userId, effectiveCost, `refund_${randomUUID()}`, `fortune_refund_${productKey}`);
     }
   };
 
@@ -404,7 +418,7 @@ export async function POST(req: NextRequest) {
         ? { tarotCards: tarotCardsForPrompt! }
         : needsDaeun(cfg.type) && sajuInput
           ? { saju, daeun: calcDaeun(sajuInput, 9) }
-          : { saju };
+          : { saju, year: cfg.year };
 
   const supabase = getServiceSupabase();
 
@@ -530,7 +544,7 @@ export async function POST(req: NextRequest) {
       let retryRaw: string | undefined;
       if (!ai) {
         try {
-          const system = buildFortuneSystem(cfg.type, { saju });
+          const system = buildFortuneSystem(cfg.type, { saju, year: cfg.year });
           retryRaw = await generateWithoutOddChars(() => generateOnce(system, [{ role: "user", content: FORTUNE_KICKOFF }], MAX_TOKENS_BY_FORTUNE[cfg.type], fortuneLogCtx, fortuneModel(cfg.type), fortuneResponseFormat(cfg.type)), fortuneKnown(system));
           ai = parseSajuFullReportJson(retryRaw);
         } catch (err) {
@@ -547,7 +561,7 @@ export async function POST(req: NextRequest) {
         });
         return;
       }
-      storedContent = serializeSajuFullReport(buildSajuFullReport(ai, cfg.type));
+      storedContent = serializeSajuFullReport(buildSajuFullReport(ai, cfg.type, cfg.year));
     } else if (cfg.type === "compat" || cfg.type === "compat_social") {
       let ai = parseCompatReportJson(report);
       let retryRaw: string | undefined;

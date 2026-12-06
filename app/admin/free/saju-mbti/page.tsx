@@ -6,7 +6,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import LoadFailed from "@/components/admin/LoadFailed";
 import { adminExclusionArray, ASSUMED_FREE_STAR_COST_WON } from "@/lib/admin";
 import { daysAgoKstIso, kstDate } from "@/lib/admin-time";
-import { FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { allFortuneKeys } from "@/lib/fortune/types";
 import { TYPE_CONTENT } from "@/lib/saju-mbti/content";
 import { pct1 } from "@/lib/admin/layer1";
 import { formatPercentOrDash } from "@/lib/admin/format";
@@ -56,7 +56,7 @@ async function load() {
   const supa = getServiceSupabase();
   const p_exclude = adminExclusionArray();
   const p_since = daysAgoKstIso(29);
-  const p_fortune_types = Object.keys(FORTUNE_CONFIG);
+  const p_fortune_types = allFortuneKeys();
   const today = kstDate(new Date().toISOString());
 
   const [sumRes, distRes, trendRes, cohortRes] = await Promise.all([

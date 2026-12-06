@@ -9,11 +9,12 @@ import FortuneRefundModal from "@/components/fortune/FortuneRefundModal";
 import AlreadyOwnedModal from "@/components/fortune/AlreadyOwnedModal";
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
-import { FORTUNE_CONFIG, type FortuneType } from "@/lib/fortune/types";
+import { fortuneBuyHref, fortuneProductKey, type FortuneConfig } from "@/lib/fortune/types";
 
-export default function FortunePurchasePanel({ type }: { type: FortuneType }) {
+// cfg = 살 상품의 설정(연도별 판이면 그 판 — 서버 페이지가 고른다). 구매 요청엔 판 꼬리표가 간다.
+export default function FortunePurchasePanel({ cfg }: { cfg: FortuneConfig }) {
   const router = useRouter();
-  const cfg = FORTUNE_CONFIG[type];
+  const buyHref = fortuneBuyHref(cfg);
 
   const [pendingProfileId, setPendingProfileId] = useState<string | null>(null);
   const [pendingName, setPendingName] = useState<string | null>(null);
@@ -52,11 +53,11 @@ export default function FortunePurchasePanel({ type }: { type: FortuneType }) {
       const me = await fetch("/api/auth/me", { cache: "no-store" });
       const data = me.ok ? await me.json() : null;
       if (!data?.isAuthenticated) {
-        window.location.href = "/login?next=" + encodeURIComponent(`${cfg.href}/buy`);
+        window.location.href = "/login?next=" + encodeURIComponent(buyHref);
         return;
       }
     } catch {
-      window.location.href = "/login?next=" + encodeURIComponent(`${cfg.href}/buy`);
+      window.location.href = "/login?next=" + encodeURIComponent(buyHref);
       return;
     }
 
@@ -89,7 +90,7 @@ export default function FortunePurchasePanel({ type }: { type: FortuneType }) {
       const res = await fetch("/api/fortune/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: cfg.type, profileId, force }),
+        body: JSON.stringify({ type: fortuneProductKey(cfg), profileId, force }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -99,6 +100,11 @@ export default function FortunePurchasePanel({ type }: { type: FortuneType }) {
           setNeedCharge(true);
         } else if (data?.refunded) {
           setRefunded(true);
+        } else if (data?.error === "edition_ended") {
+          // 열어 둔 사이 해가 바뀌어 이 판의 판매가 끝났다 — 서버가 지금 파는 판으로 다시 그리게 한다
+          // (같은 주소가 최신 판을 보여 주거나, 판 주소면 최신 판으로 옮긴다).
+          setError("이 판은 판매가 끝났어. 지금 파는 판으로 바꿔 뒀으니 다시 골라줘");
+          router.refresh();
         } else {
           setError(
             data?.error === "rate_limited"
@@ -128,7 +134,7 @@ export default function FortunePurchasePanel({ type }: { type: FortuneType }) {
   };
 
   if (generating) {
-    return <FortuneGeneratingScreen label={cfg.label} emoji={cfg.emoji} type={cfg.type} />;
+    return <FortuneGeneratingScreen label={cfg.label} emoji={cfg.emoji} type={cfg.type} year={cfg.year} />;
   }
 
   return (
@@ -138,7 +144,7 @@ export default function FortunePurchasePanel({ type }: { type: FortuneType }) {
         // 🔴 cfg.href 다 — cfg.type 으로 조립하면 compat_social 이 /fortune/compat-social(하이픈)과
         //    어긋나 로그인 후 404 로 돌아온다(추천 게이트웨이 A 실사고).
         //    로그인·생일 입력 뒤엔 설명이 아니라 이 사주 고르기 페이지로 돌아온다(설명과 나눴다 — 11-15).
-        loginNext={`${cfg.href}/buy`}
+        loginNext={buyHref}
         product={cfg.type}
         cost={cfg.cost}
         loading={balanceLoading && pendingProfileId !== null}
@@ -186,7 +192,7 @@ export default function FortunePurchasePanel({ type }: { type: FortuneType }) {
       {rechargeSheetOpen && (
         <RechargeSheet
           open
-          returnTo={`${cfg.href}/buy`} // 충전 뒤엔 사주 고르기 페이지로(설명과 나눴다 — 11-15)
+          returnTo={buyHref} // 충전 뒤엔 사주 고르기 페이지로(설명과 나눴다 — 11-15)
           need={cfg.cost}
           balance={balance}
           source={RECHARGE_SOURCE.fortunePurchase}

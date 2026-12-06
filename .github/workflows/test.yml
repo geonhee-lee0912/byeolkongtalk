@@ -11,6 +11,8 @@ on:
       - "package.json"
       - "package-lock.json"
       - "tsconfig.json"
+      # 글 데이터만 담은 PR(묻지 않고 매주 올라감)도 계약 테스트(금지 표현·태그·카드·날짜)를 거치게
+      - "data/**.json"
       - ".github/workflows/test.yml"
 
 jobs:

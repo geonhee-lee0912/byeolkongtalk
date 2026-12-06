@@ -4,14 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  EMOTION_OPTIONS,
-  EMOTION_GRADIENTS,
-  EMOTION_SHORT_LABELS,
-  LOVE_TAGS,
-  OTHER_TAGS,
-  type EmotionTag,
-} from "@/lib/emotions";
+import type { EmotionTag } from "@/lib/emotions";
+import TopicGrid from "@/components/home/TopicGrid";
 import { fortuneTypeFromTag } from "@/lib/fortune/types";
 import Footer from "@/components/layout/Footer";
 import HomeReachBeacon from "@/components/home/HomeReachBeacon";
@@ -19,7 +13,6 @@ import HeroCarousel from "@/components/common/HeroCarousel";
 import { type Audience, resolveAudience } from "@/components/common/hero-cards";
 import { WELCOME_BONUS_STARS } from "@/lib/constants";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
-import SectionMark from "@/components/common/SectionMark";
 import { clearPendingDraw } from "@/lib/tarot/pending-draw";
 import { RESUME_BANNER_KEY, RESUME_BANNER_MAX_VIEWS, takeBannerView } from "@/lib/home-banner-views";
 import Icon from "@/components/common/Icon";
@@ -120,13 +113,6 @@ export default function Home() {
     router.push("/concern");
   };
 
-  const highlightOptions = EMOTION_OPTIONS.filter((o) =>
-    LOVE_TAGS.includes(o.tag)
-  );
-  const normalOptions = EMOTION_OPTIONS.filter((o) =>
-    OTHER_TAGS.includes(o.tag)
-  );
-
   return (
     <>
       <div className="flex flex-col items-center relative w-full max-w-md mx-auto">
@@ -179,41 +165,49 @@ export default function Home() {
             </Link>
           )}
 
-          <p className="text-15 text-eye-purple font-bold mb-3 px-1 flex items-center gap-1.5">
-            <SectionMark kind="love" /> 연애 고민
-          </p>
+          <TopicGrid
+            onSelect={handleSelect}
+            middle={
+              <>
+                {/* 디바이더 — 연애 고민(타로) ↔ 별마루·연애 상담 경계 */}
+                <div className="h-px bg-lilac-mid/40 mb-4" aria-hidden />
 
-          {/* 연애 고민 — A: 인기 2개(제목+설명+해시태그) / B: 나머지 4개(2열 세로형) */}
-          <div className="flex flex-col gap-2.5 mb-3">
-            {highlightOptions.slice(0, 2).map((option) => {
-              const gradient = EMOTION_GRADIENTS[option.tag];
-              return (
-                <button
-                  key={option.tag}
-                  onClick={() => handleSelect(option.tag)}
-                  className="card flex items-center gap-3.5 transition-all text-left group"
+                {/* 별마루 진입 — 전체 폭 가로 행(2단 그리드 아님). 아래 있던 연애 상담 카드는 서비스
+                    종료로 뺐다(2026-11-21 운영자 결정) — 아래 여백도 그 카드가 쓰던 mb-5 로.
+                    🔴 도달 beacon 을 같이 단다 — 홈은 스크롤 깊이를 안 재서, 이 카드가 안 눌리면
+                       "안 보여서"인지 "봤는데 관심 없어서"인지 구분할 방법이 지금 없다. */}
+                <HomeReachBeacon block="byeolmaru_card" />
+                <Link
+                  href="/byeolmaru"
+                  onClick={() => trackUiEvent("home_byeolmaru_clicked")}
+                  className="card flex items-center gap-3.5 mb-5 transition-all text-left group"
                 >
                   <div
                     className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-                    style={{ background: gradient }}
+                    style={{
+                      // 🔴 금색(FORTUNE_GRADIENTS.daily)을 쓰면 안 된다 — 이 아이콘은 크림색 마루라
+                      //    금색 타일 위에서 대비가 사라져 형태가 뭉개진다(56px 실측 확인). 라일락이어야 읽힌다.
+                      background: "#E8DEF5",
+                    }}
                   >
                     <Image
-                      src={option.icon}
+                      src="/icons/byeolmaru/hub.webp"
                       alt=""
-                      width={42}
-                      height={42}
+                      width={44}
+                      height={44}
                       className="object-contain group-hover:scale-110 transition-transform"
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-eye-purple text-17">
-                      {option.tag}
+                    <p className="font-bold text-eye-purple text-17 flex items-center gap-1.5">
+                      별마루
+                      <span className="text-11 font-bold text-text-light">무료</span>
                     </p>
                     <p className="text-12 text-text-light mt-0.5 leading-snug">
-                      {option.description}
+                      오늘 사주랑 오늘 타로, 매일 무료로 확인해봐
                     </p>
                     <div className="flex flex-wrap gap-1 mt-1.5">
-                      {option.hashtags.slice(0, 3).map((h) => (
+                      {["오늘사주", "오늘타로", "매일무료"].map((h) => (
                         <span
                           key={h}
                           className="text-11 font-bold text-accent bg-lilac-soft/60 px-2 py-0.5 rounded-full"
@@ -223,136 +217,10 @@ export default function Home() {
                       ))}
                     </div>
                   </div>
-                </button>
-              );
-            })}
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 mb-4">
-            {highlightOptions.slice(2).map((option) => {
-              const gradient = EMOTION_GRADIENTS[option.tag];
-              const label = EMOTION_SHORT_LABELS[option.tag] ?? option.tag;
-              return (
-                <button
-                  key={option.tag}
-                  onClick={() => handleSelect(option.tag)}
-                  className="bg-white rounded-2xl shadow-card p-3 flex items-center gap-2.5 transition-all text-left group"
-                >
-                  <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-                    style={{ background: gradient }}
-                  >
-                    <Image
-                      src={option.icon}
-                      alt=""
-                      width={32}
-                      height={32}
-                      className="object-contain group-hover:scale-110 transition-transform"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-eye-purple text-14 leading-tight truncate">
-                      {label}
-                    </p>
-                    <p className="mt-[3px] text-11 font-bold text-accent truncate">
-                      #{option.hashtags[0]}
-                      {option.hashtags[1] ? ` · ${option.hashtags[1]}` : ""}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 디바이더 — 연애 고민(타로) ↔ 별마루·연애 상담 경계 */}
-          <div className="h-px bg-lilac-mid/40 mb-4" aria-hidden />
-
-          {/* 별마루 진입 — 전체 폭 가로 행(2단 그리드 아님). 아래 있던 연애 상담 카드는 서비스
-              종료로 뺐다(2026-11-21 운영자 결정) — 아래 여백도 그 카드가 쓰던 mb-5 로.
-              🔴 도달 beacon 을 같이 단다 — 홈은 스크롤 깊이를 안 재서, 이 카드가 안 눌리면
-                 "안 보여서"인지 "봤는데 관심 없어서"인지 구분할 방법이 지금 없다. */}
-          <HomeReachBeacon block="byeolmaru_card" />
-          <Link
-            href="/byeolmaru"
-            onClick={() => trackUiEvent("home_byeolmaru_clicked")}
-            className="card flex items-center gap-3.5 mb-5 transition-all text-left group"
-          >
-            <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-              style={{
-                // 🔴 금색(FORTUNE_GRADIENTS.daily)을 쓰면 안 된다 — 이 아이콘은 크림색 마루라
-                //    금색 타일 위에서 대비가 사라져 형태가 뭉개진다(56px 실측 확인). 라일락이어야 읽힌다.
-                background: "#E8DEF5",
-              }}
-            >
-              <Image
-                src="/icons/byeolmaru/hub.webp"
-                alt=""
-                width={44}
-                height={44}
-                className="object-contain group-hover:scale-110 transition-transform"
-              />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-eye-purple text-17 flex items-center gap-1.5">
-                별마루
-                <span className="text-11 font-bold text-text-light">무료</span>
-              </p>
-              <p className="text-12 text-text-light mt-0.5 leading-snug">
-                오늘 사주랑 오늘 타로, 매일 무료로 확인해봐
-              </p>
-              <div className="flex flex-wrap gap-1 mt-1.5">
-                {["오늘사주", "오늘타로", "매일무료"].map((h) => (
-                  <span
-                    key={h}
-                    className="text-11 font-bold text-accent bg-lilac-soft/60 px-2 py-0.5 rounded-full"
-                  >
-                    #{h}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </Link>
-
-          {/* 다른 고민 */}
-          <p className="text-15 text-eye-purple font-bold mb-3 px-1 flex items-center gap-1.5">
-            <SectionMark kind="other" /> 다른 고민
-          </p>
-
-          <div className="grid grid-cols-2 gap-2.5 mb-3">
-            {normalOptions.map((option) => {
-              const gradient = EMOTION_GRADIENTS[option.tag];
-              const label = EMOTION_SHORT_LABELS[option.tag] ?? option.tag;
-              return (
-                <button
-                  key={option.tag}
-                  onClick={() => handleSelect(option.tag)}
-                  className="bg-white rounded-2xl shadow-card p-3 flex items-center gap-2.5 transition-all text-left group"
-                >
-                  <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-                    style={{ background: gradient }}
-                  >
-                    <Image
-                      src={option.icon}
-                      alt=""
-                      width={32}
-                      height={32}
-                      className="object-contain group-hover:scale-110 transition-transform"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-eye-purple text-14 leading-tight truncate">
-                      {label}
-                    </p>
-                    <p className="mt-[3px] text-11 font-bold text-accent truncate">
-                      #{option.hashtags[0]}
-                      {option.hashtags[1] ? ` · ${option.hashtags[1]}` : ""}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                </Link>
+              </>
+            }
+          />
         </section>
       </div>
 

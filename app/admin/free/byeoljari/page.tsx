@@ -5,7 +5,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import LoadFailed from "@/components/admin/LoadFailed";
 import { adminExclusionArray, ASSUMED_FREE_STAR_COST_WON } from "@/lib/admin";
 import { daysAgoKstIso, kstDate } from "@/lib/admin-time";
-import { FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { allFortuneKeys } from "@/lib/fortune/types";
 import { pct1 } from "@/lib/admin/layer1";
 import { formatMetric, formatPercentOrDash } from "@/lib/admin/format";
 
@@ -95,7 +95,7 @@ async function load() {
   const cohortRows = (cohortRes.data ?? []) as { user_id: string; is_new: boolean }[];
   const newIds = cohortRows.filter((r) => r.is_new).map((r) => r.user_id);
   const oldIds = cohortRows.filter((r) => !r.is_new).map((r) => r.user_id);
-  const p_fortune_types = Object.keys(FORTUNE_CONFIG);
+  const p_fortune_types = allFortuneKeys();
 
   const [payNewRes, payOldRes, spendNewRes, retRes] = await Promise.all([
     newIds.length

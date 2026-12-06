@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { MarkdownLite } from "@/lib/markdown-lite";
 import { FortuneIcon } from "@/components/fortune/FortuneIcon";
-import { FORTUNE_CONFIG, FORTUNE_GRADIENTS, type FortuneType } from "@/lib/fortune/types";
+import { currentFortuneConfig, FORTUNE_GRADIENTS, type FortuneType } from "@/lib/fortune/types";
 import Icon from "@/components/common/Icon";
 
 function Block({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
@@ -83,7 +83,7 @@ export default function FortuneLandingSections({
         <Block title="같이 보면 좋은 것">
           <div className="flex gap-2">
             {related.map((t) => {
-              const f = FORTUNE_CONFIG[t];
+              const f = currentFortuneConfig(t); // 연도별 판 상품은 최신 판
               return (
                 <Link
                   key={t}
@@ -94,7 +94,7 @@ export default function FortuneLandingSections({
                     className="w-10 h-10 rounded-xl flex items-center justify-center"
                     style={{ background: FORTUNE_GRADIENTS[t] }}
                   >
-                    <FortuneIcon type={t} size={34} />
+                    <FortuneIcon type={f.type} year={f.year} size={34} />
                   </span>
                   <span className="text-12 font-bold text-eye-purple text-center leading-tight">{f.label}</span>
                   <span className="text-11 text-text-light"><Icon name="star" size={14} className="inline align-[-2px] mr-0.5" />{f.cost}</span>

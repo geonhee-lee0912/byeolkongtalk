@@ -2,7 +2,7 @@
 // 디자인 다듬기 결제 내역 ⑧⑨ A(운영자 11-22): 예전엔 별 사용 줄이 전부 '사용'이라 무엇에 썼는지 몰랐다 —
 // 서버가 이미 보내던 star_transactions.source 로 이름을 붙인다. 날짜는 묶음 제목('11월 21일')으로.
 // 🔴 모르는 source 는 원문이 아니라 일반 이름 — 동적 키로 config 를 조회하다 undefined 를 렌더하는 클래스를 피한다(hasOwn).
-import { FORTUNE_CONFIG } from "./fortune/types.ts";
+import { fortuneConfigByKey } from "./fortune/types.ts";
 
 const SPEND_LABEL: Record<string, string> = {
   tarot_reading: "타로 상담",
@@ -30,8 +30,8 @@ export function starTxLabel(type: string, source: string | null): string {
   if (type === "spend") {
     if (has(SPEND_LABEL, s)) return SPEND_LABEL[s];
     if (s.startsWith("fortune_")) {
-      const t = s.slice("fortune_".length);
-      return has(FORTUNE_CONFIG, t) ? FORTUNE_CONFIG[t as keyof typeof FORTUNE_CONFIG].label : "사주 운세";
+      // 연도별 판은 source 가 판 꼬리표(fortune_love_year_2027 등)라 판 연도가 붙은 이름이 나온다
+      return fortuneConfigByKey(s.slice("fortune_".length))?.label ?? "사주 운세";
     }
     if (s.startsWith("relationship_") || s.startsWith("rel_")) return "우리 사이";
     return "별 사용";

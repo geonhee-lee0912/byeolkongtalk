@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { fortuneTypeFromTag, FORTUNE_CONFIG, type FortuneType } from "@/lib/fortune/types";
+import { fortuneConfigFromTag, FORTUNE_CONFIG, type FortuneType } from "@/lib/fortune/types";
 import ResultUpsell from "@/components/upsell/ResultUpsell";
 import PushMomentAsk from "@/components/push/PushMomentAsk";
 import Sheet from "@/components/common/Sheet";
@@ -48,7 +48,7 @@ import {
 } from "@/lib/fortune/generic-report";
 import { tryParseStoredReportCardReport, type ReportCardReport } from "@/lib/fortune/report-card-report";
 import { tryParseStoredLifeGraphReport, alignDecadeAges, type LifeGraphReport } from "@/lib/fortune/life-graph-report";
-import { fortuneHeroSrc } from "@/lib/fortune/hero";
+import { fortuneArtKey, fortuneHeroSrc } from "@/lib/fortune/hero";
 import { MarkdownLite } from "@/lib/markdown-lite";
 import FortuneGeneratingScreen from "@/components/fortune/FortuneGeneratingScreen";
 import type { SajuResult } from "@/lib/saju/calc";
@@ -188,6 +188,8 @@ function FortuneResultInner() {
   const [label, setLabel] = useState("별콩 운세");
   const [emoji, setEmoji] = useState("");
   const [ftType, setFtType] = useState<FortuneType | null>(null);
+  // 연도별 판의 판 연도 — 연간 사주 분석은 해마다 그림이 다르다(fortuneArtKey)
+  const [ftYear, setFtYear] = useState<number | undefined>(undefined);
   const [createdAt, setCreatedAt] = useState<string | null>(null);
   const [sections, setSections] = useState<Section[]>([]);
   const [dailyReport, setDailyReport] = useState<DailyReport | null>(null);
@@ -243,7 +245,9 @@ function FortuneResultInner() {
         setLoading(false);
         return;
       }
-      const ft = fortuneTypeFromTag(r.reading.emotionTag);
+      // 이름은 판 연도까지 붙은 설정에서(연도별 판 상품 — 2026년 나의 연애 흐름 등)
+      const fcfg = fortuneConfigFromTag(r.reading.emotionTag);
+      const ft = fcfg?.type ?? null;
       const report =
         (r.messages ?? []).find((m: { role: string }) => m.role === "assistant")
           ?.content ?? "";
@@ -251,10 +255,11 @@ function FortuneResultInner() {
       // assistant 메시지가 아직 없으면 백그라운드 생성 중 — 폴링하며 생성 화면 노출
       if (!report) {
         if (usedPublic) setIsPublic(true);
-        if (ft) {
-          setFtType(ft);
-          setLabel(FORTUNE_CONFIG[ft].label);
-          setEmoji(FORTUNE_CONFIG[ft].emoji);
+        if (fcfg) {
+          setFtType(fcfg.type);
+          setFtYear(fcfg.year);
+          setLabel(fcfg.label);
+          setEmoji(fcfg.emoji);
         }
         setGenerating(true);
         setLoading(false);
@@ -266,10 +271,11 @@ function FortuneResultInner() {
       }
 
       if (usedPublic) setIsPublic(true);
-      if (ft) {
-        setFtType(ft);
-        setLabel(FORTUNE_CONFIG[ft].label);
-        setEmoji(FORTUNE_CONFIG[ft].emoji);
+      if (fcfg) {
+        setFtType(fcfg.type);
+        setFtYear(fcfg.year);
+        setLabel(fcfg.label);
+        setEmoji(fcfg.emoji);
       }
       if (r.reading.createdAt) setCreatedAt(r.reading.createdAt);
       if (!usedPublic && r.profile) {
@@ -447,7 +453,7 @@ function FortuneResultInner() {
       : null;
 
   if (generating) {
-    return <FortuneGeneratingScreen label={label} emoji={emoji} type={ftType ?? undefined} />;
+    return <FortuneGeneratingScreen label={label} emoji={emoji} type={ftType ?? undefined} year={ftYear} />;
   }
 
   if (loading) {
@@ -476,7 +482,7 @@ function FortuneResultInner() {
           {/* 맨 위 정돈(디자인 다듬기 묶음 4 결과 T1, 운영자 11-16) — 그림 조금 작게, 제목 앞 상품 그림 뺌(위 그림과 겹침),
               제목 아래 날짜·누구 사주인지 한 줄 */}
           <div className="relative w-[88px] h-[96px]">
-            <Image src={fortuneHeroSrc(ftType) ?? "/byeolkong-joy.png"} alt="별콩이" fill className="object-contain" />
+            <Image src={fortuneHeroSrc(fortuneArtKey(ftType, ftYear)) ?? "/byeolkong-joy.png"} alt="별콩이" fill className="object-contain" />
           </div>
           {dateLabel && (
             <p className="mt-2 text-12 font-medium text-accent">{dateLabel}</p>
