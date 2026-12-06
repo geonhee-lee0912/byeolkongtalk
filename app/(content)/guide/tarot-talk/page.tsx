@@ -37,11 +37,11 @@ export default function TarotTalkPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildQuestionJsonLd({ faq: FAQ }) }} />
       <Crumbs items={[{ href: "/guide", label: "별콩이의 타로 보는 법" }]} current="타로톡 소개" />
 
-      {/* 첫 화면 배너와 같은 크기 — 높이 200에 가로 꽉(운영자 12-06). 그림은 새로 그릴 예정이라 그때까지 가이드 첫 그림을 빌려 쓴다 */}
+      {/* 첫 화면 배너와 같은 크기 — 높이 200에 가로 꽉(운영자 12-06). 그림은 채팅 타로 장면(운영자 12-06 후보 2) */}
       <div className="relative w-full overflow-hidden rounded-2xl bg-lilac-soft" style={{ height: 200 }}>
         <Image
-          src="/guide-hub-hero.webp"
-          alt="타로 카드를 펼친 별콩이"
+          src="/guide-tarot-talk-hero.webp"
+          alt="카드 석 장을 펼치고 말풍선으로 이야기하는 별콩이"
           fill
           sizes="(max-width: 448px) 100vw, 448px"
           priority
