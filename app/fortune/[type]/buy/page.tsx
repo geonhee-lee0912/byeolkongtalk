@@ -6,11 +6,20 @@ import { redirect } from "next/navigation";
 import PurchaseReachedBeacon from "@/components/fortune/landing/PurchaseReachedBeacon";
 import BuyProductRow from "@/components/fortune/landing/BuyProductRow";
 import FortunePurchasePanel from "@/components/fortune/FortunePurchasePanel";
-import { FORTUNE_CONFIG, type FortuneType } from "@/lib/fortune/types";
+import { fortuneBuyHref, resolveFortuneProductPage } from "@/lib/fortune/types";
 
-export default async function FortuneBuyPage({ params }: { params: Promise<{ type: string }> }) {
+export default async function FortuneBuyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ type: string }>;
+  searchParams: Promise<{ year?: string | string[] }>;
+}) {
   const { type: raw } = await params;
-  const cfg = raw in FORTUNE_CONFIG ? FORTUNE_CONFIG[raw as FortuneType] : null;
+  // 설명 페이지와 같은 판 고르기 — 옮겨 갈 땐 그 판의 고르기 페이지로.
+  const page = resolveFortuneProductPage(raw, (await searchParams).year);
+  if (page?.moved) redirect(fortuneBuyHref(page.cfg));
+  const cfg = page?.cfg ?? null;
   // 설명 페이지와 같은 가드 — daily·타로·비활성은 사주 고르기 대상이 아니다
   if (!cfg || !cfg.active || cfg.base !== "saju" || cfg.type === "daily") redirect("/fortune");
 
@@ -18,13 +27,13 @@ export default async function FortuneBuyPage({ params }: { params: Promise<{ typ
 
   return (
     <main className="flex flex-1 flex-col pb-10 w-full animate-fade-in">
-      <BuyProductRow type={type} />
+      <BuyProductRow type={type} cfg={cfg} />
 
       <div id="buy" className="w-full max-w-md mx-auto px-5 mt-6">
         <PurchaseReachedBeacon type={type} />
         <h1 className="text-15 font-bold text-eye-purple mb-4">누구 사주로 볼까</h1>
       </div>
-      <FortunePurchasePanel type={type} />
+      <FortunePurchasePanel cfg={cfg} />
     </main>
   );
 }

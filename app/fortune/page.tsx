@@ -107,11 +107,11 @@ export default function FortunePage({
           );
 
           return f.active ? (
-            <Link key={f.type} href={f.href}>
+            <Link key={f.emotionTag} href={f.href}>
               {inner}
             </Link>
           ) : (
-            <div key={f.type}>{inner}</div>
+            <div key={f.emotionTag}>{inner}</div>
           );
         })}
       </div>

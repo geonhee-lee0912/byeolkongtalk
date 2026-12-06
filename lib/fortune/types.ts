@@ -1,5 +1,18 @@
 // 별콩 운세 — 대화형(채팅) 아님. 입력 → 한 번에 분석형 리포트 1장.
 // 기존 readings 테이블 재사용 (스키마 변경 없음): emotion_tag 에 센티넬로 운세 종류 표시.
+// 🔴 연도별 판이 있는 상품(연애·재물·이직 흐름, 연간 사주 분석)은 판마다 꼬리표가 다르다 —
+//    꼬리표 → 설정은 FORTUNE_CONFIG[...] 직접 말고 fortuneConfigFromTag/fortuneConfigByKey 로(lib/fortune/yearly.ts).
+
+import {
+  editionKey,
+  isOnSale,
+  isYearlyBase,
+  latestOnSaleYear,
+  laterEditionKeysThrough,
+  onSaleYears,
+  parseEditionKey,
+  type YearlyBase,
+} from "./yearly";
 
 export type FortuneType =
   | "daily"
@@ -21,11 +34,11 @@ export type FortuneType =
   | "element_balance" // 오행 밸런스 (시각)
   | "life_full" // 평생 사주·대운 (플래그십)
   | "love_self" // 내 연애 사주
-  | "love_year" // 올해 나의 연애 흐름
+  | "love_year" // N년 나의 연애 흐름 — 연도별 판(꼬리표 2026=love_year, 그 뒤 love_year_YYYY)
   | "marriage" // 결혼운·시기
   | "wealth_vessel" // 재물 그릇
-  | "wealth_year" // 올해 재물 흐름
-  | "career_timing" // 취업·이직 타이밍
+  | "wealth_year" // N년 재물 흐름 — 연도별 판
+  | "career_timing" // N년 취업·이직 타이밍 — 연도별 판
   | "fact_bomb" // 팩폭 사주
   | "past_life" // 전생 사주
   | "saju_report_card" // 사주 성적표 (시각)
@@ -57,6 +70,8 @@ export interface FortuneConfig {
   href: string;
   /** Phase 1 에서 실제 동작 여부. false 면 랜딩에서 '준비 중' */
   active: boolean;
+  /** 연도별 판 상품의 판 연도(lib/fortune/yearly.ts). 그 밖의 상품은 없음. */
+  year?: number;
 }
 
 /** 사주 단품 16종 가격 — 미끼 가격(2026-10 메뉴판·별경제, 사용자 판단 "본전보다 조금 이득").
@@ -103,6 +118,7 @@ export const FORTUNE_CONFIG: Record<FortuneType, FortuneConfig> = {
     emotionTag: `${FORTUNE_SENTINEL_PREFIX}saju_full`,
     href: "/fortune/saju_full",
     active: true,
+    year: 2026,
   },
   // 2026-11-15 신년운세 시즌. saju_full 과 같은 틀(스키마·결과 화면), 기준 연도만 2027 정미년.
   saju_2027: {
@@ -115,6 +131,7 @@ export const FORTUNE_CONFIG: Record<FortuneType, FortuneConfig> = {
     emotionTag: `${FORTUNE_SENTINEL_PREFIX}saju_2027`,
     href: "/fortune/saju_2027",
     active: true,
+    year: 2027,
   },
   // 진열대(FORTUNE_LIST)에서는 제거됨(W1 사주 진열대 재편) — 과거 reading 렌더 + fortuneTypeFromTag
   // 하위호환을 위해 config는 유지. active: false → 직링크 진입 시 /fortune/tarot/[type] 이 notFound() 처리.
@@ -278,7 +295,7 @@ export const FORTUNE_CONFIG: Record<FortuneType, FortuneConfig> = {
   },
   love_year: {
     type: "love_year",
-    label: "올해 나의 연애 흐름",
+    label: "2026년 나의 연애 흐름",
     emoji: "",
     tagline: "2026년 인연이 오는 시기와 흐름",
     base: "saju",
@@ -286,6 +303,7 @@ export const FORTUNE_CONFIG: Record<FortuneType, FortuneConfig> = {
     emotionTag: `${FORTUNE_SENTINEL_PREFIX}love_year`,
     href: "/fortune/love_year",
     active: true,
+    year: 2026,
   },
   marriage: {
     type: "marriage",
@@ -311,7 +329,7 @@ export const FORTUNE_CONFIG: Record<FortuneType, FortuneConfig> = {
   },
   wealth_year: {
     type: "wealth_year",
-    label: "올해 재물 흐름",
+    label: "2026년 재물 흐름",
     emoji: "",
     tagline: "2026년 재물의 기회와 주의 시기",
     base: "saju",
@@ -319,17 +337,19 @@ export const FORTUNE_CONFIG: Record<FortuneType, FortuneConfig> = {
     emotionTag: `${FORTUNE_SENTINEL_PREFIX}wealth_year`,
     href: "/fortune/wealth_year",
     active: true,
+    year: 2026,
   },
   career_timing: {
     type: "career_timing",
-    label: "취업·이직 타이밍",
+    label: "2026년 취업·이직 타이밍",
     emoji: "",
-    tagline: "올해 직업운과 도전·이직 좋은 시기",
+    tagline: "2026년 직업운과 도전·이직 좋은 시기",
     base: "saju",
     cost: SAJU_SINGLE_COST,
     emotionTag: `${FORTUNE_SENTINEL_PREFIX}career_timing`,
     href: "/fortune/career_timing",
     active: true,
+    year: 2026,
   },
   fact_bomb: {
     type: "fact_bomb",
@@ -377,27 +397,28 @@ export const FORTUNE_CONFIG: Record<FortuneType, FortuneConfig> = {
   },
 };
 
-export const FORTUNE_LIST: FortuneConfig[] = [
-  FORTUNE_CONFIG.compat,
-  FORTUNE_CONFIG.compat_social,
-  FORTUNE_CONFIG.saju_2027,
-  FORTUNE_CONFIG.saju_full,
-  FORTUNE_CONFIG.monthly,
-  FORTUNE_CONFIG.nature_self,
-  FORTUNE_CONFIG.talent_path,
-  FORTUNE_CONFIG.user_manual,
-  FORTUNE_CONFIG.element_balance,
-  FORTUNE_CONFIG.life_full,
-  FORTUNE_CONFIG.love_self,
-  FORTUNE_CONFIG.love_year,
-  FORTUNE_CONFIG.marriage,
-  FORTUNE_CONFIG.wealth_vessel,
-  FORTUNE_CONFIG.wealth_year,
-  FORTUNE_CONFIG.career_timing,
-  FORTUNE_CONFIG.fact_bomb,
-  FORTUNE_CONFIG.past_life,
-  FORTUNE_CONFIG.saju_report_card,
-  FORTUNE_CONFIG.life_graph,
+/** 진열 순서. 연도별 판 상품은 묶음 키 하나로 적고(saju_full = 연간 사주 분석), 날짜에 따라
+ *  fortuneListAt 이 그 자리에 파는 판들을 펼친다(12월엔 다음 해 판 → 올해 판). */
+const FORTUNE_LINEUP: FortuneType[] = [
+  "compat",
+  "compat_social",
+  "saju_full",
+  "monthly",
+  "nature_self",
+  "talent_path",
+  "user_manual",
+  "element_balance",
+  "life_full",
+  "love_self",
+  "love_year",
+  "marriage",
+  "wealth_vessel",
+  "wealth_year",
+  "career_timing",
+  "fact_bomb",
+  "past_life",
+  "saju_report_card",
+  "life_graph",
 ];
 
 /** 운세 종류별 타일 그라데이션 — 의미 그룹별 (궁합=핑크·로즈 / 타이밍=골드 / 무료=민트). */
@@ -536,11 +557,10 @@ export const MAX_TOKENS_BY_FORTUNE: Record<FortuneType, number> = {
   life_graph: 8000,
 };
 
-/** emotion_tag 가 운세 센티넬이면 FortuneType 반환, 아니면 null */
+/** emotion_tag 가 운세 센티넬이면 FortuneType 반환, 아니면 null.
+ *  연도별 판 꼬리표(love_year_2027 등)는 그 판의 종류(love_year)를 돌려준다 — 이름은 fortuneConfigFromTag 로. */
 export function fortuneTypeFromTag(tag: string | null | undefined): FortuneType | null {
-  if (!tag || !tag.startsWith(FORTUNE_SENTINEL_PREFIX)) return null;
-  const t = tag.slice(FORTUNE_SENTINEL_PREFIX.length) as FortuneType;
-  return t in FORTUNE_CONFIG ? t : null;
+  return fortuneConfigFromTag(tag)?.type ?? null;
 }
 
 // 타로 운세 타입별 카드 포지션. cardCount의 단일 진실 원천(length로 카드 수 결정).
@@ -621,7 +641,126 @@ export function parseFortuneChip(v: string | string[] | undefined): FortuneCateg
   return FORTUNE_CHIPS.find((c) => c.key === v)?.key ?? null;
 }
 
-/** 칩 카테고리에 속한 진열 상품 (FORTUNE_LIST 순서 보존). */
-export function fortuneProductsByCategory(cat: FortuneCategory): FortuneConfig[] {
-  return FORTUNE_LIST.filter((f) => FORTUNE_CATEGORY[f.type] === cat);
+/** 칩 카테고리에 속한 진열 상품 (진열 순서 보존). */
+export function fortuneProductsByCategory(cat: FortuneCategory, now: Date = new Date()): FortuneConfig[] {
+  return fortuneListAt(now).filter((f) => FORTUNE_CATEGORY[f.type] === cat);
+}
+
+// ── 연도별 판 ─────────────────────────────────────────────────────
+// 규칙·꼬리표는 lib/fortune/yearly.ts. 여기는 판 → 설정(이름·소개·주소·꼬리표).
+
+const YEARLY_TEXT: Record<YearlyBase, (y: number) => { label: string; tagline: string }> = {
+  love_year: (y) => ({ label: `${y}년 나의 연애 흐름`, tagline: `${y}년 인연이 오는 시기와 흐름` }),
+  wealth_year: (y) => ({ label: `${y}년 재물 흐름`, tagline: `${y}년 재물의 기회와 주의 시기` }),
+  career_timing: (y) => ({ label: `${y}년 취업·이직 타이밍`, tagline: `${y}년 직업운과 도전·이직 좋은 시기` }),
+  saju_full: (y) => ({ label: `${y}년 사주 분석`, tagline: `${y}년 한 해의 흐름을 내 사주로 한 장에` }),
+};
+
+/** 판이 쓰는 FortuneType(아이콘·색·지시문 틀 등 종류별 표의 키). 연간 사주 분석 2027판만 따로 있던 종류다. */
+export function editionType(base: YearlyBase, year: number): FortuneType {
+  return base === "saju_full" && year === 2027 ? "saju_2027" : base;
+}
+
+/** 판 하나의 설정.
+ *  주소: 연애·재물·이직은 주소 하나(`/fortune/love_year`)가 늘 최신 판이고, 12월의 지난 판만 `?year=` 를 붙인다
+ *  (검색 순위가 해마다 쌓이게 — 운영자 12-06). 연간 사주 분석은 판마다 주소가 따로다(saju_full·saju_2027…). */
+export function editionConfig(base: YearlyBase, year: number, now: Date = new Date()): FortuneConfig {
+  const type = editionType(base, year);
+  const key = editionKey(base, year);
+  const href =
+    base === "saju_full"
+      ? `/fortune/${key}`
+      : !isOnSale(year, now) || year === latestOnSaleYear(now)
+        ? `/fortune/${base}`
+        : `/fortune/${base}?year=${year}`;
+  return {
+    ...FORTUNE_CONFIG[type],
+    ...YEARLY_TEXT[base](year),
+    type,
+    year,
+    emotionTag: `${FORTUNE_SENTINEL_PREFIX}${key}`,
+    href,
+  };
+}
+
+/** 상품 키(emotion_tag 의 `fortune:` 뒤) — 구매 요청의 type 으로 보낸다. 연도별 판은 판 꼬리표. */
+export function fortuneProductKey(cfg: FortuneConfig): string {
+  return cfg.emotionTag.slice(FORTUNE_SENTINEL_PREFIX.length);
+}
+
+/** 사주 고르기(구매) 페이지 주소 — 판 주소에 `?year=` 가 붙어 있으면 그대로 넘긴다. */
+export function fortuneBuyHref(cfg: FortuneConfig): string {
+  const [path, query] = cfg.href.split("?");
+  return query ? `${path}/buy?${query}` : `${path}/buy`;
+}
+
+/** 상품 꼬리표(emotion_tag 의 `fortune:` 뒤 · 구매 요청의 type) → 설정. 모르는 키면 null. */
+export function fortuneConfigByKey(key: string | null | undefined, now: Date = new Date()): FortuneConfig | null {
+  if (typeof key !== "string") return null;
+  const ed = parseEditionKey(key);
+  if (ed) return editionConfig(ed.base, ed.year, now);
+  return Object.prototype.hasOwnProperty.call(FORTUNE_CONFIG, key) ? FORTUNE_CONFIG[key as FortuneType] : null;
+}
+
+/** emotion_tag → 설정(판 연도가 붙은 이름 포함). 운세가 아니면 null. 이름을 보여줄 땐 이걸 쓴다. */
+export function fortuneConfigFromTag(tag: string | null | undefined): FortuneConfig | null {
+  if (!tag || !tag.startsWith(FORTUNE_SENTINEL_PREFIX)) return null;
+  return fortuneConfigByKey(tag.slice(FORTUNE_SENTINEL_PREFIX.length));
+}
+
+/** 저장된 리딩 제목 — 연도별 판 상품은 판 연도가 붙은 이름('2026년 나의 연애 흐름'), 그 밖엔 저장된 질문 그대로.
+ *  옛 2026 리딩은 질문 칸에 '올해 나의 연애 흐름'이 저장돼 있어, 해가 바뀌면 어느 해인지 모른다. */
+export function fortuneReadingTitle(tag: string | null | undefined, question: string): string {
+  const cfg = fortuneConfigFromTag(tag);
+  return cfg?.year != null ? cfg.label : question;
+}
+
+/** 이 상품 종류로 지금 사러 갈 설정 — 연도별 판 상품이면 최신 판(추천·같이 보기 카드용). */
+export function currentFortuneConfig(type: FortuneType, now: Date = new Date()): FortuneConfig {
+  const ed = parseEditionKey(type);
+  return ed ? editionConfig(ed.base, latestOnSaleYear(now), now) : FORTUNE_CONFIG[type];
+}
+
+/** 상품 설명·고르기 페이지(`/fortune/[type]`)의 주소 → 보여 줄 설정. moved 면 그 설정의 정식 주소로 옮길 것.
+ *  - 연애·재물·이직: `/fortune/love_year` 가 늘 최신 판. `?year=` 가 지금 파는 판이면 그 판, 아니면 최신 판.
+ *    판 꼬리표 주소(`/fortune/love_year_2027`)로 오면 그 판의 정식 주소로 옮긴다.
+ *  - 연간 사주 분석: 판마다 주소. 팔지 않는 판(1월의 지난해 판 등)이면 최신 판 주소로 옮긴다.
+ *  그 밖의 상품은 설정 그대로. 모르는 주소면 null. */
+export function resolveFortuneProductPage(
+  segment: string,
+  yearParam: string | string[] | undefined,
+  now: Date = new Date()
+): { cfg: FortuneConfig; moved?: true } | null {
+  const ed = parseEditionKey(segment);
+  if (!ed) {
+    return Object.prototype.hasOwnProperty.call(FORTUNE_CONFIG, segment)
+      ? { cfg: FORTUNE_CONFIG[segment as FortuneType] }
+      : null;
+  }
+  const latest = editionConfig(ed.base, latestOnSaleYear(now), now);
+  if (ed.base === "saju_full") {
+    return isOnSale(ed.year, now) ? { cfg: editionConfig(ed.base, ed.year, now) } : { cfg: latest, moved: true };
+  }
+  if (segment !== ed.base) {
+    return { cfg: isOnSale(ed.year, now) ? editionConfig(ed.base, ed.year, now) : latest, moved: true };
+  }
+  const y = typeof yearParam === "string" && /^\d{4}$/.test(yearParam) ? Number(yearParam) : NaN;
+  return { cfg: isOnSale(y, now) ? editionConfig(ed.base, y, now) : latest };
+}
+
+/** 지금 진열할 상품 — 연도별 판 상품은 파는 판마다 한 칸(12월엔 다음 해 판이 앞). */
+export function fortuneListAt(now: Date = new Date()): FortuneConfig[] {
+  return FORTUNE_LINEUP.flatMap((t) =>
+    isYearlyBase(t) ? onSaleYears(now).map((y) => editionConfig(t, y, now)) : [FORTUNE_CONFIG[t]]
+  );
+}
+
+/** 지금 이 꼬리표의 상품을 살 수 있나 — 연도별 판은 파는 기간에만. */
+export function isFortuneOnSale(cfg: FortuneConfig, now: Date = new Date()): boolean {
+  return cfg.year == null || isOnSale(cfg.year, now);
+}
+
+/** 어드민 집계가 운세로 셀 꼬리표 전부 — 고정 키 + 2027판부터 지금 파는 판까지. */
+export function allFortuneKeys(now: Date = new Date()): string[] {
+  return [...new Set([...Object.keys(FORTUNE_CONFIG), ...laterEditionKeysThrough(now)])];
 }

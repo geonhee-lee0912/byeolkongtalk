@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { INDEXABLE_FORTUNE_PATHS } from "@/lib/seo/indexable";
+import { indexableFortunePaths } from "@/lib/seo/indexable";
 
 const asList = (v: string | string[] | undefined): string[] =>
   v === undefined ? [] : Array.isArray(v) ? v : [v];
@@ -47,11 +47,12 @@ test("sitemap 에 오른 URL 은 robots 가 하나도 막지 않는다", () => {
 
 test("진열 중인 상품 설명 페이지는 /fortune 차단을 뚫고 열려 있다", () => {
   const { allow, disallow } = firstRule();
+  const paths = indexableFortunePaths();
   assert.ok(
-    INDEXABLE_FORTUNE_PATHS.length > 0,
+    paths.length > 0,
     "진열 상품이 0개면 이 계약이 공허해진다"
   );
-  for (const path of INDEXABLE_FORTUNE_PATHS) {
+  for (const path of paths) {
     assert.equal(isBlocked(path, allow, disallow), false, `막힘: ${path}`);
   }
 });

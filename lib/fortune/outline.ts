@@ -42,7 +42,7 @@ export const SAJU_YEAR_OUTLINE_TEMPLATE: readonly string[] = [
   "올해 이것만은 — 실천 3가지",
 ];
 
-function sajuYearOutline(year: number): string[] {
+export function sajuYearOutline(year: number): string[] {
   return SAJU_YEAR_OUTLINE_TEMPLATE.map((h) => h.replaceAll("{Y}", String(year)));
 }
 

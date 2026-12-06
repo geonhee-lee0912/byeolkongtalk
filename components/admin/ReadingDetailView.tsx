@@ -4,7 +4,7 @@
 // DB(readings + messages) 를 props 로 받아 운세/타로/사주 3분기로 기존 프레젠테이션 컴포넌트 재사용.
 
 import Image from "next/image";
-import { fortuneTypeFromTag, FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { fortuneConfigFromTag } from "@/lib/fortune/types";
 import DailyReportCard from "@/components/fortune/DailyReportCard";
 import MonthlyReportView from "@/components/fortune/monthly/MonthlyReportView";
 import SajuFullReportView from "@/components/fortune/saju-full/SajuFullReportView";
@@ -191,11 +191,11 @@ export default function ReadingDetailView({
   const lastAssistant =
     [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
 
-  const ft = fortuneTypeFromTag(reading.emotion_tag);
+  const cfg = fortuneConfigFromTag(reading.emotion_tag);
+  const ft = cfg?.type ?? null;
 
   // ── 분기 1: 운세 (단발 리포트) ──────────────────────────────
-  if (ft) {
-    const cfg = FORTUNE_CONFIG[ft];
+  if (ft && cfg) {
     const report = lastAssistant;
 
     const dateLabel = createdAt

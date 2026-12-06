@@ -6,11 +6,11 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { UserActions } from "@/components/admin/UserActions";
 import { PopupSend } from "@/components/admin/PopupSend";
 import { notFound } from "next/navigation";
-import { fortuneTypeFromTag, FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { fortuneConfigFromTag } from "@/lib/fortune/types";
 
 function readingTitle(emotionTag: string | null, consultationType: string): string {
-  const ft = fortuneTypeFromTag(emotionTag);
-  if (ft) return FORTUNE_CONFIG[ft].label;
+  const fc = fortuneConfigFromTag(emotionTag);
+  if (fc) return fc.label;
   return emotionTag ?? "고민 상담";
 }
 

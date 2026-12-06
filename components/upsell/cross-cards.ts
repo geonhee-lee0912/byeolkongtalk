@@ -5,8 +5,9 @@
 
 import {
   FORTUNE_CONFIG,
-  FORTUNE_LIST,
   FORTUNE_GRADIENTS,
+  currentFortuneConfig,
+  fortuneListAt,
   type FortuneType,
   type FortuneConfig,
 } from "@/lib/fortune/types";
@@ -104,7 +105,8 @@ function cardFromFortune(f: FortuneConfig): CrossCard {
 /** 종목이 진열(active)돼 렌더 가능한지 — undefined.href 크래시(2026-07-30 prod) 방지. */
 function pickValid(types: FortuneType[] | undefined): FortuneConfig | null {
   for (const t of types ?? []) {
-    const f = FORTUNE_CONFIG[t];
+    // 연도별 판 상품은 지금 파는 최신 판(1월부터 지난해 판이 진열에서 빠진다 — lib/fortune/yearly.ts)
+    const f = Object.prototype.hasOwnProperty.call(FORTUNE_CONFIG, t) ? currentFortuneConfig(t) : null;
     if (f && f.active) return f;
   }
   return null;
@@ -128,7 +130,7 @@ export function crossCards(
   const related =
     relatedRaw && !(cfg.cost === 0 && relatedRaw.cost > 40) ? relatedRaw : null;
   // 폴백: 같은 base 다음 진열 상품 (레거시 안전판)
-  const sameBase = FORTUNE_LIST.filter(
+  const sameBase = fortuneListAt().filter(
     (f) => f.base === cfg.base && !(cfg.cost === 0 && f.cost > 40)
   );
   const idx = sameBase.findIndex((f) => f.type === cfg.type);

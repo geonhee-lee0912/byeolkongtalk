@@ -4,6 +4,7 @@
 
 import { parseReportJson } from "./json-recover";
 import { stripNoteHeading } from "./note-heading";
+import { yearGanji } from "./yearly";
 
 /** 연간 사주 분석 상품 — 같은 틀(스키마·결과 화면)을 쓰고 기준 연도만 다르다. */
 export type SajuYearType = "saju_full" | "saju_2027";
@@ -30,6 +31,12 @@ export function isSajuYearType(t: string | null | undefined): t is SajuYearType 
 
 export function sajuYearSpecByYear(year: number): SajuYearSpec | null {
   return Object.values(SAJU_YEAR_SPECS).find((s) => s.year === year) ?? null;
+}
+
+/** 어느 해든 기준 연도 간지 — 등록된 판(2026·2027)은 그 값, 그 뒤 해(2028~ 자동 판)는 계산값.
+ *  계산 판의 type 은 틀 대표값(saju_full) — 판 전용 그림은 sajuYearSpecByYear(등록 판만)로 고른다. */
+export function sajuYearSpecFor(year: number): SajuYearSpec {
+  return sajuYearSpecByYear(year) ?? { type: "saju_full", year, ...yearGanji(year) };
 }
 
 export interface SajuFullMonth {
@@ -373,9 +380,13 @@ export function parseSajuFullReportJson(raw: string): SajuFullReportAI | null {
   };
 }
 
-/** AI JSON + 상품의 기준 연도 간지 → 저장 최종본. */
-export function buildSajuFullReport(ai: SajuFullReportAI, type: SajuYearType): SajuFullReport {
-  const { year, stem, branch, hanja } = SAJU_YEAR_SPECS[type];
+/** AI JSON + 판의 기준 연도 간지 → 저장 최종본. year 가 없으면 상품 종류의 고정 연도(2026·2027). */
+export function buildSajuFullReport(
+  ai: SajuFullReportAI,
+  type: SajuYearType,
+  year: number = SAJU_YEAR_SPECS[type].year
+): SajuFullReport {
+  const { stem, branch, hanja } = sajuYearSpecFor(year);
   return {
     v: 1,
     ...ai,

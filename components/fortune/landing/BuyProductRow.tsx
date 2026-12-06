@@ -2,12 +2,13 @@
 // 사주 고르기(/fortune/[type]/buy)와 궁합 고르기(/fortune/compat{,-social}/buy)가 같이 쓴다(디자인 다듬기 묶음 4, 11-16).
 import { FortuneIcon } from "@/components/fortune/FortuneIcon";
 import Icon from "@/components/common/Icon";
-import { FORTUNE_CONFIG, FORTUNE_GRADIENTS, FORTUNE_LENGTH_HINT, type FortuneType } from "@/lib/fortune/types";
+import { FORTUNE_CONFIG, FORTUNE_GRADIENTS, FORTUNE_LENGTH_HINT, type FortuneConfig, type FortuneType } from "@/lib/fortune/types";
 import { FORTUNE_LANDING } from "@/data/fortune/landing";
 import type { LandingKey } from "@/lib/fortune/outline";
 
-export default function BuyProductRow({ type }: { type: FortuneType }) {
-  const cfg = FORTUNE_CONFIG[type];
+// cfg 를 주면 그 설정(연도별 판 — 판 연도가 붙은 이름)으로, 없으면 종류의 기본 설정으로.
+export default function BuyProductRow({ type, cfg: given }: { type: FortuneType; cfg?: FortuneConfig }) {
+  const cfg = given ?? FORTUNE_CONFIG[type];
   const copy = FORTUNE_LANDING[type as LandingKey];
   const meta = [FORTUNE_LENGTH_HINT[type], copy?.minutes].filter(Boolean).join(" · ");
   return (

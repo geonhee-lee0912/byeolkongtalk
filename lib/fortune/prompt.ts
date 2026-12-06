@@ -4,7 +4,8 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import type { SajuResult, DaeunPillar } from "@/lib/saju/calc";
 import type { FortuneType } from "./types";
-import { SAJU_YEAR_SPECS, type SajuYearSpec } from "./saju-full-report";
+import { SAJU_YEAR_SPECS, sajuYearSpecFor, type SajuYearSpec } from "./saju-full-report";
+import { FIRST_EDITION_YEAR, parseEditionKey, yearGanji, type YearlyBase } from "./yearly";
 import { promptLabel, type PromptName } from "./prompt-name";
 
 let _persona: string | null = null;
@@ -128,6 +129,8 @@ interface FortuneInput {
   reportDate?: string;
   /** daily 전용 — KST 오늘(YYYY-MM-DD). reportDate 와 짝으로만 쓴다. */
   todayKst?: string;
+  /** 연도별 판 상품의 판 연도(lib/fortune/yearly.ts) — 지시문의 기준 연도·간지가 된다. */
+  year?: number;
 }
 
 /** 대운 표를 프롬프트에 주입 — 목록 밖 간지·나이는 지어내지 말 것. */
@@ -207,6 +210,75 @@ function genericGuide(opts: GenericGuideSpec): string {
   return lines.join("\n");
 }
 
+/** 연도별 판 상품(연애·재물·이직 흐름)의 구성 원안 — 판 연도와 그 해 간지를 끼운다.
+ *  heading 은 연도와 무관하게 고정(랜딩 목차·저장본이 같은 제목을 쓴다). 본문의 '올해' = 판 연도라고 못박는다
+ *  — 12월에 다음 해 판을 사면 '오늘'은 아직 전 해라 모델이 헷갈린다. */
+export function yearlyGenericSpec(base: Exclude<YearlyBase, "saju_full">, year: number): GenericGuideSpec {
+  const g = yearGanji(year);
+  const tone = `기준 연도: ${year}년 (${g.ganjiKr}년 / ${g.hanja}). 이 리포트의 '올해'는 ${year}년이야 — 오늘 날짜와 상관없이 ${year}년 한 해를 풀고, 연도를 말할 땐 ${year}년으로 써.`;
+  const Y = `${year}`;
+  switch (base) {
+    case "love_year":
+      return {
+        title: `${Y}년 나의 연애 흐름`,
+        tone,
+        intro: `${Y} ${g.ganjiKr}년 세운이 이 사람과 만나 만드는 ${Y}년 연애 흐름을 한 문단으로. 6~7문장.`,
+        sections: [
+          { heading: "올해 연애 분위기", spec: `${Y} 연애의 전반적 분위기·온도. 10~12문장.` },
+          { heading: "상반기 흐름", spec: `${Y} 상반기 연애·인연 흐름. 10~12문장.` },
+          { heading: "하반기 흐름", spec: `${Y} 하반기 연애·인연 흐름. 10~12문장.` },
+          { heading: "인연이 오는 시기·계기", spec: "인연이 오기 쉬운 시기와 계기. 10~12문장." },
+          { heading: "올해 만나기 쉬운 결", spec: `${Y}년에 이어지기 쉬운 상대의 결. 10~12문장.` },
+          { heading: "주의할 시기·태도", spec: "조심하면 좋은 시기와 태도. 10~12문장." },
+          { heading: "올해 연애 개운법", spec: "좋은 인연을 부르는 구체적 실천. 10~12문장." },
+        ],
+        note: `${Y}년 네 연애에 건네는 따뜻한 한마디. 5~6문장.`,
+      };
+    case "wealth_year":
+      return {
+        title: `${Y}년 재물 흐름`,
+        tone,
+        intro: `${Y} ${g.ganjiKr}년 세운이 만드는 ${Y}년 재물 흐름을 한 문단으로. 6~7문장.`,
+        sections: [
+          { heading: "올해 재물 분위기", spec: `${Y} 재물의 전반적 분위기. 10~12문장.` },
+          { heading: "상반기 재물", spec: `${Y} 상반기 재물 흐름. 10~12문장.` },
+          { heading: "하반기 재물", spec: `${Y} 하반기 재물 흐름. 10~12문장.` },
+          { heading: "기회의 시기", spec: "재물 기회가 열리는 시기와 결. 10~12문장." },
+          { heading: "주의할 지출 시기", spec: "지출·투자에서 조심할 시기. 10~12문장." },
+          { heading: "분기별 재물 팁", spec: "분기별로 챙기면 좋은 재물 팁. 10~12문장." },
+          { heading: "올해 재물 개운법", spec: "재물운을 살리는 구체적 실천. 10~12문장." },
+        ],
+        note: `${Y}년 네 재물에 건네는 따뜻한 한마디. 5~6문장.`,
+      };
+    case "career_timing":
+      return {
+        title: `${Y}년 취업·이직 타이밍`,
+        tone,
+        intro: `${Y} 이 사람의 직업운 큰 흐름을 한 문단으로. ${g.ganjiKr}년 세운·사주 근거. 6~7문장.`,
+        sections: [
+          { heading: "올해 직업운", spec: `${Y} 직업·커리어 전반 흐름. 10~12문장.` },
+          { heading: "잘 맞는 일의 결", spec: `${Y}년 이 사람에게 잘 맞는 일·환경의 결. 10~12문장.` },
+          { heading: "도전·이직 좋은 시기", spec: "취업·이직·도전에 유리한 시기. 10~12문장." },
+          { heading: "주의할 시기", spec: "성급하면 손해인 시기와 이유. 10~12문장." },
+          { heading: "동료·상사 관계", spec: `${Y}년 직장 인간관계의 결. 10~12문장.` },
+          { heading: "면접·결정 팁", spec: "중요한 면접·선택에서 맞는 팁. 10~12문장." },
+          { heading: "커리어 장기 그림", spec: `${Y}년을 발판 삼는 장기 커리어 방향. 10~12문장.` },
+        ],
+        note: "네 커리어에 건네는 따뜻한 한마디. 5~6문장.",
+      };
+  }
+}
+
+/** 연도별 판의 지시문 — 판 연도가 없거나 연도별 상품이 아니면 null(고정 지시문 SECTION_GUIDE 를 쓴다). */
+export function yearlyGuide(type: FortuneType, year: number | undefined): string | null {
+  if (year == null) return null;
+  const ed = parseEditionKey(type);
+  if (!ed) return null;
+  return ed.base === "saju_full"
+    ? sajuYearGuide(sajuYearSpecFor(year))
+    : genericGuide(yearlyGenericSpec(ed.base, year));
+}
+
 export const GENERIC_GUIDE_SPEC = {
   nature_self: {
     title: "타고난 나",
@@ -278,20 +350,7 @@ export const GENERIC_GUIDE_SPEC = {
     ],
     note: "네 사랑에 건네는 따뜻한 한마디. 5~6문장.",
   },
-  love_year: {
-    title: "올해 나의 연애 흐름",
-    intro: "2026 병오년 세운이 이 사람과 만나 만드는 올해 연애 흐름을 한 문단으로. 6~7문장.",
-    sections: [
-      { heading: "올해 연애 분위기", spec: "2026 연애의 전반적 분위기·온도. 10~12문장." },
-      { heading: "상반기 흐름", spec: "2026 상반기 연애·인연 흐름. 10~12문장." },
-      { heading: "하반기 흐름", spec: "2026 하반기 연애·인연 흐름. 10~12문장." },
-      { heading: "인연이 오는 시기·계기", spec: "인연이 오기 쉬운 시기와 계기. 10~12문장." },
-      { heading: "올해 만나기 쉬운 결", spec: "올해 이어지기 쉬운 상대의 결. 10~12문장." },
-      { heading: "주의할 시기·태도", spec: "조심하면 좋은 시기와 태도. 10~12문장." },
-      { heading: "올해 연애 개운법", spec: "좋은 인연을 부르는 구체적 실천. 10~12문장." },
-    ],
-    note: "올해 네 연애에 건네는 따뜻한 한마디. 5~6문장.",
-  },
+  love_year: yearlyGenericSpec("love_year", FIRST_EDITION_YEAR),
   marriage: {
     title: "결혼운·시기",
     intro: "이 사람의 결혼 인연의 결과 큰 흐름을 한 문단으로. 6~7문장.",
@@ -320,34 +379,8 @@ export const GENERIC_GUIDE_SPEC = {
     ],
     note: "네 재물에 건네는 따뜻한 한마디. 5~6문장.",
   },
-  wealth_year: {
-    title: "올해 재물 흐름",
-    intro: "2026 병오년 세운이 만드는 올해 재물 흐름을 한 문단으로. 6~7문장.",
-    sections: [
-      { heading: "올해 재물 분위기", spec: "2026 재물의 전반적 분위기. 10~12문장." },
-      { heading: "상반기 재물", spec: "2026 상반기 재물 흐름. 10~12문장." },
-      { heading: "하반기 재물", spec: "2026 하반기 재물 흐름. 10~12문장." },
-      { heading: "기회의 시기", spec: "재물 기회가 열리는 시기와 결. 10~12문장." },
-      { heading: "주의할 지출 시기", spec: "지출·투자에서 조심할 시기. 10~12문장." },
-      { heading: "분기별 재물 팁", spec: "분기별로 챙기면 좋은 재물 팁. 10~12문장." },
-      { heading: "올해 재물 개운법", spec: "재물운을 살리는 구체적 실천. 10~12문장." },
-    ],
-    note: "올해 네 재물에 건네는 따뜻한 한마디. 5~6문장.",
-  },
-  career_timing: {
-    title: "취업·이직 타이밍",
-    intro: "2026 이 사람의 직업운 큰 흐름을 한 문단으로. 세운·사주 근거. 6~7문장.",
-    sections: [
-      { heading: "올해 직업운", spec: "2026 직업·커리어 전반 흐름. 10~12문장." },
-      { heading: "잘 맞는 일의 결", spec: "올해 이 사람에게 잘 맞는 일·환경의 결. 10~12문장." },
-      { heading: "도전·이직 좋은 시기", spec: "취업·이직·도전에 유리한 시기. 10~12문장." },
-      { heading: "주의할 시기", spec: "성급하면 손해인 시기와 이유. 10~12문장." },
-      { heading: "동료·상사 관계", spec: "올해 직장 인간관계의 결. 10~12문장." },
-      { heading: "면접·결정 팁", spec: "중요한 면접·선택에서 맞는 팁. 10~12문장." },
-      { heading: "커리어 장기 그림", spec: "올해를 발판 삼는 장기 커리어 방향. 10~12문장." },
-    ],
-    note: "네 커리어에 건네는 따뜻한 한마디. 5~6문장.",
-  },
+  wealth_year: yearlyGenericSpec("wealth_year", FIRST_EDITION_YEAR),
+  career_timing: yearlyGenericSpec("career_timing", FIRST_EDITION_YEAR),
   fact_bomb: {
     title: "팩폭 사주",
     tone: "별콩이가 오늘만 '솔직 모드'다 — 돌직구로 뼈를 때리되 무례·저주·비하는 절대 금지, 끝은 반드시 따뜻하게. 위기·안전 신호가 보이면 즉시 팩폭을 멈추고 따뜻하게 전환해라.",
@@ -792,7 +825,7 @@ export function buildFortuneSystem(
   //    줄이면 되고, prompt.test.ts 가 그 계약(reportDate 를 직접 넘겼을 때의 동작)을 독립적으로
   //    고정하고 있어서다.
   parts.push(
-    fillGuideTokens(SECTION_GUIDE[type], {
+    fillGuideTokens(yearlyGuide(type, input.year) ?? SECTION_GUIDE[type], {
       // 🔴 daily 에 대상 날짜가 오면 {{TODAY}} 도 그 날짜로 채운다. TODAY_KR()(서버 실제 오늘)을
       //    그대로 두면 위 dayWord("그날") 지칭과 정면으로 모순돼 모델이 어느 쪽을 따를지 확률이 된다.
       today: dateOverride ? dateKr(dateOverride.reportDate) : TODAY_KR(),

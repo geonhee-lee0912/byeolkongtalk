@@ -14,7 +14,7 @@ import { formatMetric } from "@/lib/admin/format";
 import { pct1 } from "@/lib/admin/layer1";
 import { labelOfRoute, labelOfSpendSource, PRODUCT_LABELS, type ProductLabel } from "@/lib/admin/product-map";
 import { readingRowView } from "@/lib/admin/reading-rows";
-import { FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { allFortuneKeys } from "@/lib/fortune/types";
 import { MIN_SAMPLE } from "@/lib/admin-metrics";
 import {
   isLayer2Section,
@@ -197,7 +197,7 @@ const LAYER2_HANDLERS: Record<Layer2Section, Layer2Handler> = {
       p_since: since,
       p_until: null,
       p_exclude,
-      p_fortune_types: Object.keys(FORTUNE_CONFIG),
+      p_fortune_types: allFortuneKeys(),
     });
     if (spend.error) failed.push("admin_star_spend_breakdown");
     else {

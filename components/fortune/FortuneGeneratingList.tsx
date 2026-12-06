@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fortuneTypeFromTag, FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { fortuneTypeFromTag, fortuneConfigFromTag } from "@/lib/fortune/types";
 import { FortuneIconByTag } from "@/components/fortune/FortuneIcon";
 import Icon from "@/components/common/Icon";
 
@@ -49,13 +49,11 @@ function icon(emotionTag: string | null | undefined, size: number) {
 }
 
 function label(r: FortuneReading): string {
-  const ft = fortuneTypeFromTag(r.emotionTag);
-  return ft ? FORTUNE_CONFIG[ft].label : r.question;
+  return fortuneConfigFromTag(r.emotionTag)?.label ?? r.question;
 }
 
 function labelFromTag(tag: string | null | undefined): string {
-  const ft = fortuneTypeFromTag(tag);
-  return ft ? FORTUNE_CONFIG[ft].label : "운세";
+  return fortuneConfigFromTag(tag)?.label ?? "운세";
 }
 
 export default function FortuneGeneratingList() {

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { fortuneTypeFromTag, FORTUNE_CONFIG, type FortuneType } from "@/lib/fortune/types";
+import { fortuneConfigFromTag, FORTUNE_CONFIG, type FortuneType } from "@/lib/fortune/types";
 import ResultUpsell from "@/components/upsell/ResultUpsell";
 import PushMomentAsk from "@/components/push/PushMomentAsk";
 import Sheet from "@/components/common/Sheet";
@@ -243,7 +243,9 @@ function FortuneResultInner() {
         setLoading(false);
         return;
       }
-      const ft = fortuneTypeFromTag(r.reading.emotionTag);
+      // 이름은 판 연도까지 붙은 설정에서(연도별 판 상품 — 2026년 나의 연애 흐름 등)
+      const fcfg = fortuneConfigFromTag(r.reading.emotionTag);
+      const ft = fcfg?.type ?? null;
       const report =
         (r.messages ?? []).find((m: { role: string }) => m.role === "assistant")
           ?.content ?? "";
@@ -251,10 +253,10 @@ function FortuneResultInner() {
       // assistant 메시지가 아직 없으면 백그라운드 생성 중 — 폴링하며 생성 화면 노출
       if (!report) {
         if (usedPublic) setIsPublic(true);
-        if (ft) {
-          setFtType(ft);
-          setLabel(FORTUNE_CONFIG[ft].label);
-          setEmoji(FORTUNE_CONFIG[ft].emoji);
+        if (fcfg) {
+          setFtType(fcfg.type);
+          setLabel(fcfg.label);
+          setEmoji(fcfg.emoji);
         }
         setGenerating(true);
         setLoading(false);
@@ -266,10 +268,10 @@ function FortuneResultInner() {
       }
 
       if (usedPublic) setIsPublic(true);
-      if (ft) {
-        setFtType(ft);
-        setLabel(FORTUNE_CONFIG[ft].label);
-        setEmoji(FORTUNE_CONFIG[ft].emoji);
+      if (fcfg) {
+        setFtType(fcfg.type);
+        setLabel(fcfg.label);
+        setEmoji(fcfg.emoji);
       }
       if (r.reading.createdAt) setCreatedAt(r.reading.createdAt);
       if (!usedPublic && r.profile) {

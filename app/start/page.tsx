@@ -19,7 +19,7 @@ import {
   type EmotionOption,
 } from "@/lib/emotions";
 import {
-  FORTUNE_LIST,
+  fortuneListAt,
   FORTUNE_GRADIENTS,
   type FortuneConfig,
 } from "@/lib/fortune/types";
@@ -54,7 +54,8 @@ const LOVE_VARIANT_TAG: Partial<Record<Variant, EmotionTag>> = {
 
 // daily variant 광고 랜딩: 오늘의 운세는 은퇴(별마루 이사) → 진열대(유료)만 노출.
 // (이 variant 로 오는 광고가 있으면 목적지 재검토 필요 — 무료 오늘 사주는 이제 /byeolmaru.)
-const DAILY_ORDERED: FortuneConfig[] = FORTUNE_LIST;
+// 날짜에 따라 연도별 판이 바뀐다(lib/fortune/yearly.ts) — 모듈 상수로 굳히지 않는다.
+const dailyOrdered = (): FortuneConfig[] => fortuneListAt();
 
 // 연애 존 태그만 (EMOTION_OPTIONS 순서 유지)
 const LOVE_OPTIONS: EmotionOption[] = EMOTION_OPTIONS.filter((o) =>
@@ -318,7 +319,7 @@ function StartPageInner() {
               보고 싶은 운세 리포트를 골라봐
             </p>
             <FortuneMenuList
-              items={DAILY_ORDERED}
+              items={dailyOrdered()}
               onSelect={(href) => handleSelect({ kind: "fortune", href })}
             />
           </>
@@ -459,7 +460,7 @@ function FortuneMenuList({
       {items.map((f) => {
         return (
           <button
-            key={f.type}
+            key={f.emotionTag}
             onClick={() => onSelect(f.href)}
             className="card flex items-center gap-3.5 text-left transition"
           >
