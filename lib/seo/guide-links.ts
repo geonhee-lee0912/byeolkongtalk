@@ -56,11 +56,6 @@ export function nextForSpread(type: SpreadType, themes: Themes, publishedSpreads
   );
 }
 
-/** 그 방 글 전부, 최신순 — 방(테마) 페이지 목록 */
-export function questionsForRoom(slug: string, all: Record<string, QuestionEntry>): RelatedLink[] {
-  return newest(all).filter(([, q]) => q.tag === slug).map(questionLink);
-}
-
 /** 오늘의 카드 2×2 — 최신 고민 글 2, 모자라면 방 순서대로 4칸까지 */
 export function nextForDailyCard(all: Record<string, QuestionEntry>, themes: Themes): RelatedLink[] {
   const out = newest(all).slice(0, 2).map(questionLink);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextForDailyCard, nextForSpread, questionsForRoom, questionsForSpread } from "./guide-links.ts";
+import { nextForDailyCard, nextForSpread, questionsForSpread } from "./guide-links.ts";
 import type { QuestionEntry } from "./questions.ts";
 
 const base: QuestionEntry = {
@@ -47,12 +47,6 @@ test("다른 전용 배열이 공개 안 됐으면 공용 배열로, 자기 자�
   assert.equal(out[1].href, "/guide/spreads/three-card");
   const only = nextForSpread("reunion_5", THEMES, { reunion_5: {} });
   assert.deepEqual(only.map((l) => l.kind), ["theme", "fortune", "free"]);
-});
-
-test("방 페이지 글 목록: 그 방 글 전부 최신순", () => {
-  const all = { a: q("A", "2026-12-01"), b: q("B", "2026-12-04"), m: q("M", "2026-12-05", "his-mind") };
-  assert.deepEqual(questionsForRoom("reunion", all).map((l) => l.href), ["/guide/q/b", "/guide/q/a"]);
-  assert.deepEqual(questionsForRoom("money", all), []);
 });
 
 test("오늘의 카드 2×2: 최신 고민 글 2개, 모자라면 테마로 4칸 채움", () => {

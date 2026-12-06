@@ -31,3 +31,9 @@ test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글),
   // 이 화면의 주 버튼은 '뽑기' 하나
   assert.equal(s.match(/btn-primary/g)?.length, 1);
 });
+
+test("고민 방: 글 목록·이어지는 상품·접는 소개와 질문, 상담 권유는 GuideCta 하나", () => {
+  const s = read("app/(content)/guide/themes/[tag]/page.tsx");
+  for (const k of ["roomArticles", "<ArticleList", "<ProductCards", "<FaqList", "<GuideCta", "line-clamp-3", "이 고민과 이어지는 것"]) assert.ok(s.includes(k), k);
+  assert.equal(s.match(/<GuideCta/g)?.length, 1);
+});

@@ -7,12 +7,16 @@ import spreadContent from "@/data/seo/spread-content.json";
 import { contentMetadata } from "@/lib/seo/metadata";
 import { roomConsultTag, roomSlugs, roomSpreads } from "@/lib/seo/rooms";
 import { QUESTIONS } from "@/lib/seo/questions";
-import { questionsForRoom } from "@/lib/seo/guide-links";
+import { roomArticles } from "@/lib/seo/article-view";
+import { fortuneLinksForTag } from "@/lib/seo/cross-links";
 import { TAG_HERO } from "@/lib/seo/tag-hero";
 import { buildSpreadSlug } from "@/lib/seo/spread-slugs";
 import { SPREAD_INFO } from "@/lib/tarot/spreads";
 import GuideCta from "@/components/seo/GuideCta";
 import SpreadBacks from "@/components/seo/SpreadBacks";
+import ArticleList from "@/components/seo/ArticleList";
+import ProductCards from "@/components/seo/ProductCards";
+import FaqList from "@/components/seo/FaqList";
 import Icon from "@/components/common/Icon";
 
 interface TagEntry {
@@ -63,7 +67,8 @@ export default async function ThemePage({
     (s) => s in SPREADS_PUBLISHED
   );
   // 이 방에 쌓인 고민 글 — 방(테마)이 큰 검색어를, 글이 작은 검색어를 맡고 서로 잇는다
-  const questions = questionsForRoom(tag, QUESTIONS);
+  const questions = roomArticles(tag, QUESTIONS);
+  const products = fortuneLinksForTag(tag).flatMap((l) => (l.fortuneType ? [l.fortuneType] : []));
   const hero = TAG_HERO[tag];
 
   return (
@@ -120,22 +125,23 @@ export default async function ThemePage({
       <h1 className="font-display text-22 text-eye-purple leading-snug break-keep text-pretty">
         {entry.title}
       </h1>
-      <p className="text-14 text-eye-purple/90 leading-relaxed mt-4">
-        {entry.intro}
-      </p>
+      {/* 소개는 3줄만 보이고 '더 읽기'로 펼친다 — 글은 HTML 에 그대로(검색엔진이 다 읽는다), CSS 로만 접는다 */}
+      <div className="mt-4">
+        <input id="intro-more" type="checkbox" className="peer sr-only" />
+        <p className="text-14 text-eye-purple/90 leading-relaxed line-clamp-3 peer-checked:line-clamp-none">
+          {entry.intro}
+        </p>
+        <label htmlFor="intro-more" className="mt-1 inline-block cursor-pointer text-12 font-bold text-accent peer-checked:hidden">
+          더 읽기
+        </label>
+      </div>
 
       {questions.length > 0 && (
         <>
           <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2">
             이 고민의 글
           </h2>
-          <div className="flex flex-col gap-2.5">
-            {questions.map((l) => (
-              <Link key={l.href} href={l.href} className="card transition">
-                <p className="text-14 font-bold text-eye-purple break-keep">{l.label}</p>
-              </Link>
-            ))}
-          </div>
+          <ArticleList items={questions} />
         </>
       )}
 
@@ -166,20 +172,15 @@ export default async function ThemePage({
       )}
 
       <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2">
+        이 고민과 이어지는 것
+      </h2>
+      <ProductCards types={products} />
+      <GuideCta tag={emotionTag} label="이 고민 별콩이한테 물어보기" />
+
+      <h2 className="text-15 font-bold text-eye-purple mt-8 mb-2">
         자주 묻는 질문
       </h2>
-      <div className="space-y-3">
-        {entry.faq.map((f) => (
-          <div key={f.q}>
-            <p className="text-13 font-bold text-eye-purple">Q. {f.q}</p>
-            <p className="text-13 text-eye-purple/90 leading-relaxed mt-1">
-              {f.a}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <GuideCta tag={emotionTag} label="이 고민 별콩이한테 물어보기" />
+      <FaqList faq={entry.faq} />
     </article>
   );
 }
