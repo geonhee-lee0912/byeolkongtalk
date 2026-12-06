@@ -131,7 +131,9 @@ test("글 페이지: 글 중간 팁은 상자 없이 '별콩이 팁' 머리말 +
   const tip = s.slice(s.indexOf("{s.tip &&"), s.indexOf("{i === 0 && cards.length"));
   assert.match(tip, /별콩이 팁/);
   assert.match(tip, /<p className="text-12 font-bold text-accent">/);
-  assert.doesNotMatch(tip, /card-night|card-inner|card\b|profile\.png|font-bold text-eye-purple|text-15|text-16/);
+  assert.doesNotMatch(tip, /card-night|card-inner|card\b|profile\.png|text-15|text-16/);
+  // 팁 본문은 굵게(운영자 12-06) — 크기는 본문과 같고 굵기만 다르다
+  assert.match(tip, /<p className="mt-0\.5 font-bold">\{s\.tip\}<\/p>/);
 });
 
 test("글 페이지: 머리 표시는 배경 없는 점 + 색 글자(운영자 12-06 C안), 색은 목록 칩과 같은 묶음", () => {

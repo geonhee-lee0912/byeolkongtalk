@@ -110,11 +110,11 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
             <div className="space-y-3">
               <Paragraphs text={s.body} />
             </div>
-            {/* 팁 — 상자 없이 작은 머리말 + 본문과 같은 글자(운영자 12-06) */}
+            {/* 팁 — 상자 없이 작은 머리말 + 본문 크기 굵은 글자(운영자 12-06) */}
             {s.tip && (
               <div className="mt-3 break-keep">
                 <p className="text-12 font-bold text-accent">별콩이 팁</p>
-                <p className="mt-0.5">{s.tip}</p>
+                <p className="mt-0.5 font-bold">{s.tip}</p>
               </div>
             )}
             {i === 0 && cards.length > 0 && (
