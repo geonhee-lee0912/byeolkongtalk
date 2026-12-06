@@ -18,7 +18,7 @@ export default function BuyProductRow({ type, cfg: given }: { type: FortuneType;
           className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
           style={{ background: FORTUNE_GRADIENTS[type] }}
         >
-          <FortuneIcon type={type} size={36} />
+          <FortuneIcon type={type} year={cfg.year} size={36} />
         </span>
         <span className="flex-1 min-w-0">
           <span className="block text-14 font-bold text-eye-purple">{cfg.label}</span>

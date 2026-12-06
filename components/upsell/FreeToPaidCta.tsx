@@ -73,7 +73,7 @@ export default function FreeToPaidCta({
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: FORTUNE_GRADIENTS[f.type] }}
           >
-            <FortuneIcon type={f.type} size={36} />
+            <FortuneIcon type={f.type} year={f.year} size={36} />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">

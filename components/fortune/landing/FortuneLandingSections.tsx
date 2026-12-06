@@ -94,7 +94,7 @@ export default function FortuneLandingSections({
                     className="w-10 h-10 rounded-xl flex items-center justify-center"
                     style={{ background: FORTUNE_GRADIENTS[t] }}
                   >
-                    <FortuneIcon type={t} size={34} />
+                    <FortuneIcon type={f.type} year={f.year} size={34} />
                   </span>
                   <span className="text-12 font-bold text-eye-purple text-center leading-tight">{f.label}</span>
                   <span className="text-11 text-text-light"><Icon name="star" size={14} className="inline align-[-2px] mr-0.5" />{f.cost}</span>

@@ -23,6 +23,8 @@ export interface FortuneGeneratingScreenProps {
   label: string;
   emoji?: string;
   type?: FortuneType;
+  /** 연도별 판의 판 연도 — 아이콘이 판마다 다르다(연간 사주 분석). */
+  year?: number;
 }
 
 // 리포트 생성중 안내 — create 요청이 진행되는 동안 표시.
@@ -31,6 +33,7 @@ export default function FortuneGeneratingScreen({
   label,
   emoji,
   type,
+  year,
 }: FortuneGeneratingScreenProps) {
   const [progress, setProgress] = useState(8);
   const [step, setStep] = useState(0);
@@ -68,7 +71,7 @@ export default function FortuneGeneratingScreen({
 
         <h1 className="font-display text-22 font-bold text-eye-purple text-center flex items-center justify-center gap-1.5">
           {type ? (
-            <FortuneIcon type={type} size={26} className="inline-block object-contain" />
+            <FortuneIcon type={type} year={year} size={26} className="inline-block object-contain" />
           ) : emoji ? (
             <span>{emoji}</span>
           ) : null}

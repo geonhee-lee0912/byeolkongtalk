@@ -34,7 +34,7 @@ export function sajuYearSpecByYear(year: number): SajuYearSpec | null {
 }
 
 /** 어느 해든 기준 연도 간지 — 등록된 판(2026·2027)은 그 값, 그 뒤 해(2028~ 자동 판)는 계산값.
- *  계산 판의 type 은 틀 대표값(saju_full) — 판 전용 그림은 sajuYearSpecByYear(등록 판만)로 고른다. */
+ *  계산 판의 type 은 틀 대표값(saju_full) — 판 그림은 lib/fortune/hero.ts 의 fortuneArtKey 가 연도로 고른다. */
 export function sajuYearSpecFor(year: number): SajuYearSpec {
   return sajuYearSpecByYear(year) ?? { type: "saju_full", year, ...yearGanji(year) };
 }

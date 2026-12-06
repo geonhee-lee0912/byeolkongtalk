@@ -100,6 +100,11 @@ export default function FortunePurchasePanel({ cfg }: { cfg: FortuneConfig }) {
           setNeedCharge(true);
         } else if (data?.refunded) {
           setRefunded(true);
+        } else if (data?.error === "edition_ended") {
+          // 열어 둔 사이 해가 바뀌어 이 판의 판매가 끝났다 — 서버가 지금 파는 판으로 다시 그리게 한다
+          // (같은 주소가 최신 판을 보여 주거나, 판 주소면 최신 판으로 옮긴다).
+          setError("이 판은 판매가 끝났어. 지금 파는 판으로 바꿔 뒀으니 다시 골라줘");
+          router.refresh();
         } else {
           setError(
             data?.error === "rate_limited"
@@ -129,7 +134,7 @@ export default function FortunePurchasePanel({ cfg }: { cfg: FortuneConfig }) {
   };
 
   if (generating) {
-    return <FortuneGeneratingScreen label={cfg.label} emoji={cfg.emoji} type={cfg.type} />;
+    return <FortuneGeneratingScreen label={cfg.label} emoji={cfg.emoji} type={cfg.type} year={cfg.year} />;
   }
 
   return (

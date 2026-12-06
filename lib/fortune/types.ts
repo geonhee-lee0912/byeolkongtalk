@@ -4,6 +4,7 @@
 //    꼬리표 → 설정은 FORTUNE_CONFIG[...] 직접 말고 fortuneConfigFromTag/fortuneConfigByKey 로(lib/fortune/yearly.ts).
 
 import {
+  FIRST_EDITION_YEAR,
   editionKey,
   isOnSale,
   isYearlyBase,
@@ -676,6 +677,8 @@ export function editionConfig(base: YearlyBase, year: number, now: Date = new Da
   return {
     ...FORTUNE_CONFIG[type],
     ...YEARLY_TEXT[base](year),
+    // 2026 연간 사주 분석의 '2️⃣6️⃣' 이모지를 다른 해 판이 물려받지 않게(그 해 판만 제 이모지)
+    emoji: year === FIRST_EDITION_YEAR ? FORTUNE_CONFIG[type].emoji : "",
     type,
     year,
     emotionTag: `${FORTUNE_SENTINEL_PREFIX}${key}`,

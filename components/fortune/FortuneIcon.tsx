@@ -1,12 +1,13 @@
 import Image from "next/image";
 import {
   type FortuneType,
-  fortuneTypeFromTag,
+  fortuneConfigFromTag,
 } from "@/lib/fortune/types";
+import { fortuneArtKey } from "@/lib/fortune/hero";
 
 // 아이콘 webp 가 있는 운세 종류 (public/icons/fortune/*.webp).
 // 진열되는 종은 전부 보유. 진열 빠진 tarot_* 는 타로 공용 그림(스펙 2026-11-09 §2.1).
-const HAS_ICON: readonly FortuneType[] = [
+const HAS_ICON: readonly string[] = [
   // 기존 세트
   "compat",
   "compat_social",
@@ -33,20 +34,24 @@ const HAS_ICON: readonly FortuneType[] = [
   "career_timing",
 ];
 
-/** 운세 종류 아이콘 — 전 지면 공통. 이모지는 쓰지 않는다. */
+/** 운세 종류 아이콘 — 전 지면 공통. 이모지는 쓰지 않는다.
+ *  year = 연도별 판의 판 연도(연간 사주 분석은 해마다 띠 그림이 다르다 — fortuneArtKey). */
 export function FortuneIcon({
   type,
+  year,
   size,
   className,
 }: {
   type: FortuneType | null;
+  year?: number;
   size: number;
   className?: string;
 }) {
+  const key = fortuneArtKey(type, year);
   const src = !type
     ? "/icons/fortune/tarot_counsel.webp"
-    : HAS_ICON.includes(type)
-      ? `/icons/fortune/${type}.webp`
+    : key && HAS_ICON.includes(key)
+      ? `/icons/fortune/${key}.webp`
       : "/icons/fortune/tarot_daily.webp";
   return <Image src={src} alt="" width={size} height={size} className={className ?? "object-contain"} />;
 }
@@ -61,9 +66,11 @@ export function FortuneIconByTag({
   size: number;
   className?: string;
 }) {
+  const cfg = fortuneConfigFromTag(emotionTag);
   return (
     <FortuneIcon
-      type={fortuneTypeFromTag(emotionTag)}
+      type={cfg?.type ?? null}
+      year={cfg?.year}
       size={size}
       className={className}
     />

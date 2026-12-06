@@ -82,6 +82,8 @@ export interface CrossCard {
   emoji: string;
   /** 사주 종목이면 그 타입 — ResultUpsell 이 이모지 대신 webp 아이콘을 렌더. 타로 상담 카드는 undefined. */
   fortuneType?: FortuneType;
+  /** 연도별 판 상품의 판 연도 — 아이콘이 판마다 다르다(연간 사주 분석). */
+  fortuneYear?: number;
   /** 사주 종목이 아닌 카드(타로 상담)의 전용 webp 경로. 있으면 이모지·fortuneType 보다 우선. */
   iconSrc?: string;
   label: string;
@@ -95,6 +97,7 @@ function cardFromFortune(f: FortuneConfig): CrossCard {
     href: f.href,
     emoji: f.emoji,
     fortuneType: f.type,
+    fortuneYear: f.year,
     label: f.label,
     tagline: f.tagline,
     badge: f.cost === 0 ? "무료" : `별 ${f.cost}`,

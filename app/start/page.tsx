@@ -468,7 +468,7 @@ function FortuneMenuList({
               className="w-12 h-12 rounded-xl flex items-center justify-center text-22 shrink-0"
               style={{ background: FORTUNE_GRADIENTS[f.type] }}
             >
-              <FortuneIcon type={f.type} size={30} />
+              <FortuneIcon type={f.type} year={f.year} size={30} />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">

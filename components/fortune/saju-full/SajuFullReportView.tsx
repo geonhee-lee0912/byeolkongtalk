@@ -4,8 +4,8 @@ import ElementChart from "@/components/fortune/ElementChart";
 import ElementCycleDiagram from "@/components/fortune/ElementCycleDiagram";
 import YearTimeline from "@/components/fortune/YearTimeline";
 import { ELEMENT_COLOR } from "@/lib/fortune/element";
-import { sajuYearSpecByYear, type SajuFullReport } from "@/lib/fortune/saju-full-report";
-import { fortuneHeroSrc } from "@/lib/fortune/hero";
+import type { SajuFullReport } from "@/lib/fortune/saju-full-report";
+import { fortuneArtKey, fortuneHeroSrc } from "@/lib/fortune/hero";
 import type { SajuResult } from "@/lib/saju/calc";
 import { MarkdownLite } from "@/lib/markdown-lite";
 import ReportAccordion, { type AccordionItem } from "@/components/fortune/ReportAccordion";
@@ -41,7 +41,7 @@ export default function SajuFullReportView({
   const y = report.yearPillar.year;
   const G2 = `${y}년 총운`;
   // 상품별 히어로(2026 붉은 말 · 2027 붉은 양). 그림이 없으면 기본 별콩이.
-  const heroSrc = fortuneHeroSrc(sajuYearSpecByYear(y)?.type) ?? "/byeolkong-joy.png";
+  const heroSrc = fortuneHeroSrc(fortuneArtKey("saju_full", y)) ?? "/byeolkong-joy.png";
   const dayElementColor = saju ? ELEMENT_COLOR[saju.dayElement] : ELEMENT_COLOR["화"];
   const opt = (cond: unknown, item: AccordionItem): AccordionItem[] => (cond ? [item] : []);
 

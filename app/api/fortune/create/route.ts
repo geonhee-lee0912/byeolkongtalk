@@ -196,9 +196,13 @@ export async function POST(req: NextRequest) {
   // type = 상품 꼬리표. 연도별 판 상품은 판마다 다르다(love_year_2027 등 — lib/fortune/yearly.ts).
   const type = typeof body.type === "string" ? body.type : "";
   const cfg = fortuneConfigByKey(type);
-  // 지난해 판(1월부터)·아직 안 연 판은 못 산다 — 진열과 같은 날짜 규칙.
-  if (!cfg || !cfg.active || !isFortuneOnSale(cfg)) {
+  if (!cfg || !cfg.active) {
     return NextResponse.json({ error: "invalid_type" }, { status: 400 });
+  }
+  // 지난해 판(1월부터)·아직 안 연 판은 못 산다 — 진열과 같은 날짜 규칙. 12월에 열어 둔 고르기 화면에서
+  // 1월에 누르는 사람이 있어 따로 알려 준다(화면이 '판매 끝'으로 안내하고 지금 판으로 바꾼다).
+  if (!isFortuneOnSale(cfg)) {
+    return NextResponse.json({ error: "edition_ended" }, { status: 400 });
   }
   /** 판까지 가리키는 상품 키 — 별 차감 source 에 쓴다(어드민 별 내역이 판을 구분). */
   const productKey = fortuneProductKey(cfg);

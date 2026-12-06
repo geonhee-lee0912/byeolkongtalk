@@ -2,7 +2,7 @@
 // 설명 페이지(app/fortune/[type]/page.tsx)와 그 메타(layout.tsx)가 같이 읽는다.
 import { FORTUNE_LANDING, type FortuneLanding } from "@/data/fortune/landing";
 import { fortuneOutline, sajuYearOutline, type LandingKey } from "./outline";
-import { fortuneCardSrc } from "./hero";
+import { fortuneArtKey, fortuneCardSrc } from "./hero";
 import { FIRST_EDITION_YEAR, isYearlyBase } from "./yearly";
 import type { FortuneConfig } from "./types";
 
@@ -20,7 +20,7 @@ export function landingViewFor(cfg: FortuneConfig): LandingView {
   if (year == null) return { key, copy: base, outline: fortuneOutline(key), cardSrc: fortuneCardSrc(key) };
 
   // 연간 사주 분석 — 2026·2027 판은 전용 카피·그림이 있다. 그 뒤 해(자동 판)는 2027 카피의 연도만 바꾸고,
-  // 발췌는 해 간지를 말하지 않는 2026 발췌를 쓴다(2027 발췌는 '정미년' 기운을 말한다). 그림은 판 전용이라 없다.
+  // 발췌는 해 간지를 말하지 않는 2026 발췌를 쓴다(2027 발췌는 '정미년' 기운을 말한다). 그림은 그 해 띠 그림(없으면 카드 없음).
   if (cfg.type === "saju_full" && year !== FIRST_EDITION_YEAR) {
     const tpl = FORTUNE_LANDING.saju_2027;
     return {
@@ -31,7 +31,7 @@ export function landingViewFor(cfg: FortuneConfig): LandingView {
         sample: FORTUNE_LANDING.saju_full.sample,
       },
       outline: sajuYearOutline(year),
-      cardSrc: null,
+      cardSrc: fortuneCardSrc(fortuneArtKey("saju_full", year)),
     };
   }
   if (cfg.type === "saju_full" || cfg.type === "saju_2027") {
