@@ -192,6 +192,8 @@ test("경로 표시: 글·배열법·카드 뜻·고민 방 모두 같은 부품
   // 글·배열법·카드 뜻은 끝이 '현재 글'(제목은 길어서)
   for (const f of ["app/(content)/guide/q/[slug]/page.tsx", "app/(content)/guide/spreads/[slug]/page.tsx", "app/(content)/guide/tarot-cards/[slug]/page.tsx"])
     assert.match(read(f), /current="현재 글"/, f);
+  // 전체 글 모음도 위에 돌아가는 길(운영자 12-06) — 가이드 첫 화면 › 타로 글 모음
+  assert.match(read("app/(content)/guide/articles/page.tsx"), /<Crumbs items=\{\[\{ href: "\/guide", label: "별콩이의 타로 보는 법" \}\]\} current="타로 글 모음" \/>/);
 });
 
 test("카드 뜻 페이지: 목차 없음, 아래 띠는 첫머리 뒤부터(운영자 12-06 '화면에 다 적용')", () => {
