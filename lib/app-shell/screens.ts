@@ -8,7 +8,7 @@ export type TabRoot = AppTabRoot;
 export type AppScreen = { kind: "tab"; title: string } | { kind: "sub"; title: string; tabRoot: TabRoot };
 
 const TABS: Record<TabRoot, string> = {
-  "/": "타로톡",
+  "/": "타로 상담",
   "/fortune": "사주 운세",
   "/byeolmaru": "별마루",
   "/shop": "별콩 상점",

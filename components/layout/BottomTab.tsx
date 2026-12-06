@@ -25,7 +25,7 @@ const ICON_CLASS = "w-[22px] h-[22px]";
 const TABS: TabDef[] = [
   {
     key: "consult",
-    label: "타로톡",
+    label: "타로 상담",
     href: "/",
     matchPrefixes: ["/", "/saju", "/concern", "/tarot"],
     // 말풍선 + 별(구멍) — 타로 + 톡
