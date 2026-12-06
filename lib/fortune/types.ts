@@ -581,13 +581,13 @@ export function getTarotPositions(type: string): string[] | null {
 
 // ── 카테고리(필터 칩) ─────────────────────────────────────────────
 // 2탭 사주 운세의 필터 칩 배치. 단일 원천 (spec 2026-08-03-fortune-tab-design).
-// "나" 칩은 지금 없음 — 기질·정체성 리포트가 쌓이면 부활(2026 사주는 그때 timing→나로 이동).
+// 2026-12-06 운영자: 첫 칩 = 연도 칩(연도별 판만), 나머지는 연애·궁합 · 나 · 재미 — '타이밍'·'돈·일' 칩은 없앴다
+// (설계 docs/superpowers/specs/2026-12-06-사주탭-연도-칩-design.md).
 
 export type FortuneCategory =
-  | "love_relation"
-  | "timing"
-  | "identity" // 나 (정체성)
-  | "money_work" // 돈·일
+  | "year" // 연도 칩 — 연도별 판만(이름은 '2027년'처럼 진열 시각으로 계산)
+  | "love_relation" // 연애·궁합
+  | "identity" // 나 (타고난 것 + 재물 그릇 + 이번달 운세)
   | "fun" // 재미·바이럴
   | "free";
 
@@ -595,10 +595,10 @@ export type FortuneCategory =
 export const FORTUNE_CATEGORY: Record<FortuneType, FortuneCategory | null> = {
   compat: "love_relation",
   compat_social: "love_relation",
-  saju_full: "timing",
-  saju_2027: "timing",
-  monthly: "timing",
-  good_days: "timing",
+  saju_full: "year",
+  saju_2027: "year",
+  monthly: "identity",
+  good_days: "identity", // 지금 진열 안 함(FORTUNE_LINEUP 밖) — 다시 걸면 '나'
   daily: "free",
   tarot_daily: null,
   tarot_love: null,
@@ -611,40 +611,63 @@ export const FORTUNE_CATEGORY: Record<FortuneType, FortuneCategory | null> = {
   element_balance: "identity",
   life_full: "identity",
   love_self: "love_relation",
-  love_year: "love_relation",
+  love_year: "year",
   marriage: "love_relation",
-  wealth_vessel: "money_work",
-  wealth_year: "money_work",
-  career_timing: "money_work",
+  wealth_vessel: "identity",
+  wealth_year: "year",
+  career_timing: "year",
   fact_bomb: "fun",
   past_life: "fun",
   saju_report_card: "fun",
   life_graph: "fun",
 };
 
-/** 칩 노출 순서·라벨. */
-// 순서 = 서브탭 노출 순서. 맨 앞이 기본 열림. (2026-08-30 확정: 수요·바이럴 우선)
-export const FORTUNE_CHIPS: { key: FortuneCategory; label: string }[] = [
-  { key: "love_relation", label: "연애·관계" },
-  { key: "identity", label: "나" },
-  { key: "fun", label: "재미" },
-  { key: "money_work", label: "돈·일" },
-  { key: "timing", label: "타이밍" },
-];
+/** 진열 칩 키 — 순서 = 노출 순서, 맨 앞이 기본 열림. */
+const CHIP_KEYS = ["year", "love_relation", "identity", "fun"] as const;
+type ChipKey = (typeof CHIP_KEYS)[number];
+const CHIP_LABEL: Record<Exclude<ChipKey, "year">, string> = {
+  love_relation: "연애·궁합",
+  identity: "나",
+  fun: "재미",
+};
 
-/** 첫 진입 시 활성 칩 (3개라 화면이 풍성 + 60별 대표 노출). */
-export const DEFAULT_FORTUNE_CHIP: FortuneCategory = "love_relation";
-
-/** `/fortune?chip=` 값 → 진열 칩. 광고 착지용(사주 광고 = `?chip=fun` — 단품이 전부 10별이라 어느 칸이든 웰컴 별로 바로 산다).
- * URL 은 외부 입력이라 FORTUNE_CHIPS 에 있는 키만 통과 — 그 외는 null(호출부가 기본 칩으로). */
-export function parseFortuneChip(v: string | string[] | undefined): FortuneCategory | null {
-  if (typeof v !== "string") return null;
-  return FORTUNE_CHIPS.find((c) => c.key === v)?.key ?? null;
+/** 칩 노출 순서·라벨. 연도 칩 이름은 지금 파는 최신 판 연도(12월 1일 한국 시간에 다음 해로). */
+export function fortuneChips(now: Date = new Date()): { key: FortuneCategory; label: string }[] {
+  return CHIP_KEYS.map((key) => ({
+    key,
+    label: key === "year" ? `${latestOnSaleYear(now)}년` : CHIP_LABEL[key],
+  }));
 }
 
-/** 칩 카테고리에 속한 진열 상품 (진열 순서 보존). */
+/** 첫 진입 시 활성 칩 — 연도 칩(2027년 상품 판매, 운영자 12-06). */
+export const DEFAULT_FORTUNE_CHIP: FortuneCategory = "year";
+
+/** `/fortune?chip=` 값 → 진열 칩. 광고 착지용(사주 광고 = `?chip=fun` — 단품이 전부 10별이라 어느 칸이든 웰컴 별로 바로 산다).
+ * URL 은 외부 입력이라 진열 칩 키만 통과 — 없어진 `timing`·`money_work` 포함 그 외는 null(호출부가 기본 칩으로). */
+export function parseFortuneChip(v: string | string[] | undefined): FortuneCategory | null {
+  if (typeof v !== "string") return null;
+  return CHIP_KEYS.find((k) => k === v) ?? null;
+}
+
+/** 칩 안에서 맨 끝에 두는 종류. 진열 줄(FORTUNE_LINEUP)은 /start·sitemap 도 쓰니 그대로 두고 칩 안에서만 민다
+ *  — 이번달 운세 = '나' 칩 맨 끝(운영자 12-06). */
+const CHIP_TAIL: FortuneType[] = ["monthly"];
+
+/** 칩 카테고리에 속한 진열 상품 (진열 순서 보존, CHIP_TAIL 만 맨 끝). */
 export function fortuneProductsByCategory(cat: FortuneCategory, now: Date = new Date()): FortuneConfig[] {
-  return fortuneListAt(now).filter((f) => FORTUNE_CATEGORY[f.type] === cat);
+  const items = fortuneListAt(now).filter((f) => FORTUNE_CATEGORY[f.type] === cat);
+  const tail = (f: FortuneConfig) => (CHIP_TAIL.includes(f.type) ? 1 : 0);
+  return items.sort((a, b) => tail(a) - tail(b));
+}
+
+/** 연도 칩 진열 — current = 지금 파는 최신 판(12월엔 다음 해), previous = 같이 파는 지난 판(12월만, 접어 둔다). */
+export function yearChipProducts(now: Date = new Date()): { current: FortuneConfig[]; previous: FortuneConfig[] } {
+  const latest = latestOnSaleYear(now);
+  const items = fortuneProductsByCategory("year", now);
+  return {
+    current: items.filter((f) => f.year === latest),
+    previous: items.filter((f) => f.year !== latest),
+  };
 }
 
 // ── 연도별 판 ─────────────────────────────────────────────────────
