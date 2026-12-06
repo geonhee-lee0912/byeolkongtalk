@@ -16,8 +16,6 @@ export type ArticleItem = {
   badge: string;
   preview: string;
   thumb?: Thumb;
-  /** 배열법 줄 — 썸네일 대신 카드 뒷면 장수 */
-  fanCount?: number;
 };
 
 type All = Record<string, QuestionEntry>;
@@ -55,7 +53,6 @@ function spreadItem(t: SpreadType): ArticleItem {
     title: `${info.label} 보는 법`,
     badge: "배열법",
     preview: info.tagline,
-    fanCount: info.cardCount,
   };
 }
 

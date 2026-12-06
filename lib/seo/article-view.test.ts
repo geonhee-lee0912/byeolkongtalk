@@ -62,7 +62,6 @@ test("첫 화면: 글 0편이면 맨 위 카드 없이 배열법 4줄", () => {
   for (const l of list) {
     assert.equal(l.badge, "배열법");
     assert.match(l.href, /^\/guide\/spreads\//);
-    assert.ok((l.fanCount ?? 0) > 0);
   }
 });
 

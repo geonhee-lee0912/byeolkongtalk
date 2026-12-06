@@ -20,14 +20,28 @@ test("FAQ 는 접는 칸이고 답은 HTML 에 그대로", () => {
   assert.match(s, /<summary/);
 });
 
-test("글 목록·맨 위 글은 next/image 로 그림을 그린다", () => {
-  for (const p of ["ArticleList", "FeaturedArticle"]) assert.match(read(`components/seo/${p}.tsx`), /from "next\/image"/, p);
+test("맨 위 글은 그림을 그리고, 말풍선 없이 알약·제목·읽어 보기만(운영자 12-06)", () => {
+  const s = read("components/seo/FeaturedArticle.tsx");
+  assert.match(s, /from "next\/image"/);
+  assert.doesNotMatch(s, /item\.preview/);
+});
+
+test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자르지 않는다(운영자 12-06)", () => {
+  const s = read("components/seo/ArticleList.tsx");
+  assert.doesNotMatch(s, /next\/image|SpreadBacks|truncate|line-clamp/);
+  assert.match(s, /text-accent[^"]*">\{it\.badge\}/);
 });
 
 test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글), 고민은 알약 줄", () => {
   const s = read("app/(content)/guide/page.tsx");
   for (const k of ["hubFeed", "roomPills", "<ArticleList", "<FeaturedArticle", "새로 올라온 글", "고민 골라 읽기", "HUB_SPREADS"]) assert.ok(s.includes(k), k);
   assert.doesNotMatch(s, /buildHubGroups/);
+  // 옆으로 넘기는 줄은 마우스(데스크톱)에선 휠로 못 넘긴다 — 마우스일 땐 여러 줄로 감싼다
+  assert.equal(s.match(/overflow-x-auto/g)?.length, s.match(/pointer-fine:flex-wrap/g)?.length);
+  // 무료 띠는 별마루로(운영자 12-06) — 로그인해야 보는 걸 띠에 적는다
+  assert.match(s, /href="\/byeolmaru\/day"/);
+  assert.match(s, /로그인하면/);
+  assert.doesNotMatch(s, /\/free\/daily-card|무료 오늘의 카드/);
   // 이 화면의 주 버튼은 '뽑기' 하나
   assert.equal(s.match(/btn-primary/g)?.length, 1);
 });

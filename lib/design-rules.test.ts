@@ -278,12 +278,10 @@ test("읽을거리 상담 권유: 흰 카드·진보라 버튼, 오늘의 카드
   assert.doesNotMatch(readFileSync("app/(content)/free/daily-card/page.tsx", "utf8"), /<GuideCta/);
 });
 
-// 디자인 다듬기 묶음 9 ③ H3(운영자 11-22 '짜르지 말고 정비율로 줄이고 좌우에 배경')
-test("가이드 첫 화면: 낮은 배너에 그림은 자르지 않고, 큰 제목은 앱에서만 숨긴다", () => {
+// 묶음 9 ③ H3(11-22 낮은 배너)는 운영자 12-06 '맨 위 별콩이 그림은 의미 없어 보인다'로 그림째 뺐다 — 제목부터 시작
+test("가이드 첫 화면: 맨 위 그림 없이 제목부터, 큰 제목은 앱에서만 숨긴다", () => {
   const s = readFileSync("app/(content)/guide/page.tsx", "utf8");
-  assert.match(s, /aspect-\[21\/10\]/);
-  assert.match(s, /aspect-\[900\/672\]/); // 원본 비율 그대로
-  assert.doesNotMatch(s, /object-cover/);
+  assert.doesNotMatch(s, /guide-hub-hero/);
   assert.match(s, /<h1 className="web-only /);
 });
 
