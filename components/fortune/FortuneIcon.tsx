@@ -13,6 +13,7 @@ const HAS_ICON: readonly string[] = [
   "compat_social",
   "saju_full",
   "saju_2027",
+  "saju_2028", // 연간 사주 분석 판별 띠 그림(lib/fortune/hero.ts fortuneArtKey)
   "monthly",
   "good_days",
   "daily",

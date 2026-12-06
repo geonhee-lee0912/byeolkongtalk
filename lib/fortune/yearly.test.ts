@@ -244,7 +244,7 @@ test("설명 페이지 카피 — 연애 흐름은 '올해'가 판 연도로, 20
   assert.ok(s28.copy.hook.startsWith("2028년 한 해"));
   assert.ok(!JSON.stringify(s28.copy).includes("정미") && !JSON.stringify(s28.copy).includes("2027"));
   assert.ok(s28.outline.includes("2028 상반기"));
-  assert.ok(!s28.cardSrc?.includes("saju_full"), "2026 말 카드를 2028 에 쓰지 않는다");
+  assert.equal(s28.cardSrc, "/fortune/card/saju_2028.webp", "2028 은 제 원숭이 카드(2026 말 카드 아님)");
   // 2027 사주 분석은 전용 카피·그림 그대로
   const s27 = landingViewFor(fortuneConfigByKey("saju_2027", DEC_FIRST)!);
   assert.ok(s27.cardSrc?.includes("saju_2027"));
@@ -253,6 +253,8 @@ test("설명 페이지 카피 — 연애 흐름은 '올해'가 판 연도로, 20
 test("그림 — 연간 사주 분석은 판 연도의 띠 그림, 그림 없는 해는 다른 해 그림을 물려받지 않는다", () => {
   assert.equal(fortuneArtKey("saju_full", 2026), "saju_full"); // 말
   assert.equal(fortuneArtKey("saju_2027", 2027), "saju_2027"); // 붉은 양
+  assert.equal(fortuneArtKey("saju_full", 2028), "saju_2028"); // 누런 원숭이
+  assert.equal(fortuneHeroSrc(fortuneArtKey("saju_full", 2028)), "/fortune-hero-saju_2028.webp");
   assert.equal(fortuneArtKey("saju_full", 2099), null, "그림 없는 해 → 기본 그림(2026 말 아님)");
   assert.equal(fortuneHeroSrc(fortuneArtKey("saju_full", 2099)), null);
   // 연도가 없거나 다른 종류는 종류 그대로

@@ -12,6 +12,7 @@ const HERO: Partial<Record<string, string>> = {
   past_life: "/fortune-hero-past_life.webp",
   saju_full: "/fortune-hero-saju_full.webp",
   saju_2027: "/fortune-hero-saju_2027.webp",
+  saju_2028: "/fortune-hero-saju_2028.webp", // 연간 사주 분석 2028판(무신년 — 누런 별자리 원숭이)
   compat: "/fortune-hero-compat.webp",
   compat_social: "/fortune-hero-compat_social.webp",
   love_self: "/fortune-hero-love_self.webp",
@@ -42,9 +43,9 @@ export function fortuneHeroSrc(key: string | null | undefined): string | null {
   return key && Object.prototype.hasOwnProperty.call(HERO, key) ? (HERO[key] ?? null) : null;
 }
 
-// 연간 사주 분석은 판마다 그 해 띠 그림(아이콘·카드·컷아웃 3장)이 따로다 — 2026 말·2027 붉은 양.
+// 연간 사주 분석은 판마다 그 해 띠 그림(아이콘·카드·컷아웃 3장)이 따로다 — 2026 말·2027 붉은 양·2028 누런 원숭이.
 // 🔴 그림이 없는 해의 판에 다른 해 그림을 물려주지 말 것(2028판에 2026 말이 뜨던 결함). 새 해 그림을 넣으면 여기에 연도를 더한다.
-const SAJU_ART_YEARS: readonly number[] = [2026, 2027];
+const SAJU_ART_YEARS: readonly number[] = [2026, 2027, 2028];
 
 /** 그림(아이콘·히어로·카드) 키. 연간 사주 분석은 판 연도별 키(2026 = saju_full, 그 뒤 saju_YYYY),
  *  그 해 그림이 없으면 null(기본 그림). 그 밖의 종류는 종류 그대로. */
@@ -64,7 +65,7 @@ const CARD_KEYS = new Set([
   "nature_self", "talent_path", "user_manual", "element_balance", "life_full",
   "wealth_vessel", "wealth_year", "career_timing",
   "fact_bomb", "past_life", "saju_report_card", "life_graph",
-  "saju_full", "saju_2027", "monthly", "saju_mbti",
+  "saju_full", "saju_2027", "saju_2028", "monthly", "saju_mbti",
 ]);
 
 /** 상품 카드 배너 경로. 카드가 없는 종목(비활성·타로)은 null. */
