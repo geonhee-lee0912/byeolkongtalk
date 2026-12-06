@@ -15,6 +15,12 @@ export const HOME_MORE_TAGS: EmotionTag[] = [
 ];
 export const HOME_SAJU_PICKS: FortuneType[] = ["love_self", "marriage", "compat"];
 
+/** 3열 작은 카드에 들어갈 이름 — 긴 상품 이름만 짧게(운영자가 고른 시안 이름). */
+const HOME_SAJU_SHORT: Partial<Record<FortuneType, string>> = { compat: "궁합 분석" };
+export function homeSajuName(cfg: FortuneConfig): string {
+  return HOME_SAJU_SHORT[cfg.type] ?? cfg.label;
+}
+
 /** 연도 칸 — 칸은 일 년 내내, NEW 는 12·1월만. */
 export function homeYearSection(now: Date): {
   year: number;

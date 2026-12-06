@@ -12,7 +12,7 @@ const sourceOf = (rel: string) => stripComments(readFileSync(root(rel), "utf8"))
 
 test("홈 — 비로그인이 고민 태그를 누르면 바로 /login(돌아오면 /concern), 회원은 /concern", () => {
   const code = sourceOf("app/page.tsx");
-  const handler = code.match(/const handleSelect = \(tag: EmotionTag\) => \{([\s\S]*?)\n  \};/);
+  const handler = code.match(/const handleSelect = \(tag: EmotionTag, section: HomeSection\) => \{([\s\S]*?)\n  \};/);
   assert.ok(handler, "홈의 handleSelect 를 못 찾았다 — 이름이 바뀌었으면 이 계약도 같이 고칠 것");
   const body = handler[1];
   assert.match(body, /localStorage\.getItem\("byeolkong_user"\)/, "로그인 판정은 localStorage 의 byeolkong_user 다");

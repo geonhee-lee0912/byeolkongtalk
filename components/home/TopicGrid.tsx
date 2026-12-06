@@ -10,7 +10,7 @@ import {
 } from "@/lib/emotions";
 import SectionMark from "@/components/common/SectionMark";
 
-/** 고민 고르기 버튼 — 첫 화면과 가이드 타로톡 소개가 같이 쓴다(운영자 12-06). 누를 때 갈 곳은 부르는 쪽이 정한다.
+/** 고민 고르기 버튼 — 가이드 타로톡 소개가 쓴다(첫 화면은 12-06 홈 1단계부터 HomeFeed). 누를 때 갈 곳은 부르는 쪽이 정한다.
  *  middle: 연애 고민과 다른 고민 사이에 끼울 것(첫 화면은 별마루 카드) */
 export default function TopicGrid({ onSelect, middle }: { onSelect: (tag: EmotionTag) => void; middle?: ReactNode }) {
   const highlightOptions = EMOTION_OPTIONS.filter((o) => LOVE_TAGS.includes(o.tag));

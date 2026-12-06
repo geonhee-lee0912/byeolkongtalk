@@ -7,6 +7,7 @@ import {
   HOME_LOVE_SMALL,
   HOME_MORE_TAGS,
   HOME_SAJU_PICKS,
+  homeSajuName,
   homeYearSection,
 } from "./home-layout";
 
@@ -18,6 +19,10 @@ test("홈 고민 배치 — 새해 고민을 뺀 10개를 한 번씩", () => {
 
 test("홈 사주 추천 3개는 진열 중", () => {
   for (const t of HOME_SAJU_PICKS) assert.ok(FORTUNE_CONFIG[t].active, t);
+});
+
+test("사주 추천 카드 이름 — 시안대로 궁합은 짧게, 나머지는 상품 이름 그대로", () => {
+  assert.deepEqual(HOME_SAJU_PICKS.map((t) => homeSajuName(FORTUNE_CONFIG[t])), ["내 연애 사주", "결혼운·시기", "궁합 분석"]);
 });
 
 test("연도 칸 — 11/30 은 2026·NEW 없음, 12/1 부터 2027·NEW, 2/1 에 NEW 뗌", () => {
