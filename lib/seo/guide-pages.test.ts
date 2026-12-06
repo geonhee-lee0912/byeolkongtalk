@@ -58,7 +58,8 @@ test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글),
   const s = read("app/(content)/guide/page.tsx");
   for (const k of ["hubFeed", "<ArticleList", "<FeaturedArticle", "새로 올라온 글", "HUB_SPREADS"]) assert.ok(s.includes(k), k);
   // 섞은 안(12-06): 두 구역 — 읽을거리(맨 위 글·새 글) / 타로 길잡이(별마루 먼저, 그다음 배열법 — 운영자 12-06)
-  const order = ["읽을거리", "지금 많이 찾는", "새로 올라온 글", "타로 길잡이", "매일 무료로 보기", "배열법으로 보기"];
+  // 타로톡 소개 칸(운영자 12-06)은 타로 길잡이 맨 앞
+  const order = ["읽을거리", "지금 많이 찾는", "새로 올라온 글", "타로 길잡이", "별콩이랑 타로 보기", "매일 무료로 보기", "배열법으로 보기"];
   const view = s.slice(s.indexOf("return ("), s.indexOf("function ZoneTitle")); // 화면 부분만 — 위쪽 주석의 낱말은 빼고
   for (let i = 1; i < order.length; i++) assert.ok(view.indexOf(order[i - 1]) >= 0 && view.indexOf(order[i - 1]) < view.indexOf(order[i]), `${order[i - 1]} → ${order[i]}`);
   // 고민별로 보기 칸은 뺐다(운영자 12-06) — 고민 방 페이지는 그대로, 검색·글 머리 경로로 들어간다
@@ -238,4 +239,26 @@ test("전체 글 게시판: 글 목록·분류 거르기·더 보기, 첫 화면
   assert.match(hub, /href="\/guide\/articles"/);
   assert.ok(hub.includes("전체 글 보기"));
   assert.ok(read("app/sitemap.ts").includes("/guide/articles"));
+});
+
+// 타로톡 소개(운영자 12-06) — 검색 손님 전용 입구. 첫 화면 고민 버튼을 그대로 쓰고, 누르면 첫 화면과 같은 길(로그인 → 고민 적기)로 간다
+test("타로톡 소개: 검색 제목·경로 표시·첫 화면과 같은 고민 버튼·진행 순서·FAQ", () => {
+  const f = "app/(content)/guide/tarot-talk/page.tsx";
+  assert.ok(existsSync(f), `${f} 없음`);
+  const s = read(f);
+  for (const k of ['path: "/guide/tarot-talk"', "AI 타로 상담", "<Crumbs", "<TarotTalkTopics", 'id="tarot-topics"', "이렇게 진행돼", "<FaqList", "buildQuestionJsonLd"]) assert.ok(s.includes(k), k);
+  // 맨 아래 버튼은 새 길을 만들지 않고 위 고민 버튼으로 올려 준다
+  assert.match(s, /href="#tarot-topics"/);
+  const t = read("components/seo/TarotTalkTopics.tsx");
+  assert.match(t, /<TopicGrid/);
+  assert.match(t, /beginConsultation\(/);
+  // 첫 화면도 같은 버튼 조각을 쓴다 — 두 곳 모양이 따로 놀지 않게
+  assert.match(read("app/page.tsx"), /<TopicGrid/);
+});
+
+test("타로톡 소개: 가이드 첫 화면에서 잇고 사이트맵에 올린다(메뉴·첫 화면에선 잇지 않음)", () => {
+  assert.match(read("app/(content)/guide/page.tsx"), /href="\/guide\/tarot-talk"/);
+  assert.ok(read("app/sitemap.ts").includes("/guide/tarot-talk"));
+  assert.doesNotMatch(read("app/page.tsx"), /\/guide\/tarot-talk/);
+  assert.doesNotMatch(read("components/layout/BottomTab.tsx"), /\/guide\/tarot-talk/);
 });

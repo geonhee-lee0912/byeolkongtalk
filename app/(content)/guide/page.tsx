@@ -69,6 +69,17 @@ export default function GuideHome() {
         <ZoneTitle title="타로 길잡이" sub="오늘의 흐름과, 배열마다 타로 보는 법을 모아 뒀어." />
       </div>
 
+      {/* 타로톡 소개로 잇는 칸(운영자 12-06) — 검색 손님 입구 페이지로 가는 사이트 안 길은 여기 하나 */}
+      <h3 className="text-15 font-bold text-eye-purple mb-2.5">별콩이랑 타로 보기</h3>
+      <Link href="/guide/tarot-talk" className="card mb-6 flex items-center gap-3 p-3.5">
+        <Image src="/byeolkong-tarot.png" alt="" width={48} height={48} className="rounded-xl bg-lilac-soft shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-14 font-bold text-eye-purple break-keep">타로톡 소개</span>
+          <span className="mt-0.5 block text-12 text-text-light break-keep">고민을 적고 별콩이랑 대화로 보는 타로</span>
+        </span>
+        <Icon name="chev_r" size={18} className="shrink-0 text-text-light" />
+      </Link>
+
       {/* 별마루로 잇는 띠(운영자 12-06) — 그날의 흐름은 로그인해야 보이니 띠에 미리 적는다 */}
       <h3 className="text-15 font-bold text-eye-purple mb-2.5">매일 무료로 보기</h3>
       <Link href="/byeolmaru/day" className="card flex flex-wrap items-center gap-3 p-3.5">
