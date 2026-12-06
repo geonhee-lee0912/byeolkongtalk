@@ -1,5 +1,6 @@
 // 별콩톡 감정/고민 태그 — v3 (W1 재편: 연애 존 6 + 비연애 4)
 import type { SajuProduct } from "@/lib/saju/products";
+import { latestOnSaleYear } from "@/lib/fortune/yearly";
 
 export type EmotionTag =
   // 연애 존
@@ -13,7 +14,22 @@ export type EmotionTag =
   | "진로·방향이 고민이야"
   | "어떤 선택이 맞을지 모르겠어"
   | "직장·학교에서 사람이 어려워"
-  | "그냥 별콩이한테 털어놓고 싶어";
+  | "그냥 별콩이한테 털어놓고 싶어"
+  // 연도 고민 — 홈 '연도 운세' 칸에서만 들어온다(스펙 2026-12-06-홈-1단계-2027년-고민 §5)
+  | "새해, 나 어떻게 될까";
+
+/** 연도 고민의 저장 키 — 연도를 넣지 않는다(해마다 키가 바뀌면 기록·집계가 갈라진다). 화면 이름은 yearTagLabel. */
+export const YEAR_TAG = "새해, 나 어떻게 될까" as const;
+
+/** 연도 고민의 화면 이름 — 사주 연도별 판과 같은 날(12월) 다음 해로 넘어간다 */
+export function yearTagLabel(now: Date): string {
+  return `${latestOnSaleYear(now)}년, 나 어떻게 될까`;
+}
+
+/** 고민 키 → 화면 이름. 연도 고민만 연도를 붙이고, 나머지(옛 태그 포함)는 그대로 */
+export function emotionLabel(tag: string, now: Date): string {
+  return tag === YEAR_TAG ? yearTagLabel(now) : tag;
+}
 
 export interface EmotionOption {
   tag: EmotionTag;
@@ -112,7 +128,19 @@ export const EMOTION_OPTIONS: EmotionOption[] = [
     icon: "/icons/tag/10.webp",
     hashtags: ["자유 주제"],
   },
+  {
+    tag: YEAR_TAG,
+    emoji: "",
+    description: "새해 흐름을 카드로 미리 봐",
+    icon: "/icons/fortune/saju_2027.webp",
+    hashtags: ["새해운세", "올해흐름", "한해운세"],
+  },
 ];
+
+/** 고민 고르기 목록(/start 등) — 연애·다른 고민만. 연도 고민은 홈 연도 칸에서만 들어온다 */
+export const CONCERN_LIST_OPTIONS: EmotionOption[] = EMOTION_OPTIONS.filter(
+  (o) => LOVE_TAGS.includes(o.tag) || OTHER_TAGS.includes(o.tag)
+);
 
 /** 아이콘 타일 그라데이션 — 의미 그룹별 색 (연애=따뜻한 핑크·로즈·피치 / 비연애 고민=차분한 블루·페리윙클). */
 export const EMOTION_GRADIENTS: Record<EmotionTag, string> = {
@@ -129,6 +157,8 @@ export const EMOTION_GRADIENTS: Record<EmotionTag, string> = {
   "어떤 선택이 맞을지 모르겠어":    "#E3F1FA",
   "직장·학교에서 사람이 어려워":    "#E3F1FA",
   "그냥 별콩이한테 털어놓고 싶어":  "#E3F1FA",
+  // 연도 고민 — 금빛(홈 연도 칸 배너와 같은 결)
+  "새해, 나 어떻게 될까":          "#F6E7C4",
 };
 
 /** 2열 그리드 등 좁은 공간용 짧은 라벨 (없으면 tag 사용). tag 자체는 DB·로직용이라 불변. */
