@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { appScreen, backGoesToTabRoot, depthOnChange, hidesBottomTab, nextDepth } from "./screens.ts";
 
 test("탭 첫 화면 5개", () => {
-  assert.deepEqual(appScreen("/"), { kind: "tab", title: "타로톡" });
+  assert.deepEqual(appScreen("/"), { kind: "tab", title: "타로 상담" }); // 하단 탭 이름과 짝(운영자 12-06)
   assert.deepEqual(appScreen("/fortune"), { kind: "tab", title: "사주 운세" });
   assert.deepEqual(appScreen("/byeolmaru"), { kind: "tab", title: "별마루" });
   assert.deepEqual(appScreen("/shop"), { kind: "tab", title: "별콩 상점" });

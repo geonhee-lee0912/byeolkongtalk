@@ -177,10 +177,10 @@ export default function Home() {
                 <Link
                   href="/byeolmaru"
                   onClick={() => trackUiEvent("home_byeolmaru_clicked")}
-                  className="card flex items-center gap-3.5 transition-all text-left group"
+                  className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3 transition-all text-left group"
                 >
                   <div
-                    className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"
+                    className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
                     style={{
                       // 🔴 금색(FORTUNE_GRADIENTS.daily)을 쓰면 안 된다 — 이 아이콘은 크림색 마루라
                       //    금색 타일 위에서 대비가 사라져 형태가 뭉개진다(56px 실측 확인). 라일락이어야 읽힌다.
@@ -190,30 +190,19 @@ export default function Home() {
                     <Image
                       src="/icons/byeolmaru/hub.webp"
                       alt=""
-                      width={44}
-                      height={44}
+                      width={38}
+                      height={38}
                       className="object-contain group-hover:scale-110 transition-transform"
                     />
                   </div>
+                  {/* 연도 칸 사주 카드와 같은 틀 — 칩 없이 제목·설명 한 줄, 값 자리(오른쪽)에 '무료'(운영자 12-06) */}
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-eye-purple text-17 flex items-center gap-1.5">
-                      별마루
-                      <span className="text-11 font-bold text-text-light">무료</span>
+                    <p className="font-bold text-eye-purple text-14 leading-tight">별마루</p>
+                    <p className="text-12 text-text-light mt-0.5 truncate">
+                      오늘 사주랑 오늘 타로, 매일 확인해봐
                     </p>
-                    <p className="text-12 text-text-light mt-0.5 leading-snug">
-                      오늘 사주랑 오늘 타로, 매일 무료로 확인해봐
-                    </p>
-                    <div className="flex flex-wrap gap-1 mt-1.5">
-                      {["오늘사주", "오늘타로", "매일무료"].map((h) => (
-                        <span
-                          key={h}
-                          className="text-11 font-bold text-accent bg-lilac-soft/60 px-2 py-0.5 rounded-full"
-                        >
-                          #{h}
-                        </span>
-                      ))}
-                    </div>
                   </div>
+                  <span className="text-12 font-bold text-accent shrink-0">무료</span>
                 </Link>
               </>
             }
