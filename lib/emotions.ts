@@ -26,6 +26,17 @@ export function yearTagLabel(now: Date): string {
   return `${latestOnSaleYear(now)}년, 나 어떻게 될까`;
 }
 
+/** 연도 고민 고민 적기의 예시 — 누르면 입력칸이 채워진다(운영자 12-06). 고민 적기 길이 규칙(10~200자) 안 */
+export function yearConcernExamples(now: Date): string[] {
+  const y = latestOnSaleYear(now);
+  return [
+    `${y}년 내 연애는 어떻게 흘러갈까?`,
+    `${y}년 일·이직 흐름이 궁금해`,
+    `${y}년 돈 흐름이 궁금해`,
+    `${y}년 한 해 전체 흐름이 궁금해`,
+  ];
+}
+
 /** 고민 키 → 화면 이름. 연도 고민만 연도를 붙이고, 나머지(옛 태그 포함)는 그대로 */
 export function emotionLabel(tag: string, now: Date): string {
   return tag === YEAR_TAG ? yearTagLabel(now) : tag;

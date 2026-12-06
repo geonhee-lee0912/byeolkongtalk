@@ -192,6 +192,8 @@ export const UI_EVENTS = [
   "home_relationship_clicked",
   /** 홈 별마루 진입 카드 클릭 — 하단탭·크로스셀과 갈라 보려고 따로 둔다. */
   "home_byeolmaru_clicked",
+  /** 고민 적기 예시 버튼 — 연도 고민에서만 뜬다. meta:{tag:"new_year", index}(스펙 2026-12-06-홈-1단계-2027년-고민 §5) */
+  "concern_example_clicked",
   /** 홈 블록이 뷰포트에 들어온 순간 1회. meta:{block}
    *  홈은 스크롤 깊이를 안 재서, 아래쪽 블록의 저조한 클릭이 **노출 부족인지 매력 부족인지**
    *  구분할 수 없었다(2026-10-02 자리 선정 때 추측에 기댄 원인). 이 이벤트와 클릭을 나눠 읽을 것 —

@@ -8,7 +8,10 @@ import {
   EMOTION_OPTIONS,
   EMOTION_GRADIENTS,
   PENDING_KEY,
+  YEAR_TAG,
+  emotionLabel,
   normalizeEmotionTag,
+  yearConcernExamples,
   type EmotionTag,
   type PendingConsultation,
 } from "@/lib/emotions";
@@ -134,7 +137,7 @@ export default function ConcernPage() {
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block font-bold text-eye-purple text-15 leading-snug">
-                  {option.tag}
+                  {emotionLabel(option.tag, new Date())}
                 </span>
                 <span className="block text-12 text-text-light mt-0.5 leading-snug">
                   {option.description}
@@ -216,9 +219,29 @@ export default function ConcernPage() {
                 </div>
               </div>
 
+              {/* 연도 고민만 — 누르면 입력칸이 채워지는 예시(운영자 12-06 '다'). 고쳐 써도 된다 */}
+              {emotion === YEAR_TAG && (
+                <div className="mt-6 px-3.5 flex flex-wrap justify-end gap-1.5">
+                  {yearConcernExamples(new Date()).map((ex, index) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      onClick={() => {
+                        setConcern(ex);
+                        if (error) setError(null);
+                        trackUiEvent("concern_example_clicked", { meta: { tag: "new_year", index } });
+                      }}
+                      className="rounded-full bg-white px-3 py-1.5 text-13 font-bold text-eye-purple"
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/* 사용자 입력 */}
               {/* 입력칸 — 카톡 메시지 입력창처럼 판 아래에 끝까지 붙는다. 밤 판을 넉넉히(mt-21) 두고 입력칸은 160px(운영자 X안 11-13) */}
-              <div className="flex w-full mt-21">
+              <div className={`flex w-full ${emotion === YEAR_TAG ? "mt-4" : "mt-21"}`}>
                 <div className="relative flex-1 bg-white focus-within:ring-2 focus-within:ring-inset focus-within:ring-lilac-deep/50 transition-all">
                   <textarea
                     value={concern}
