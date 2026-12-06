@@ -3,16 +3,21 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { QUESTIONS, validateQuestion, type QuestionEntry } from "./questions.ts";
 
+// 분량 기준(운영자 12-06): 절 5~7개 · 본문(절 글+팁) 2,000자 이상 · 자주 묻는 질문 4개 이상
+const body = "상대 자리와 흐름 자리를 같이 봐. 카드 한 장보다 두 장이 놓인 사이를 읽는 게 먼저야. ".repeat(9);
+const sec = (i: number) => ({ h: `카드로는 이렇게 봐 ${i}`, body });
 const ok: QuestionEntry = {
   title: "헤어진 사람한테 연락 올까",
   description: "헤어진 사람한테 연락이 올지, 타로로 흐름을 보는 법을 별콩이가 차근차근 알려 줄게.",
   tag: "reunion",
   opener: "헤어진 지 한 달인데 연락 올까?",
   answer: "지금 흐름은 닫혀 있다기보다 멈춰 있는 쪽이야.",
-  sections: [{ h: "카드로는 이렇게 봐", body: "상대 자리와 흐름 자리를 같이 봐." }],
+  sections: [1, 2, 3, 4, 5].map(sec),
   faq: [
     { q: "먼저 연락해도 돼?", a: "판에 따라 달라." },
     { q: "언제쯤 올까?", a: "범위로 답할게." },
+    { q: "카드가 무거우면?", a: "조심히 챙기라는 신호야." },
+    { q: "몇 번 봐도 돼?", a: "마음이 달라졌을 때 다시 봐." },
   ],
   asks: ["걔도 나를 생각하고 있을까", "내가 먼저 연락해도 될까"],
   cards: ["the-lovers"],
@@ -37,8 +42,13 @@ test("featuredUntil 은 있으면 실제 있는 날짜여야 한다", () => {
   assert.ok(validateQuestion("a", { ...ok, featuredUntil: "2027-02-30" }).some((e) => e.includes("featuredUntil")));
 });
 
-test("faq 는 2개 이상", () => {
-  assert.ok(validateQuestion("a", { ...ok, faq: [ok.faq[0]] }).length >= 1);
+test("분량: 절 5~7개, 본문(절 글+팁) 2,000자 이상, 자주 묻는 질문 4개 이상(운영자 12-06 '더 길게')", () => {
+  const has = (e: QuestionEntry, k: string) => validateQuestion("a", e).some((m) => m.includes(k));
+  assert.ok(has({ ...ok, sections: [1, 2, 3, 4].map(sec) }, "sections"));
+  assert.ok(has({ ...ok, sections: [1, 2, 3, 4, 5, 6, 7, 8].map(sec) }, "sections"));
+  assert.deepEqual(validateQuestion("a", { ...ok, sections: [1, 2, 3, 4, 5, 6, 7].map(sec) }), []);
+  assert.ok(has({ ...ok, sections: [1, 2, 3, 4, 5].map((i) => ({ h: `${i}`, body: "짧아." })) }, "본문"));
+  assert.ok(has({ ...ok, faq: ok.faq.slice(0, 3) }, "faq"));
 });
 
 test("publishedAt 은 YYYY-MM-DD", () => {

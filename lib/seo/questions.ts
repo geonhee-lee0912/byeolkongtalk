@@ -70,8 +70,12 @@ export function validateQuestion(slug: string, e: QuestionEntry): string[] {
   });
   if (!e.opener?.trim()) errs.push("opener 가 비었어");
   if (!e.answer?.trim()) errs.push("answer 가 비었어");
-  if (!e.sections?.length) errs.push("sections 가 비었어");
-  if ((e.faq?.length ?? 0) < 2) errs.push("faq 는 2개 이상이어야 해");
+  // 분량(운영자 12-06 '더 길게'): 절 5~7개 · 본문(절 글+팁) 2,000자 이상 · 자주 묻는 질문 4개 이상
+  const secs = e.sections?.length ?? 0;
+  if (secs < 5 || secs > 7) errs.push(`sections 는 5~7개여야 해(지금 ${secs}개)`);
+  const bodyLen = (e.sections ?? []).reduce((n, s) => n + (s.body ?? "").trim().length + (s.tip ?? "").trim().length, 0);
+  if (bodyLen < 2000) errs.push(`본문(절 글+팁)은 2,000자 이상이어야 해(지금 ${bodyLen}자)`);
+  if ((e.faq?.length ?? 0) < 4) errs.push("faq 는 4개 이상이어야 해");
   const asks = e.asks?.length ?? 0;
   if (asks < 2 || asks > 4) errs.push("asks 는 2~4개여야 해");
   // /concern 은 10자 미만이면 '다음'을 끈다 — 칩을 눌렀는데 막힌 채 도착하지 않게
