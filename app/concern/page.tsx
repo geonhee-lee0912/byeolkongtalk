@@ -19,6 +19,7 @@ import { CONTINUATION_KEY, isConcernRewrite } from "@/lib/tarot/session";
 import SafetyBanner from "@/components/safety/SafetyBanner";
 import { concernSafetyMatch } from "@/lib/sensitive-patterns";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
+import Icon from "@/components/common/Icon";
 
 const MIN_LEN = 10;
 const MAX_LEN = 200;
@@ -219,29 +220,34 @@ export default function ConcernPage() {
                 </div>
               </div>
 
-              {/* 연도 고민만 — 누르면 입력칸이 채워지는 예시(운영자 12-06 '다'). 고쳐 써도 된다 */}
+              {/* 연도 고민만 — 별콩이가 내미는 예시 목록(운영자 12-06 A안). 누르면 입력칸이 채워지고, 고쳐 써도 된다.
+                  오른쪽 흰 말풍선은 '내가 보낸 말'처럼 보여 선택지로 안 읽혀서 별콩이 쪽에 목록 카드로 붙였다 */}
               {emotion === YEAR_TAG && (
-                <div className="mt-6 px-3.5 flex flex-wrap justify-end gap-1.5">
-                  {yearConcernExamples(new Date()).map((ex, index) => (
-                    <button
-                      key={ex}
-                      type="button"
-                      onClick={() => {
-                        setConcern(ex);
-                        if (error) setError(null);
-                        trackUiEvent("concern_example_clicked", { meta: { tag: "new_year", index } });
-                      }}
-                      className="rounded-full bg-white px-3 py-1.5 text-13 font-bold text-eye-purple"
-                    >
-                      {ex}
-                    </button>
-                  ))}
+                <div className="mt-2 pl-[62px] pr-3.5">
+                  <div className="bg-white rounded-2xl overflow-hidden">
+                    <p className="px-3.5 pt-2.5 pb-1.5 text-12 font-bold text-accent">이 중에서 골라도 돼</p>
+                    {yearConcernExamples(new Date()).map((ex, index) => (
+                      <button
+                        key={ex}
+                        type="button"
+                        onClick={() => {
+                          setConcern(ex);
+                          if (error) setError(null);
+                          trackUiEvent("concern_example_clicked", { meta: { tag: "new_year", index } });
+                        }}
+                        className="w-full flex items-center gap-2 px-3.5 py-2.5 border-t border-lilac-mid/40 text-left"
+                      >
+                        <span className="flex-1 text-13 font-bold text-eye-purple">{ex}</span>
+                        <Icon name="chev_r" size={14} className="text-accent shrink-0" />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
               {/* 사용자 입력 */}
               {/* 입력칸 — 카톡 메시지 입력창처럼 판 아래에 끝까지 붙는다. 밤 판을 넉넉히(mt-21) 두고 입력칸은 160px(운영자 X안 11-13) */}
-              <div className={`flex w-full ${emotion === YEAR_TAG ? "mt-4" : "mt-21"}`}>
+              <div className={`flex w-full ${emotion === YEAR_TAG ? "mt-5" : "mt-21"}`}>
                 <div className="relative flex-1 bg-white focus-within:ring-2 focus-within:ring-inset focus-within:ring-lilac-deep/50 transition-all">
                   <textarea
                     value={concern}
