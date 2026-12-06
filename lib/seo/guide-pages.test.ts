@@ -1,0 +1,25 @@
+// 가이드 잡지형 화면(12-06) — 조각·페이지 파일을 읽어 정해진 부품과 11-22 디자인 규칙을 지키는지 본다.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+
+const PARTS = ["ArticleList", "FeaturedArticle", "ProductCards", "InlineProduct", "FaqList", "SpreadBacks"];
+const read = (f: string) => readFileSync(f, "utf8");
+
+test("잡지형 조각 6개가 있고, 밝은 읽을거리 규칙(밤 카드·금색 버튼·그라데이션·주 버튼 없음)을 지킨다", () => {
+  for (const p of PARTS) {
+    const f = `components/seo/${p}.tsx`;
+    assert.ok(existsSync(f), `${f} 없음`);
+    assert.doesNotMatch(read(f), /bg-night-card|bg-gold\b|linear-gradient|radial-gradient|btn-primary/, f);
+  }
+});
+
+test("FAQ 는 접는 칸이고 답은 HTML 에 그대로", () => {
+  const s = read("components/seo/FaqList.tsx");
+  assert.match(s, /<details/);
+  assert.match(s, /<summary/);
+});
+
+test("글 목록·맨 위 글은 next/image 로 그림을 그린다", () => {
+  for (const p of ["ArticleList", "FeaturedArticle"]) assert.match(read(`components/seo/${p}.tsx`), /from "next\/image"/, p);
+});

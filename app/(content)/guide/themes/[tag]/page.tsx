@@ -12,6 +12,7 @@ import { TAG_HERO } from "@/lib/seo/tag-hero";
 import { buildSpreadSlug } from "@/lib/seo/spread-slugs";
 import { SPREAD_INFO } from "@/lib/tarot/spreads";
 import GuideCta from "@/components/seo/GuideCta";
+import SpreadBacks from "@/components/seo/SpreadBacks";
 import Icon from "@/components/common/Icon";
 
 interface TagEntry {
@@ -147,21 +148,9 @@ export default async function ThemePage({
           <div className="bg-white rounded-2xl shadow-card overflow-hidden divide-y divide-lilac-mid/25">
             {spreads.map((s) => {
               const info = SPREAD_INFO[s];
-              // 일곱 장도 58px 칸에 들어가게 많을수록 더 겹친다
-              const overlap = info.cardCount > 5 ? -16 : -13;
               return (
                 <Link key={s} href={`/guide/spreads/${buildSpreadSlug(s)}`} className="flex items-center gap-3 px-3.5 py-3">
-                  <span className="flex w-[58px] shrink-0 items-center justify-center" aria-hidden>
-                    {Array.from({ length: info.cardCount }, (_, i) => (
-                      <span
-                        key={i}
-                        className="flex h-[33px] w-[22px] shrink-0 items-center justify-center rounded-sm border border-gold bg-night ring-1 ring-white"
-                        style={{ transform: `rotate(${(i - (info.cardCount - 1) / 2) * 6}deg)`, marginLeft: i ? overlap : 0 }}
-                      >
-                        <Icon name="sparkle" size={9} className="text-gold" />
-                      </span>
-                    ))}
-                  </span>
+                  <SpreadBacks count={info.cardCount} />
                   <span className="flex-1 min-w-0 break-keep">
                     <span className="block text-14 font-bold text-eye-purple">
                       {info.label} <span className="text-12 leading-[21px] font-normal text-text-light whitespace-nowrap">{info.cardCount}장</span>
