@@ -42,7 +42,7 @@ export default function GuideHome() {
         별콩이의 타로 보는 법
       </h1>
       <p className="text-13 text-text-light leading-relaxed break-keep">
-        고민별로 카드 펼치는 법, 별콩이가 정리해 뒀어.
+        재회·짝사랑·연락운처럼 마음에 걸리는 고민을 타로로 어떻게 보는지, 별콩이가 글과 배열법으로 정리해 뒀어. 읽다가 더 궁금해지면 별콩이한테 바로 물어봐.
       </p>
 
       {featured && (
@@ -81,8 +81,8 @@ export default function GuideHome() {
 
       {/* 별마루로 잇는 띠(운영자 12-06) — 그날의 흐름은 로그인해야 보이니 띠에 미리 적는다 */}
       <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">매일 무료로 보기</h2>
-      <Link href="/byeolmaru/day" className="flex flex-wrap items-center gap-3 rounded-2xl bg-gold-wash p-3.5">
-        <Image src="/byeolmaru-byeolkong.webp" alt="" width={48} height={48} className="rounded-xl bg-white p-0.5 shrink-0" aria-hidden />
+      <Link href="/byeolmaru/day" className="card flex flex-wrap items-center gap-3 p-3.5">
+        <Image src="/byeolmaru-byeolkong.webp" alt="" width={48} height={48} className="rounded-xl bg-lilac-soft p-0.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-14 font-bold text-eye-purple break-keep">오늘의 사주·타로</span>
           <span className="mt-0.5 block text-12 text-text-light break-keep">별마루 · 매일 무료</span>

@@ -16,12 +16,15 @@ export type ArticleItem = {
   badge: string;
   preview: string;
   thumb?: Thumb;
+  /** 올린 날(YYYY-MM-DD) — 글 줄만, 배열법 줄엔 없다 */
+  date?: string;
 };
 
 type All = Record<string, QuestionEntry>;
 
 /** 첫 화면 배열 부채·빈 목록 채우기에 쓰는 대표 배열 */
-export const HUB_SPREADS: SpreadType[] = ["one_card", "three_card", "reunion_5", "relationship_5", "new_love_5"];
+// 1·2·3·5·7장 예시(운영자 12-06) — 5·7장은 고민을 가리지 않는 배열로
+export const HUB_SPREADS: SpreadType[] = ["one_card", "two_card", "three_card", "relationship_5", "potential_7"];
 const HUB_LIST_MAX = 10;
 const HUB_LIST_MIN = 4;
 
@@ -43,7 +46,7 @@ export function articleProducts(e: QuestionEntry): FortuneType[] {
 }
 
 export function articleItem(slug: string, e: QuestionEntry): ArticleItem {
-  return { href: `/guide/q/${slug}`, title: e.title, badge: articleBadge(e), preview: e.opener, thumb: articleThumb(e) };
+  return { href: `/guide/q/${slug}`, title: e.title, badge: articleBadge(e), preview: e.opener, thumb: articleThumb(e), date: e.publishedAt };
 }
 
 function spreadItem(t: SpreadType): ArticleItem {

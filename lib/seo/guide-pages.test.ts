@@ -35,6 +35,8 @@ test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자
   assert.doesNotMatch(s, /next\/image|SpreadBacks|truncate|line-clamp/);
   // 분류는 테두리 칩(운영자 12-06) — 연보라 바탕 알약을 또 쓰지 않는다
   assert.match(s, /rounded-full border [^"]*text-accent[^"]*">\{it\.badge\}/);
+  // 올린 날(운영자 12-06) — 글 줄에만
+  assert.match(s, /it\.date &&/);
 });
 
 test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글), 고민은 알약 줄", () => {
@@ -43,6 +45,8 @@ test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글),
   // 고민 칸은 글 목록 다음, 그림+이름 2열 칸(운영자 12-06 ①-B) — 첫 화면은 글이 먼저
   assert.ok(s.indexOf("고민별로 더 보기") > s.indexOf("새로 올라온 글"), "고민 칸이 글 목록 아래");
   assert.match(s, /grid grid-cols-2/);
+  // 별마루 띠는 흰 카드(운영자 12-06)
+  assert.doesNotMatch(s, /bg-gold-wash/);
   assert.doesNotMatch(s, /buildHubGroups/);
   // 옆으로 넘기는 줄은 마우스(데스크톱)에선 휠로 못 넘긴다 — 마우스일 땐 여러 줄로 감싼다
   assert.equal(s.match(/overflow-x-auto/g)?.length, s.match(/pointer-fine:flex-wrap/g)?.length);

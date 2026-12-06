@@ -28,7 +28,7 @@ const base: QuestionEntry = {
   publishedAt: "2026-12-01",
 };
 const q = (over: Partial<QuestionEntry>): QuestionEntry => ({ ...base, ...over });
-const SPREADS = { one_card: {}, three_card: {}, reunion_5: {}, relationship_5: {}, new_love_5: {} };
+const SPREADS = { one_card: {}, two_card: {}, three_card: {}, relationship_5: {}, potential_7: {} };
 
 test("썸네일: 글 그림 → 방 배너 그림 → 방 아이콘", () => {
   assert.deepEqual(articleThumb(q({ image: "/byeolkong-tarot.png" })), { src: "/byeolkong-tarot.png", wide: false });
@@ -53,6 +53,7 @@ test("글 한 줄: 주소·제목·알약·질문 미리보기", () => {
   assert.equal(it.badge, "새 글");
   assert.equal(it.preview, base.opener);
   assert.equal(it.thumb?.src, "/guide-hero-reunion.webp");
+  assert.equal(it.date, "2026-12-01");
 });
 
 test("첫 화면: 글 0편이면 맨 위 카드 없이 배열법 4줄", () => {
@@ -62,6 +63,7 @@ test("첫 화면: 글 0편이면 맨 위 카드 없이 배열법 4줄", () => {
   for (const l of list) {
     assert.equal(l.badge, "배열법");
     assert.match(l.href, /^\/guide\/spreads\//);
+    assert.equal(l.date, undefined); // 배열법 줄엔 올린 날이 없다
   }
 });
 
@@ -114,7 +116,8 @@ test("고민 알약 줄: 방 순서대로, 이름에서 '타로'를 떼고, 본�
 });
 
 test("첫 화면 배열 부채: 대표 배열 순서", () => {
-  assert.deepEqual(HUB_SPREADS.slice(0, 2), ["one_card", "three_card"]);
+  // 1·2·3·5·7장 예시(운영자 12-06)
+  assert.deepEqual(HUB_SPREADS, ["one_card", "two_card", "three_card", "relationship_5", "potential_7"]);
 });
 
 test("Article 구조화 데이터: 제목·날짜·절대 주소 그림, 꺾쇠 이스케이프", () => {
