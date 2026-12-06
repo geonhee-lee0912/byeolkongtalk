@@ -24,10 +24,21 @@ test("무료 오늘의 카드 링크", () => {
   assert.deepEqual(DAILY_CARD_LINK, { href: "/free/daily-card", label: "오늘의 카드", kind: "free" });
 });
 
-test("짝은 기존 크로스셀 규칙에서 나온다 — 재회는 내 연애 사주부터", () => {
-  assert.equal(TAG_FORTUNE["reunion"][0], "/fortune/love_self");
-  assert.equal(TAG_FORTUNE["career"][0], "/fortune/career_timing");
-  assert.equal(TAG_FORTUNE["work-people"][0], "/fortune/compat-social");
+test("연애 방은 방마다 가이드 전용 짝(운영자 12-06) — 결과 화면 크로스셀 표와 따로", () => {
+  const hrefs = (slug: string) => TAG_FORTUNE[slug];
+  assert.deepEqual(hrefs("his-mind"), ["/fortune/compat", "/fortune/love_self"]);
+  assert.deepEqual(hrefs("reunion"), ["/fortune/love_year", "/fortune/compat"]);
+  assert.deepEqual(hrefs("contact-timing"), ["/fortune/love_year", "/fortune/love_self"]);
+  assert.deepEqual(hrefs("some"), ["/fortune/compat", "/fortune/love_year"]);
+  assert.deepEqual(hrefs("relationship-cooling"), ["/fortune/compat", "/fortune/marriage"]);
+  assert.deepEqual(hrefs("new-love"), ["/fortune/love_year", "/fortune/marriage"]);
+  assert.deepEqual(hrefs("free-talk"), ["/fortune/nature_self", "/fortune/user_manual"]);
+});
+
+test("진로·선택·사람 관계는 그대로 결과 화면 크로스셀 규칙에서 나온다", () => {
+  assert.deepEqual(TAG_FORTUNE["career"], ["/fortune/career_timing", "/fortune/talent_path"]);
+  assert.deepEqual(TAG_FORTUNE["choice"], ["/fortune/talent_path", "/fortune/career_timing"]);
+  assert.deepEqual(TAG_FORTUNE["work-people"], ["/fortune/compat-social", "/fortune/user_manual"]);
 });
 
 test("상품 하나 → 같이 보면 좋은 것 칸(사주 짝 링크와 같은 모양)", () => {
