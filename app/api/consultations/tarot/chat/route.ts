@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
   const { data: reading, error: rErr } = await supabase
     .from("readings")
     .select(
-      "id, user_id, question, consultation_type, spread_type, spread_category, emotion_tag, drawn_cards, previous_reading_id, continuation_mode, extra_turns, clarifier_count, relationship_id, skill_key, has_sensitive"
+      "id, user_id, question, consultation_type, spread_type, spread_category, emotion_tag, drawn_cards, previous_reading_id, continuation_mode, extra_turns, clarifier_count, relationship_id, skill_key, has_sensitive, created_at"
     )
     .eq("id", body.readingId)
     .maybeSingle();
@@ -275,6 +275,7 @@ export async function POST(request: NextRequest) {
     concernText: reading.question ?? "",
     drawnCards,
     emotionTag: reading.emotion_tag as string | null,
+    openedAt: new Date(reading.created_at),
     turnSignals,
     assistantTurnsSoFar,
     cumulativeAssistantChars,
