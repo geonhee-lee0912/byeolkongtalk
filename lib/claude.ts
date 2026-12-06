@@ -673,6 +673,8 @@ export interface TarotReadingContext {
   drawnCards: DrawnCard[];
   /** 사용자가 고른 감정 분류 — 별콩이 톤 조정용 (없으면 기본 톤) */
   emotionTag?: EmotionTag | string | null;
+  /** 상담을 연 날(readings.created_at) — 새해 고민의 대상 연도용. 이어 열어도 처음 연 해 그대로 */
+  openedAt?: Date;
   /** 직전 턴 상태 기반 동적 경고 (질문 2연속·단답 스트릭) */
   turnSignals?: TurnSignals;
   /** 지금까지 assistant 가 응답한 턴 수 (0 = 첫 턴) */
@@ -870,7 +872,7 @@ export function buildTarotSystemMessage(ctx: TarotReadingContext): {
   // 원시 ctx.keepOpen 이 아니라 선택 여부로 본다 — forceEnd·절대 턴캡·수렴·자유 구간에선 keepOpen 이 무시되므로 그 턴의 출력은 그대로여야 한다.
   const keepOpenSelected = wrapGuide === TAROT_KEEP_OPEN_GUIDE;
 
-  const emotionBlock = buildEmotionPersonaBlock(ctx.emotionTag);
+  const emotionBlock = buildEmotionPersonaBlock(ctx.emotionTag, ctx.openedAt);
 
   const dynamicPart = `---
 
