@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildReport } from "./weekly-report.ts";
+
+test("검색 표, 실패한 매체 표시, 빈 매체는 연결 안 됨", () => {
+  const md = buildReport({
+    week: "2026-12-07",
+    sources: {
+      gsc: [
+        { query: "재회 타로", page: "https://x/guide/q/a", clicks: 3, impressions: 40, ctr: 0.075, position: 8.2 },
+        { query: "연인 카드", page: "https://x/guide/tarot-cards/the-lovers", clicks: 1, impressions: 12, ctr: 0.08, position: 11 },
+      ],
+    },
+    errors: { instagram: "만료" },
+  });
+  assert.ok(md.includes("## 검색"));
+  assert.ok(md.includes("| 재회 타로 |"));
+  assert.ok(md.includes("인스타: 만료"));
+  assert.match(md, /## 유튜브 쇼츠\n+연결 안 됨/);
+});
+
+test("모든 매체가 비어도 리포트는 나온다", () => {
+  assert.doesNotThrow(() => buildReport({ week: "2026-12-07", sources: {}, errors: {} }));
+});
+
+// 공개 저장소 — 지인 제외 목록(회원번호 앞자리)은 파일에 적지 않고 env 로 받는다(리뷰 P1, 12-06)
+test("landings.sql 에는 회원번호 앞자리를 적지 않고, 제외 목록은 env 로 끼운다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { buildLandingsSql } = await import("./weekly-report.ts");
+  const raw = readFileSync(new URL("./landings.sql", import.meta.url), "utf8");
+  assert.doesNotMatch(raw, /'[0-9a-f]{8}'/);
+  const sql = buildLandingsSql(raw, { CONTENT_EXCLUDED_USER_PREFIXES: "aaaaaaaa, bbbbbbbb" });
+  assert.match(sql, /'aaaaaaaa','bbbbbbbb'/);
+  assert.doesNotMatch(sql, /\/\*EXCLUDED_USER_PREFIXES\*\//);
+  assert.throws(() => buildLandingsSql(raw, {}), /CONTENT_EXCLUDED_USER_PREFIXES/);
+  assert.throws(() => buildLandingsSql(raw, { CONTENT_EXCLUDED_USER_PREFIXES: "abc'; drop" }), /CONTENT_EXCLUDED_USER_PREFIXES/);
+});
+
+// 첫 방문은 전체 이력에서 고른 뒤 기간을 거른다 — 지난주 재방문을 '처음 온 사람'으로 세지 않게(리뷰 P2, 12-06)
+test("landings.sql: 기간 조건은 첫 방문을 고른 다음에 건다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const raw = readFileSync(new URL("./landings.sql", import.meta.url), "utf8");
+  const firstView = raw.slice(raw.indexOf("distinct on"), raw.indexOf("order by anon_id, created_at"));
+  assert.doesNotMatch(firstView, /interval '7 days'/);
+  assert.match(raw.slice(raw.indexOf("order by anon_id, created_at")), /interval '7 days'/);
+});

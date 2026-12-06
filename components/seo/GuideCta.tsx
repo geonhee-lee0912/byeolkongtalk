@@ -10,20 +10,24 @@ export default function GuideCta({
   tag,
   label,
   quiet = false,
+  heading = "이 고민, 지금 마음에 있다면",
+  sub = "별콩이가 카드를 펼쳐서 너의 이야기로 읽어줄게",
 }: {
   tag: EmotionTag;
   label?: string;
   /** 그 화면에 먼저 누를 주 버튼이 따로 있을 때 — 보조 버튼으로 물러선다 */
   quiet?: boolean;
+  heading?: string;
+  sub?: string;
 }) {
   const router = useRouter();
   return (
     <div className="card mt-8 text-center">
       <p className="text-14 font-bold text-eye-purple leading-snug">
-        이 고민, 지금 마음에 있다면
+        {heading}
       </p>
       <p className="text-12 text-text-light mt-1">
-        별콩이가 카드를 펼쳐서 너의 이야기로 읽어줄게
+        {sub}
       </p>
       <button
         type="button"

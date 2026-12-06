@@ -278,12 +278,10 @@ test("읽을거리 상담 권유: 흰 카드·진보라 버튼, 오늘의 카드
   assert.doesNotMatch(readFileSync("app/(content)/free/daily-card/page.tsx", "utf8"), /<GuideCta/);
 });
 
-// 디자인 다듬기 묶음 9 ③ H3(운영자 11-22 '짜르지 말고 정비율로 줄이고 좌우에 배경')
-test("가이드 첫 화면: 낮은 배너에 그림은 자르지 않고, 큰 제목은 앱에서만 숨긴다", () => {
+// 묶음 9 ③ H3(11-22 낮은 배너)는 운영자 12-06 '맨 위 별콩이 그림은 의미 없어 보인다'로 그림째 뺐다 — 제목부터 시작
+test("가이드 첫 화면: 맨 위 그림 없이 제목부터, 큰 제목은 앱에서만 숨긴다", () => {
   const s = readFileSync("app/(content)/guide/page.tsx", "utf8");
-  assert.match(s, /aspect-\[21\/10\]/);
-  assert.match(s, /aspect-\[900\/672\]/); // 원본 비율 그대로
-  assert.doesNotMatch(s, /object-cover/);
+  assert.doesNotMatch(s, /guide-hub-hero/);
   assert.match(s, /<h1 className="web-only /);
 });
 
@@ -304,16 +302,17 @@ test("테마 글의 스프레드: 큰 버튼 대신 한 카드 목록(카드 그
   const s = readFileSync("app/(content)/guide/themes/[tag]/page.tsx", "utf8");
   assert.doesNotMatch(s, /btn-secondary/);
   assert.match(s, /divide-y/);
-  assert.match(s, /name="sparkle"/);
+  // 밤 뒷면 그림은 공용 조각으로(가이드 첫 화면 배열 부채와 같이 쓴다, 12-06)
+  assert.match(s, /<SpreadBacks /);
+  assert.match(readFileSync("components/seo/SpreadBacks.tsx", "utf8"), /name="sparkle"/);
   assert.match(s, /\.tagline/);
 });
 
-// 디자인 다듬기 묶음 9 테마 첫 그림 A(운영자 11-22) — 가이드 첫 화면 H3 와 같은 낮은 배너
-test("테마 첫 그림: 낮은 배너에 자르지 않고, 바탕이 구워진 그림은 좌우를 그 그림의 색으로 잇는다", () => {
+// 테마 첫 그림: 11-22 낮은 배너(묶음 9 A) → 12-06 운영자 ①A 로 고민 방 머리 그림은 없앴다(글 상세처럼 경로 다음 바로 제목).
+// 그림 자료(TAG_HERO)는 글 썸네일이 계속 쓴다
+test("테마 첫 그림: 고민 방 머리엔 그림 없음, 그림 자료는 바탕이 구워진 그림만 좌우 색을 가진다", () => {
   const s = readFileSync("app/(content)/guide/themes/[tag]/page.tsx", "utf8");
-  assert.match(s, /aspect-\[21\/10\]/);
-  assert.match(s, /aspect-\[900\/672\]/); // 원본 비율 그대로
-  assert.doesNotMatch(s, /object-cover|aspect-\[4\/3\]/);
+  assert.doesNotMatch(s, /TAG_HERO|aspect-\[21\/10\]/);
   // 앱 헤더와 다른 글이라 제목은 앱에서도 보이고, 낱말 중간에서 끊지 않는다
   assert.match(s, /<h1 className="(?![^"]*web-only)[^"]*break-keep[^"]*text-pretty/);
   for (const [slug, hero] of Object.entries(TAG_HERO)) {
