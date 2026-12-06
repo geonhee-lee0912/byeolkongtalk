@@ -233,7 +233,7 @@ export default function DualSajuPicker({
   );
 
   return (
-    <div className="w-full max-w-md mx-auto px-5">
+    <div className="w-full max-w-md mx-auto px-5 flex-1 flex flex-col">
       {/* 두 슬롯 — 이름 위에 일주 두 글자를 가로로(바탕 = 일간 오행 색), 아래에 '신금 일간'.
           사주 고르기의 '고른 사주' 칸과 같은 말을 쓴다(디자인 다듬기 묶음 4 H3, 운영자 11-16). 글꼴은 명식판과 같은 고딕. */}
       <div className="grid grid-cols-2 gap-3 mb-5">
@@ -396,8 +396,9 @@ export default function DualSajuPicker({
         </div>
       )}
 
-      {/* 아래 탭 바로 위에 붙는 버튼 — 값(✦N)을 버튼에(사주 고르기와 같은 방식) */}
-      <div className="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-5 px-5 py-3 bg-cream shadow-float-up">
+      {/* 아래 탭 바로 위에 붙는 버튼 — 값(✦N)을 버튼에(사주 고르기와 같은 방식).
+          mt-auto — 내용이 짧아도 탭 위에 붙는다(이 칸과 CompatInput·궁합 고르기 <main> 이 flex-1 로 높이를 채운다, 12-06) */}
+      <div className="cta-dock sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] mt-auto -mx-5 px-5 py-3 bg-cream shadow-float-up">
         <button
           disabled={!canConfirm}
           onClick={() => {

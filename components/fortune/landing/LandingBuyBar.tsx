@@ -23,7 +23,7 @@ export default function LandingBuyBar({
   label?: string;
 }) {
   return (
-    <div className="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] w-full max-w-md mx-auto mt-8 px-5 py-3 bg-cream shadow-float-up">
+    <div className="cta-dock sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] w-full max-w-md mx-auto mt-8 px-5 py-3 bg-cream shadow-float-up">
       <Link
         href={href}
         onClick={() => trackUiEvent("fortune_landing_cta_clicked", { meta: { type: trackType } })}
