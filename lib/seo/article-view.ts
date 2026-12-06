@@ -5,11 +5,24 @@ import type { FortuneType } from "../fortune/types.ts";
 import type { SpreadType } from "../tarot/spreads.ts";
 import { fortuneLinksForTag } from "./cross-links.ts";
 import type { QuestionEntry } from "./questions.ts";
+import type { RelatedLink } from "./related.ts";
 import { roomHashtag, roomIcon } from "./rooms.ts";
 import { TAG_HERO } from "./tag-hero.ts";
 
 /** 분류 칩 색 묶음(운영자 12-06) — 연애 · 일과 돈 · 관계와 마음. 칩 글자는 방 이름, 색은 방이 속한 묶음(섞은 안) */
 export type Tone = "love" | "money" | "mind";
+/** 분류 칩 색 — 목록 칩·글 머리 알약 공용. 글자 대비는 app/globals.css 의 tone 토큰 주석 참고 */
+export const TONE_CHIP: Record<Tone, string> = {
+  love: "bg-tone-love text-tone-love-text",
+  money: "bg-gold-wash text-tone-money-text",
+  mind: "bg-tone-mind text-tone-mind-text",
+};
+/** 글 머리 표시 글자 색 — 배경 없는 점 + 색 글자(운영자 12-06 C안). 색은 TONE_CHIP 과 같은 묶음 */
+export const TONE_TEXT: Record<Tone, string> = {
+  love: "text-tone-love-text",
+  money: "text-tone-money-text",
+  mind: "text-tone-mind-text",
+};
 const ROOM_TONE: Record<string, Tone> = {
   reunion: "love",
   "new-love": "love",
@@ -58,7 +71,7 @@ export function articleThumb(e: QuestionEntry): Thumb {
 }
 
 export function articleBadge(e: QuestionEntry): string {
-  return e.badge ?? roomHashtag(e.tag) ?? "고민";
+  return e.badge ?? roomLabel(e.tag);
 }
 
 export function articleTone(e: QuestionEntry): Tone {
@@ -77,6 +90,21 @@ export function roomLabel(slug: string): string {
 
 export function articleProducts(e: QuestionEntry): FortuneType[] {
   return e.products ?? fortuneLinksForTag(e.tag).flatMap((l) => (l.fortuneType ? [l.fortuneType] : []));
+}
+
+/** 글 끝 '같이 보면 좋은 것'의 글 칸 — 자기 글과 같은 방 글(위 '이 고민의 다른 글'이 맡는다)은 빼고 최신순(운영자 12-06) */
+export function nextArticles(slug: string, all: All, n = 2): RelatedLink[] {
+  const room = all[slug]?.tag;
+  return newest(all)
+    .filter(([s, e]) => s !== slug && e.tag !== room)
+    .slice(0, n)
+    .map(([s, e]) => ({ href: `/guide/q/${s}`, label: e.title, kind: "question", sub: roomLabel(e.tag), iconSrc: roomIcon(e.tag) }));
+}
+
+/** 글 끝 '같이 보면 좋은 것'의 상품 칸 — 글에 적은 상품 먼저, 모자라면 방의 사주 짝으로, 겹치지 않게 */
+export function nextProducts(e: QuestionEntry, n = 2): FortuneType[] {
+  const pair = fortuneLinksForTag(e.tag).flatMap((l) => (l.fortuneType ? [l.fortuneType] : []));
+  return [...new Set([...articleProducts(e), ...pair])].slice(0, n);
 }
 
 export function articleItem(slug: string, e: QuestionEntry): ArticleItem {

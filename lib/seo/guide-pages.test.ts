@@ -3,10 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-const PARTS = ["ArticleList", "FeaturedArticle", "ProductCards", "InlineProduct", "FaqList", "SpreadBacks"];
+const PARTS = ["ArticleList", "FeaturedArticle", "ProductCards", "FaqList", "SpreadBacks"];
 const read = (f: string) => readFileSync(f, "utf8");
 
-test("잡지형 조각 6개가 있고, 밝은 읽을거리 규칙(밤 카드·금색 버튼·그라데이션·주 버튼 없음)을 지킨다", () => {
+test("잡지형 조각 5개가 있고, 밝은 읽을거리 규칙(밤 카드·금색 버튼·그라데이션·주 버튼 없음)을 지킨다", () => {
   for (const p of PARTS) {
     const f = `components/seo/${p}.tsx`;
     assert.ok(existsSync(f), `${f} 없음`);
@@ -38,11 +38,13 @@ test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자
   assert.match(s, /truncate[^"]*">\{it\.preview\}/);
   assert.match(s, /justify-between/);
   // 분류 칩은 묶음별 채운 색(운영자 12-06 5차) — 테두리 없이
-  assert.match(s, /CHIP\[it\.tone\]/);
-  for (const t of ["love", "money", "mind"]) assert.match(s, new RegExp(`${t}: "bg-`), t);
+  assert.match(s, /TONE_CHIP\[it\.tone\]/);
+  const view = read("lib/seo/article-view.ts");
+  for (const t of ["love", "money", "mind"]) assert.match(view, new RegExp(`${t}: "bg-`), t);
   // 칩 글자는 방 이름(고민 칸과 같은 말) — 특집 이름(badge)은 목록에 안 쓴다, 목록엔 글만이라 배열법 칩도 없다(섞은 안 12-06)
   assert.match(s, /\{it\.room\}/);
   assert.doesNotMatch(s, /special|spread|it\.badge/);
+  assert.doesNotMatch(view, /special: "|spread: "/);
   assert.doesNotMatch(s, /border-lilac-mid/);
   // 올린 날(운영자 12-06) — 글 줄에만
   assert.match(s, /it\.date &&/);
@@ -79,22 +81,98 @@ test("고민 방: 글 목록·이어지는 상품·접는 소개와 질문, 상�
 test("글 페이지: 검색 설명문·Article 구조화 데이터·중간 상품·접는 질문·이 고민의 다른 글, 상담 부품은 그대로", () => {
   const s = read("app/(content)/guide/q/[slug]/page.tsx");
   assert.match(s, /description: e\.description/);
-  for (const k of ["buildArticleJsonLd", "buildQuestionJsonLd", "<InlineProduct", "<FaqList", "roomArticles", "<ArticleList", "articleBadge", "<AskInline", "<StickyAsk", "<GuideNext", "<AskChips"]) assert.ok(s.includes(k), k);
+  for (const k of ["buildArticleJsonLd", "buildQuestionJsonLd", "<FaqList", "roomArticles", "<ArticleList", "articleBadge", "<AskInline", "<StickyAsk", "<GuideNext", "<AskChips"]) assert.ok(s.includes(k), k);
   assert.doesNotMatch(s, /btn-primary/);
 });
 
-// 최종 검토 12-06 — 방 그림은 자르지 않는다(스펙 §5.5 · 운영자 11-22 '정비율로'), 아래 2×2 는 글 목록과 겹치지 않게 글 링크를 뺀다(스펙 §5.15)
-test("글 페이지: 그림 띠는 방 그림을 자르지 않는다", () => {
+// 글 상세 다듬기(운영자 12-06) — 그림 띠 없음 · 경로 끝에 지금 글 · 알약은 목록 칩과 같은 색 · 첫 대화는 상자 · 상품은 본문 뒤 · 같이 보면 좋은 것은 1×4, 무료 칸은 별마루
+test("글 페이지: 그림 띠를 뺐다", () => {
   const s = read("app/(content)/guide/q/[slug]/page.tsx");
-  const band = s.slice(s.indexOf("그림 띠"), s.indexOf("<GuideOpener"));
-  assert.ok(band.length > 0, "그림 띠 블록");
-  assert.doesNotMatch(band, /object-cover/);
-  assert.match(band, /aspect-\[900\/672\]/);
+  assert.doesNotMatch(s, /그림 띠|TAG_HERO|HERO_EDGE|articleThumb/);
 });
 
-test("글 페이지: 아래 2×2 에는 '이 고민의 다른 글'과 겹치는 글 링크를 넣지 않는다", () => {
+test("글 페이지: 경로 표시는 방 이름(roomLabel) 다음 '현재 글'(제목은 길어서 안 쓴다), aria-current", () => {
   const s = read("app/(content)/guide/q/[slug]/page.tsx");
-  assert.match(s, /l\.kind !== "card" && l\.kind !== "question"/);
+  const nav = s.slice(s.indexOf("<nav"), s.indexOf("</nav>"));
+  assert.match(nav, /roomLabel\(e\.tag\)|\{roomName\}/);
+  assert.match(nav, /aria-current="page"[^>]*>\s*현재 글/);
+  assert.doesNotMatch(nav, /e\.title/);
+  assert.doesNotMatch(s, /tagContent/);
+});
+
+test("글 페이지: 글쓴이·읽는 시간 줄과 목차를 뺐다(운영자 12-06)", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  assert.doesNotMatch(s, /분 읽기|readMinutes|aria-label="목차"|이 글에서|toc-end/);
+});
+
+test("글 페이지: 글 중간 팁은 상자 없이 '별콩이 팁' 머리말 + 본문과 같은 글자(운영자 12-06 C안, 얼굴 그림 없이)", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  const tip = s.slice(s.indexOf("{s.tip &&"), s.indexOf("{i === 0 && cards.length"));
+  assert.match(tip, /별콩이 팁/);
+  assert.match(tip, /<p className="text-12 font-bold text-accent">/);
+  assert.doesNotMatch(tip, /card-night|card-inner|card\b|profile\.png|font-bold text-eye-purple|text-15|text-16/);
+});
+
+test("글 페이지: 머리 표시는 배경 없는 점 + 색 글자(운영자 12-06 C안), 색은 목록 칩과 같은 묶음", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  assert.match(s, /TONE_TEXT\[articleTone\(e\)\]/);
+  assert.doesNotMatch(s, /TONE_CHIP\[articleTone/);
+  assert.match(s, /rounded-full bg-current/);
+  const v = read("lib/seo/article-view.ts");
+  for (const k of ["text-tone-love-text", "text-tone-money-text", "text-tone-mind-text"]) assert.ok(v.includes(k), k);
+});
+
+test("글 첫머리: 질문 머리글(B안) — 작은 머리말 + 본문 글꼴 질문 + 답 첫 문단, 아래 얇은 줄(운영자 12-06)", () => {
+  const o = read("components/seo/GuideOpener.tsx");
+  assert.match(o, /label = "이런 고민이라면"/);
+  assert.match(o, /text-16 font-bold text-eye-purple/);
+  assert.match(o, /border-b/);
+  // 제목 글꼴·채팅 말풍선·상자를 쓰지 않는다
+  assert.doesNotMatch(o, /font-display|profile\.png|bg-eye-purple|card/);
+  // 카드 뜻 페이지는 고민이 아니라 질문
+  assert.match(read("app/(content)/guide/tarot-cards/[slug]/page.tsx"), /<GuideOpener label="이런 질문이라면"/);
+});
+
+test("글 페이지: 상품은 따로 카드 없이 '같이 보면 좋은 것' 한 줄 안에(운영자 12-06)", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  assert.doesNotMatch(s, /InlineProduct|더 깊이 보고 싶다면/);
+  assert.ok(!existsSync("components/seo/InlineProduct.tsx"));
+  assert.match(s, /nextProducts\(e\)\.map\(fortuneLink\)/);
+});
+
+test("글 페이지: 같이 보면 좋은 것은 가로 카드 줄 — 다른 글 2 + 상품 2(운영자 12-06)", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  assert.match(s, /<GuideNext[^>]*layout="list"/);
+  assert.match(s, /nextArticles\(slug, QUESTIONS\)/);
+  assert.match(s, /nextProducts\(e\)/);
+  assert.doesNotMatch(s, /BYEOLMARU_LINK|DAILY_CARD_LINK/);
+  const g = read("components/seo/GuideNext.tsx");
+  assert.match(g, /layout === "list"/);
+  assert.match(g, /card flex items-center gap-3/);
+  assert.doesNotMatch(g, /grid-cols-4|layout === "row"/);
+});
+
+test("같이 보면 좋은 것: 칸마다 상품/글 딱지, 상품은 가격(결과 화면과 같은 BadgePill)(운영자 12-06)", () => {
+  const g = read("components/seo/GuideNext.tsx");
+  // 상품은 사주/타로톡, 글은 어떤 글인지(운영자 12-06)
+  for (const k of ['"사주 상품"', '"타로톡 상품"', '"고민 풀이 글"', '"배열법 설명 글"']) assert.ok(g.includes(k), k);
+  assert.match(g, /\.base === "tarot"/);
+  assert.match(g, /<BadgePill/);
+  assert.match(g, /FORTUNE_CONFIG\[l\.fortuneType\]/);
+  assert.match(g, /cost === 0 \? "무료" : `별 \$\{cost\}`/);
+});
+
+test("이어서 묻기: 고민 적기 화면과 같은 글자 수 제한·글자 수 표시", () => {
+  const a = read("components/seo/AskInline.tsx");
+  const max = (f: string) => Number(read(f).match(/const MAX_LEN = (\d+);/)?.[1]);
+  assert.equal(max("components/seo/AskInline.tsx"), max("app/concern/page.tsx"));
+  assert.match(a, /maxLength=\{MAX_LEN\}/);
+  assert.match(a, /\{text\.length\} \/ \{MAX_LEN\}/);
+});
+
+test("글 페이지: 아래 한 줄에는 '이 고민의 다른 글'과 겹치는 글 링크를 넣지 않는다(배열법만)", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  assert.match(s, /related\.filter\(\(l\) => l\.kind === "spread"\)/);
 });
 
 test("전체 글 게시판: 글 목록·분류 거르기·더 보기, 첫 화면에서 '전체 글 보기'로 잇고 사이트맵에 올린다", () => {

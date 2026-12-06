@@ -25,14 +25,13 @@ export const TAG_FORTUNE: Record<string, string[]> = Object.fromEntries(
   Object.keys(SLUG_TO_TAG).map((slug) => [slug, pairFor(slug).map((t) => FORTUNE_CONFIG[t].href)]),
 );
 
+/** 사주 상품 하나 → '같이 보면 좋은 것' 칸 */
+export function fortuneLink(t: FortuneType): RelatedLink {
+  return { href: FORTUNE_CONFIG[t].href, label: FORTUNE_CONFIG[t].label, kind: "fortune", sub: "사주", fortuneType: t };
+}
+
 export function fortuneLinksForTag(tagSlug: string): RelatedLink[] {
-  return pairFor(tagSlug).map((t) => ({
-    href: FORTUNE_CONFIG[t].href,
-    label: FORTUNE_CONFIG[t].label,
-    kind: "fortune" as const,
-    sub: "사주",
-    fortuneType: t,
-  }));
+  return pairFor(tagSlug).map(fortuneLink);
 }
 
 export const DAILY_CARD_LINK: RelatedLink = { href: "/free/daily-card", label: "오늘의 카드", kind: "free", sub: "무료" };

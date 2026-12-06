@@ -12,8 +12,11 @@ import {
   roomLabel,
   buildArticleJsonLd,
   hubFeed,
+  nextArticles,
+  nextProducts,
   roomArticles,
 } from "./article-view.ts";
+import { fortuneLinksForTag } from "./cross-links.ts";
 
 const base: QuestionEntry = {
   title: "헤어진 사람한테 연락 올까",
@@ -38,9 +41,9 @@ test("썸네일: 글 그림 → 방 배너 그림 → 방 아이콘", () => {
   assert.deepEqual(articleThumb(q({ tag: "money" })), { src: "/icons/fortune/wealth_year.webp", wide: false });
 });
 
-test("알약: badge 먼저, 없으면 방 해시태그", () => {
+test("알약: badge 먼저, 없으면 방 이름(목록 칩과 같은 말)", () => {
   assert.equal(articleBadge(q({ badge: "2027 신년" })), "2027 신년");
-  assert.equal(articleBadge(q({})), "재회");
+  assert.equal(articleBadge(q({})), "이별·재회");
 });
 
 test("상품: 글에 적은 것 먼저, 없으면 방의 사주 짝", () => {
@@ -132,4 +135,29 @@ test("전체 글 게시판: 글만(배열법 없이) 최신순", () => {
   const all = { a: q({ publishedAt: "2026-11-01" }), b: q({ publishedAt: "2026-12-03" }) };
   assert.deepEqual(boardArticles(all).map((l) => l.href), ["/guide/q/b", "/guide/q/a"]);
   assert.deepEqual(boardArticles({}), []);
+});
+
+test("같이 보면 좋은 글: 자기 글·같은 방 글(위 '이 고민의 다른 글')은 빼고 최신 2편", () => {
+  const all = {
+    me: q({ tag: "reunion" }),
+    same: q({ tag: "reunion", publishedAt: "2026-12-05" }),
+    a: q({ tag: "career", publishedAt: "2026-12-02" }),
+    b: q({ tag: "money", publishedAt: "2026-12-04" }),
+    c: q({ tag: "some", publishedAt: "2026-11-01" }),
+  };
+  const out = nextArticles("me", all);
+  assert.deepEqual(out.map((l) => l.href), ["/guide/q/b", "/guide/q/a"]);
+  assert.equal(out[0].kind, "question");
+  assert.equal(out[0].sub, roomLabel("money"));
+  assert.deepEqual(nextArticles("me", { me: all.me }), []);
+});
+
+test("같이 보면 좋은 상품: 글에 적은 상품 먼저, 모자라면 방의 사주 짝으로, 겹치지 않게 2개", () => {
+  const out = nextProducts(q({ tag: "reunion", products: ["saju_2027"] }));
+  assert.equal(out.length, 2);
+  assert.equal(out[0], "saju_2027");
+  assert.notEqual(out[1], "saju_2027");
+  const pair = fortuneLinksForTag("reunion").map((l) => l.fortuneType!);
+  const dup = nextProducts(q({ tag: "reunion", products: pair }));
+  assert.equal(new Set(dup).size, dup.length);
 });

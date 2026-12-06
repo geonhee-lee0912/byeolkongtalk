@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TAG_FORTUNE, fortuneLinksForTag, DAILY_CARD_LINK } from "./cross-links.ts";
+import { TAG_FORTUNE, fortuneLink, fortuneLinksForTag, DAILY_CARD_LINK } from "./cross-links.ts";
 import { INDEXABLE_FORTUNE_PATHS } from "./indexable.ts";
 import { SLUG_TO_TAG } from "./tags.ts";
 
@@ -28,4 +28,13 @@ test("짝은 기존 크로스셀 규칙에서 나온다 — 재회는 내 연애
   assert.equal(TAG_FORTUNE["reunion"][0], "/fortune/love_self");
   assert.equal(TAG_FORTUNE["career"][0], "/fortune/career_timing");
   assert.equal(TAG_FORTUNE["work-people"][0], "/fortune/compat-social");
+});
+
+test("상품 하나 → 같이 보면 좋은 것 칸(사주 짝 링크와 같은 모양)", () => {
+  const l = fortuneLink("saju_2027");
+  assert.equal(l.kind, "fortune");
+  assert.equal(l.sub, "사주");
+  assert.equal(l.fortuneType, "saju_2027");
+  assert.equal(l.href, "/fortune/saju_2027");
+  assert.deepEqual(fortuneLinksForTag("reunion")[0], fortuneLink(fortuneLinksForTag("reunion")[0].fortuneType!));
 });

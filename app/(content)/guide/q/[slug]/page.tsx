@@ -7,11 +7,9 @@ import spreadContent from "@/data/seo/spread-content.json";
 import { contentMetadata } from "@/lib/seo/metadata";
 import { QUESTIONS, buildQuestionJsonLd } from "@/lib/seo/questions";
 import { relatedForQuestion, type RelatedLink } from "@/lib/seo/related";
-import { DAILY_CARD_LINK, fortuneLinksForTag } from "@/lib/seo/cross-links";
+import { fortuneLink } from "@/lib/seo/cross-links";
 import { roomConsultTag } from "@/lib/seo/rooms";
-import { TAG_HERO } from "@/lib/seo/tag-hero";
-import { articleBadge, articleProducts, articleThumb, buildArticleJsonLd, roomArticles } from "@/lib/seo/article-view";
-import tagContent from "@/data/seo/tag-content.json";
+import { TONE_TEXT, articleBadge, articleTone, buildArticleJsonLd, nextArticles, nextProducts, roomArticles, roomLabel } from "@/lib/seo/article-view";
 import { findCardBySlug } from "@/lib/seo/tarot-slugs";
 import { getCardImagePath } from "@/lib/tarot/cards";
 import Icon from "@/components/common/Icon";
@@ -22,13 +20,10 @@ import StickyAsk from "@/components/seo/StickyAsk";
 import GuideNext from "@/components/seo/GuideNext";
 import ArticleList from "@/components/seo/ArticleList";
 import FaqList from "@/components/seo/FaqList";
-import InlineProduct from "@/components/seo/InlineProduct";
 
 const CARDS_PUBLISHED = cardContent as Record<string, unknown>;
 const SPREADS_PUBLISHED = spreadContent as Record<string, unknown>;
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://byeolkongtalk.com";
-// design-allow: 그림 양끝을 풀어 주는 가림막(색 아님)
-const HERO_EDGE = "linear-gradient(to right, transparent, black 5%, black 95%, transparent)";
 
 export function generateStaticParams() {
   return Object.keys(QUESTIONS).map((slug) => ({ slug }));
@@ -40,11 +35,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const e = QUESTIONS[slug];
   if (!e) return {};
   return contentMetadata({ title: e.title, description: e.description, path: `/guide/q/${slug}` });
-}
-
-/** 한글 읽기 ≈ 분당 500자 */
-function readMinutes(texts: string[]): number {
-  return Math.max(1, Math.round(texts.join("").length / 500));
 }
 
 function Paragraphs({ text }: { text: string }) {
@@ -64,16 +54,9 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
   if (!e || !tag) notFound();
 
   const badge = articleBadge(e);
-  const thumb = articleThumb(e);
-  // 배경이 구워진 방 그림 — 방 배너처럼 자르지 않고 정비율로, 남는 양옆은 그림 가장자리 색으로 잇는다
-  const hero = thumb.wide ? TAG_HERO[e.tag] : undefined;
-  const product = articleProducts(e)[0];
-  // 글 중간 상품 칸은 가운데 절 뒤에
-  const productAfter = Math.ceil(e.sections.length / 2) - 1;
   const others = roomArticles(e.tag, QUESTIONS, slug);
-  // 글은 고민 방 안의 글 — 경로 표시를 방 이름으로(방 페이지가 있을 때만 링크)
-  const room = (tagContent as Record<string, { title: string }>)[e.tag];
-  const roomName = room ? room.title.split("—")[0].trim() : undefined;
+  // 글은 고민 방 안의 글 — 경로 표시를 방 이름으로(목록 칩·게시판 거르기와 같은 말)
+  const roomName = roomLabel(e.tag);
   const related = relatedForQuestion(slug, e, QUESTIONS, CARDS_PUBLISHED, SPREADS_PUBLISHED);
   const cards = related
     .filter((l) => l.kind === "card")
@@ -81,16 +64,11 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       const c = findCardBySlug(l.href.split("/").pop() ?? "");
       return { ...l, iconSrc: c ? getCardImagePath(c.id) : undefined, name: c?.name_kr ?? l.label };
     });
-  // 2×2: 배열법 최대 2 → 사주 1 → 무료 카드, 모자라면 사주 하나 더. 같은 고민 글은 위 '이 고민의 다른 글'이 맡는다
-  const fortunes = fortuneLinksForTag(e.tag);
-  const next: RelatedLink[] = [
-    ...related.filter((l) => l.kind !== "card" && l.kind !== "question").slice(0, 2),
-    ...fortunes.slice(0, 1),
-    DAILY_CARD_LINK,
-  ];
-  if (next.length < 4 && fortunes[1]) next.splice(next.length - 1, 0, fortunes[1]);
-
-  const minutes = readMinutes([e.answer, ...e.sections.map((s) => s.body), ...e.faq.map((f) => f.a)]);
+  // 같이 보면 좋은 것: 다른 글 2 + 상품 2(운영자 12-06). 상품은 따로 카드 없이 여기에만.
+  // 글이 모자라면 배열법으로 채운다(검색 손님이 가장 많이 들어오는 길). 같은 고민 글은 위 '이 고민의 다른 글'이 맡는다
+  const articles = nextArticles(slug, QUESTIONS);
+  const spreads = related.filter((l) => l.kind === "spread").slice(0, 2 - articles.length);
+  const next: RelatedLink[] = [...articles, ...spreads, ...nextProducts(e).map(fortuneLink)];
 
   return (
     <article>
@@ -98,54 +76,35 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildQuestionJsonLd(e) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildArticleJsonLd(slug, e, BASE_URL) }} />
 
-      <nav className="text-11 text-text-light mb-3">
-        <Link href="/guide" className="hover:text-eye-purple">
+      {/* 경로 표시 — 가이드 › 고민 방 › 현재 글(운영자 12-06: 제목은 길어서 '현재 글'로 통일) */}
+      <nav aria-label="경로" className="mb-3 flex min-w-0 items-center text-11 text-text-light">
+        <Link href="/guide" className="shrink-0 hover:text-eye-purple">
           별콩이의 타로 보는 법
         </Link>
-        <span className="mx-1"><Icon name="chev_r" size={16} /></span>
-        {roomName ? (
-          <Link href={`/guide/themes/${e.tag}`} className="hover:text-eye-purple">
-            {roomName}
-          </Link>
-        ) : (
-          <span>고민 글</span>
-        )}
+        <Icon name="chev_r" size={16} className="mx-0.5 shrink-0" />
+        <Link href={`/guide/themes/${e.tag}`} className="shrink-0 hover:text-eye-purple">
+          {roomName}
+        </Link>
+        <Icon name="chev_r" size={16} className="mx-0.5 shrink-0" />
+        <span aria-current="page" className="shrink-0 font-bold text-eye-purple">
+          현재 글
+        </span>
       </nav>
 
-      <span className="inline-block rounded-full bg-lilac-soft px-2.5 py-0.5 text-11 font-bold text-accent">{badge}</span>
+      {/* 머리 표시 — 배경 없는 점 + 색 글자(운영자 12-06 C안). 색은 목록 칩과 같은 묶음 */}
+      <span className={`inline-flex items-center gap-1.5 text-13 font-bold ${TONE_TEXT[articleTone(e)]}`}>
+        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+        {badge}
+      </span>
       <h1 className="mt-2 font-display text-22 text-eye-purple leading-snug break-keep text-pretty">{e.title}</h1>
-      <p className="text-12 text-text-light mt-1">별콩이 · {minutes}분 읽기</p>
 
-      {/* 그림 띠 — 장식(제목이 정보를 전한다). 그림은 자르지 않는다(스펙 §5.5) */}
-      <div
-        className="relative mt-4 h-[128px] overflow-hidden rounded-2xl bg-lilac-soft"
-        style={hero?.bg ? { background: hero.bg } : undefined}
-        aria-hidden
-      >
-        {hero?.bg ? (
-          <div className="relative h-full aspect-[900/672] mx-auto" style={{ maskImage: HERO_EDGE, WebkitMaskImage: HERO_EDGE }}>
-            <Image src={thumb.src} alt="" fill sizes="172px" className="object-contain" />
-          </div>
-        ) : (
-          <Image src={thumb.src} alt="" fill sizes="(max-width: 448px) 92vw, 400px" className="object-contain py-2" />
-        )}
-      </div>
-
+      {/* 손님 질문·별콩이 답 — 실제 타로톡 대화 화면 모양 그대로(운영자 12-06) */}
       <GuideOpener ask={e.opener}>
         <p>{e.answer}</p>
       </GuideOpener>
+      {/* 첫 대화가 화면을 벗어나면 아래 '물어보기' 띠가 뜬다 */}
+      <div id="opener-end" aria-hidden />
 
-      <nav aria-label="목차" className="mt-6 bg-white/60 rounded-2xl px-4 py-3">
-        <p className="text-12 font-bold text-text-light mb-1.5">이 글에서</p>
-        <ol className="space-y-1 text-13 text-accent">
-          {e.sections.map((s, i) => (
-            <li key={i}>
-              <a href={`#s${i + 1}`}>{i + 1}. {s.h}</a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-      <div id="toc-end" aria-hidden />
 
       <div className="mt-6 space-y-6 text-14 text-eye-purple/90 leading-relaxed">
         {e.sections.map((s, i) => (
@@ -157,8 +116,13 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
             <div className="space-y-3">
               <Paragraphs text={s.body} />
             </div>
-            {s.tip && <p className="card-inner mt-3 text-13 text-eye-purple leading-relaxed break-keep">{s.tip}</p>}
-            {i === productAfter && product && <InlineProduct type={product} lead="더 깊이 보고 싶다면" />}
+            {/* 팁 — 상자 없이 작은 머리말 + 본문과 같은 글자(운영자 12-06) */}
+            {s.tip && (
+              <div className="mt-3 break-keep">
+                <p className="text-12 font-bold text-accent">별콩이 팁</p>
+                <p className="mt-0.5">{s.tip}</p>
+              </div>
+            )}
             {i === 0 && cards.length > 0 && (
               <div className="mt-5 card">
                 <p className="text-13 font-bold text-eye-purple mb-2.5">이 고민에 자주 나오는 카드</p>
@@ -193,8 +157,8 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
         </>
       )}
 
-      <GuideNext items={next} page="question" slug={slug} />
-      <StickyAsk tag={tag} page="question" slug={slug} afterId="toc-end" untilId="asks" />
+      <GuideNext items={next} page="question" slug={slug} layout="list" />
+      <StickyAsk tag={tag} page="question" slug={slug} afterId="opener-end" untilId="asks" />
     </article>
   );
 }

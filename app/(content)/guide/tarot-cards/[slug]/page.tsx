@@ -123,7 +123,7 @@ export default async function CardPage({
         </div>
       </div>
 
-      <GuideOpener ask={`${name} 카드가 나왔어, 무슨 뜻이야?`}>
+      <GuideOpener label="이런 질문이라면" ask={`${name} 카드가 나왔어, 무슨 뜻이야?`}>
         <p className="font-bold text-eye-purple">{entry.oneLiner}</p>
         <p>{entry.intro}</p>
       </GuideOpener>

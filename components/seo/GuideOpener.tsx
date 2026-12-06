@@ -1,19 +1,21 @@
-import Image from "next/image";
-
-/** 가이드 첫머리 대화 — 손님 말풍선(오른쪽) → 별콩이 답(왼쪽). 검색으로 온 손님에게 "여기서는 이렇게 물어보면 된다"를 먼저 보여 준다 */
-export default function GuideOpener({ ask, children }: { ask: string; children: React.ReactNode }) {
+/** 가이드 첫머리 — 손님 질문을 머리글로, 별콩이 답을 첫 문단으로. 검색으로 온 손님에게 "이 글이 어떤 고민에 답하는지"를 먼저 보여 준다.
+ *  질문 머리글(운영자 12-06 B안): 채팅 말풍선·상자 없이 본문 글꼴로, 아래 얇은 줄로 본문과 나눈다 */
+export default function GuideOpener({
+  ask,
+  children,
+  label = "이런 고민이라면",
+  className = "mt-5",
+}: {
+  ask: string;
+  children: React.ReactNode;
+  label?: string;
+  className?: string;
+}) {
   return (
-    <div className="mt-5 flex flex-col gap-2.5">
-      <p className="self-end max-w-[85%] bg-eye-purple text-white text-14 leading-snug px-3.5 py-2.5 rounded-2xl rounded-br-sm break-keep">
-        {ask}
-      </p>
-      <div className="flex items-start gap-2">
-        <Image src="/byeolkong-head.png" alt="" width={34} height={34} className="shrink-0 rounded-full bg-lilac-soft" aria-hidden />
-        <div className="max-w-[85%] bg-white shadow-card text-14 text-eye-purple/90 leading-relaxed px-3.5 py-2.5 rounded-2xl rounded-tl-sm space-y-2 break-keep">
-          <p className="text-11 font-bold text-accent">별콩이</p>
-          {children}
-        </div>
-      </div>
+    <div className={`${className} pb-6 border-b border-lilac-mid/50`}>
+      <p className="text-12 font-bold text-accent">{label}</p>
+      <p className="mt-1.5 text-16 font-bold text-eye-purple leading-snug break-keep">“{ask}”</p>
+      <div className="mt-2.5 text-15 text-eye-purple/90 leading-relaxed space-y-3 break-keep">{children}</div>
     </div>
   );
 }
