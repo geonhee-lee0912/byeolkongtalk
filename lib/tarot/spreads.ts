@@ -29,7 +29,23 @@ export type SpreadCategory =
   | "decision"
   | "mental"
   | "worry"
+  | "year"
   | "default";
+
+/** 서버가 받는 배열 분류 — 하나라도 빠지면 컴파일 오류(satisfies). 새해 고민이 서버 목록에서 빠져 400 이 났던 일(12-06). */
+const SPREAD_CATEGORY_SET = {
+  love: true,
+  interpersonal: true,
+  career: true,
+  decision: true,
+  mental: true,
+  worry: true,
+  year: true,
+  default: true,
+} satisfies Record<SpreadCategory, true>;
+export function isSpreadCategory(v: unknown): v is SpreadCategory {
+  return typeof v === "string" && Object.hasOwn(SPREAD_CATEGORY_SET, v);
+}
 
 export interface SpreadInfo {
   type: SpreadType;
@@ -142,6 +158,7 @@ export const EMOTION_TO_CATEGORY: Record<EmotionTag, SpreadCategory> = {
   "어떤 선택이 맞을지 모르겠어": "decision",
   "직장·학교에서 사람이 어려워": "interpersonal",
   "그냥 별콩이한테 털어놓고 싶어": "mental",
+  "새해, 나 어떻게 될까": "year",
 };
 
 // ===== 태그당 5개 큐레이션 (스펙 §3 매트릭스) =====
@@ -167,6 +184,9 @@ export const TAG_SPREADS: Record<EmotionTag, SpreadType[]> = {
     ["one_card", "two_card", "three_card", "deep_feelings_5", "checkin_6"],
   "그냥 별콩이한테 털어놓고 싶어":
     ["one_card", "two_card", "three_card", "healing_6", "chakra_7"],
+  // 연도 고민만 6개 — 새해 연애운(새 인연)·정리할지 고민(계속? 그만?)까지(운영자 12-06)
+  "새해, 나 어떻게 될까":
+    ["one_card", "two_card", "three_card", "new_love_5", "stay_or_go_6", "potential_7"],
 };
 
 /** 태그 기반 큐레이션. 구 태그·미지의 문자열은 기본 3종 폴백. */
@@ -251,6 +271,11 @@ const TAG_LABEL_OVERRIDES: Partial<
   "새로운 인연, 언제쯤 올까": {
     three_card: ["지금의 나", "다가올 기류", "준비할 것"],
   },
+  // 한 해 고민 — 7장 기본 자리엔 '상대방'이 있어 맞지 않는다
+  "새해, 나 어떻게 될까": {
+    three_card: ["상반기", "하반기", "한 해의 열쇠"],
+    potential_7: ["지금의 나", "상반기", "하반기", "조언", "조심할 것", "기회", "한 해의 끝"],
+  },
 };
 
 export function getPositionLabels(
@@ -334,6 +359,10 @@ const TAG_DESCRIPTION_OVERRIDES: Partial<
   },
   "새로운 인연, 언제쯤 올까": {
     three_card: "지금의 너와 다가올 기류, 준비할 것까지 봐줄게",
+  },
+  "새해, 나 어떻게 될까": {
+    three_card: "상반기와 하반기, 한 해를 여는 열쇠까지 세 장으로",
+    potential_7: "상·하반기 흐름과 조심할 것·기회, 한 해의 끝까지 일곱 장으로",
   },
 };
 

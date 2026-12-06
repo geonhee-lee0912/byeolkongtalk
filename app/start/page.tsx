@@ -13,6 +13,7 @@ import Image from "next/image";
 import { WELCOME_BONUS_STARS } from "@/lib/constants";
 import {
   EMOTION_OPTIONS,
+  CONCERN_LIST_OPTIONS,
   EMOTION_GRADIENTS,
   LOVE_TAGS,
   type EmotionTag,
@@ -408,7 +409,7 @@ function LoveDirectMenu({
 }
 
 function EmotionList({
-  options = EMOTION_OPTIONS,
+  options = CONCERN_LIST_OPTIONS,
   onSelect,
 }: {
   options?: EmotionOption[];

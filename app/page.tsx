@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { EmotionTag } from "@/lib/emotions";
-import TopicGrid from "@/components/home/TopicGrid";
+import HomeFeed, { type HomeSection } from "@/components/home/HomeFeed";
 import { fortuneTypeFromTag } from "@/lib/fortune/types";
 import Footer from "@/components/layout/Footer";
 import HomeReachBeacon from "@/components/home/HomeReachBeacon";
@@ -87,7 +87,7 @@ export default function Home() {
       window.removeEventListener("byeolkong:user-updated", onUserUpdated);
   }, []);
 
-  const handleSelect = (tag: EmotionTag) => {
+  const handleSelect = (tag: EmotionTag, section: HomeSection) => {
     if (typeof window !== "undefined") {
       sessionStorage.setItem("byeolkong:emotion", tag);
     }
@@ -105,7 +105,7 @@ export default function Home() {
     }
     // 비로그인은 먼저 로그인 — 돌아오면 고민 쓰기로(입구 반반 판정 2026-11-07: 옛 흐름 고정)
     const flow: "member" | "old" = user ? "member" : "old";
-    trackUiEvent("home_tag_clicked", { meta: { tag, flow } });
+    trackUiEvent("home_tag_clicked", { meta: { tag, flow, section } });
     if (flow === "old") {
       router.push(`/login?next=${encodeURIComponent("/concern")}`);
       return;
@@ -165,22 +165,19 @@ export default function Home() {
             </Link>
           )}
 
-          <TopicGrid
+          <HomeFeed
             onSelect={handleSelect}
-            middle={
+            byeolmaru={
               <>
-                {/* 디바이더 — 연애 고민(타로) ↔ 별마루·연애 상담 경계 */}
-                <div className="h-px bg-lilac-mid/40 mb-4" aria-hidden />
-
                 {/* 별마루 진입 — 전체 폭 가로 행(2단 그리드 아님). 아래 있던 연애 상담 카드는 서비스
-                    종료로 뺐다(2026-11-21 운영자 결정) — 아래 여백도 그 카드가 쓰던 mb-5 로.
+                    종료로 뺐다(2026-11-21 운영자 결정). 여백은 HomeFeed '매일 무료로' 칸이 맡는다.
                     🔴 도달 beacon 을 같이 단다 — 홈은 스크롤 깊이를 안 재서, 이 카드가 안 눌리면
                        "안 보여서"인지 "봤는데 관심 없어서"인지 구분할 방법이 지금 없다. */}
                 <HomeReachBeacon block="byeolmaru_card" />
                 <Link
                   href="/byeolmaru"
                   onClick={() => trackUiEvent("home_byeolmaru_clicked")}
-                  className="card flex items-center gap-3.5 mb-5 transition-all text-left group"
+                  className="card flex items-center gap-3.5 transition-all text-left group"
                 >
                   <div
                     className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"

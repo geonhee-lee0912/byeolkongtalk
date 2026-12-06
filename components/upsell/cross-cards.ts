@@ -21,6 +21,7 @@ export const SAJU_BY_CATEGORY: Record<SpreadCategory, FortuneType> = {
   decision: "talent_path", // 선택 → 재능·적성(방향)
   mental: "nature_self", // 마음 → 타고난 나(자기이해)
   worry: "love_self",
+  year: "saju_full", // 연도 고민 → 그 해 사주 분석(currentFortuneConfig 가 판 연도로 바꾼다)
   default: "love_self",
 };
 
