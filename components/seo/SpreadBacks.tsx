@@ -4,7 +4,7 @@ import Icon from "@/components/common/Icon";
 export default function SpreadBacks({ count, size = "sm" }: { count: number; size?: "sm" | "md" }) {
   const md = size === "md";
   // 일곱 장도 칸에 들어가게 많을수록 더 겹친다
-  const overlap = md ? (count > 5 ? -24 : -19) : count > 5 ? -16 : -13;
+  const overlap = md ? (count > 5 ? -25 : count > 3 ? -22 : -16) : count > 5 ? -16 : -13;
   return (
     <span className={`flex shrink-0 items-center justify-center ${md ? "w-[92px] h-[60px]" : "w-[58px]"}`} aria-hidden>
       {Array.from({ length: count }, (_, i) => (

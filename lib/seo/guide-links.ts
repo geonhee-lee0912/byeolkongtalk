@@ -3,7 +3,7 @@ import { TAG_SPREADS, SPREAD_INFO, type SpreadType } from "../tarot/spreads.ts";
 import { DAILY_CARD_LINK, fortuneLinksForTag } from "./cross-links.ts";
 import type { QuestionEntry } from "./questions.ts";
 import type { RelatedLink } from "./related.ts";
-import { MINOR_ROOMS, ROOM_ORDER, roomIcon, roomSpreads } from "./rooms.ts";
+import { ROOM_ORDER, roomIcon, roomSpreads } from "./rooms.ts";
 import { SPREAD_TAG, buildSpreadSlug } from "./spread-slugs.ts";
 import { SLUG_TO_TAG } from "./tags.ts";
 
@@ -56,52 +56,9 @@ export function nextForSpread(type: SpreadType, themes: Themes, publishedSpreads
   );
 }
 
-export type HubGroup = {
-  slug: string;
-  title: string;
-  sub: string;
-  iconSrc?: string;
-  /** 최신 3편 */
-  questions: RelatedLink[];
-  /** 3편 밖에 남은 글 수 — 방 페이지로 '더 보기' */
-  moreCount: number;
-};
-export type HubChip = { slug: string; title: string; iconSrc?: string };
-
-const HUB_PER_ROOM = 3;
-
 /** 그 방 글 전부, 최신순 — 방(테마) 페이지 목록 */
 export function questionsForRoom(slug: string, all: Record<string, QuestionEntry>): RelatedLink[] {
   return newest(all).filter(([, q]) => q.tag === slug).map(questionLink);
-}
-
-/** 첫 화면 '고민별로 보기' — 큰 카드는 ROOM_ORDER 순서(본문 있는 방만), 글 적은 방은 칩으로 */
-export function buildHubGroups(themes: Themes, all: Record<string, QuestionEntry>): { main: HubGroup[]; minor: HubChip[] } {
-  const main = ROOM_ORDER.filter((slug) => slug in themes).map((slug): HubGroup => {
-    const [title, sub] = splitTitle(themes[slug].title);
-    const qs = questionsForRoom(slug, all);
-    return {
-      slug,
-      title,
-      sub,
-      iconSrc: roomIcon(slug),
-      questions: qs.slice(0, HUB_PER_ROOM),
-      moreCount: Math.max(0, qs.length - HUB_PER_ROOM),
-    };
-  });
-  const minor = MINOR_ROOMS.filter((slug) => slug in themes).map((slug) => ({
-    slug,
-    title: splitTitle(themes[slug].title)[0],
-    iconSrc: roomIcon(slug),
-  }));
-  return { main, minor };
-}
-
-/** '지금 많이 찾는' — featuredUntil 이 오늘(YYYY-MM-DD) 이후인 글, 최신순 */
-export function featuredQuestions(all: Record<string, QuestionEntry>, today: string): RelatedLink[] {
-  return newest(all)
-    .filter(([, q]) => q.featuredUntil !== undefined && q.featuredUntil >= today)
-    .map(questionLink);
 }
 
 /** 오늘의 카드 2×2 — 최신 고민 글 2, 모자라면 방 순서대로 4칸까지 */

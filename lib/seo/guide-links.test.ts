@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildHubGroups, featuredQuestions, nextForDailyCard, nextForSpread, questionsForRoom, questionsForSpread } from "./guide-links.ts";
+import { nextForDailyCard, nextForSpread, questionsForRoom, questionsForSpread } from "./guide-links.ts";
 import type { QuestionEntry } from "./questions.ts";
 
 const base: QuestionEntry = {
@@ -49,39 +49,10 @@ test("다른 전용 배열이 공개 안 됐으면 공용 배열로, 자기 자�
   assert.deepEqual(only.map((l) => l.kind), ["theme", "fortune", "free"]);
 });
 
-test("첫 화면 묶음: 방 순서대로 큰 카드, 각 방 글은 최신 3편 + 남은 수, 칩 방은 따로", () => {
-  const all = {
-    a: q("A", "2026-12-01"), b: q("B", "2026-12-04"), c: q("C", "2026-12-03"), d: q("D", "2026-12-02"),
-    m: q("M", "2026-12-02", "his-mind"),
-  };
-  const { main, minor } = buildHubGroups(THEMES, all);
-  // ROOM_ORDER 중 본문이 있는 방만, 그 순서대로
-  assert.deepEqual(main.map((g) => g.slug), ["reunion", "new-love", "contact-timing", "his-mind", "career", "money"]);
-  assert.equal(main[0].title, "재회 타로");
-  assert.equal(main[0].sub, "다시 이어질 흐름");
-  assert.deepEqual(main[0].questions.map((l) => l.href), ["/guide/q/b", "/guide/q/c", "/guide/q/d"]);
-  assert.equal(main[0].moreCount, 1);
-  assert.equal(main[1].moreCount, 0);
-  assert.deepEqual(main[1].questions, []);
-  assert.equal(main[5].iconSrc, "/icons/fortune/wealth_year.webp");
-  assert.deepEqual(minor.map((g) => [g.slug, g.title]), [["choice", "선택 타로"], ["free-talk", "마음 털어놓기"]]);
-});
-
 test("방 페이지 글 목록: 그 방 글 전부 최신순", () => {
   const all = { a: q("A", "2026-12-01"), b: q("B", "2026-12-04"), m: q("M", "2026-12-05", "his-mind") };
   assert.deepEqual(questionsForRoom("reunion", all).map((l) => l.href), ["/guide/q/b", "/guide/q/a"]);
   assert.deepEqual(questionsForRoom("money", all), []);
-});
-
-test("지금 많이 찾는: 기한이 오늘 이후인 글만, 최신순", () => {
-  const all = {
-    old: { ...q("지난", "2026-12-01"), featuredUntil: "2026-12-31" },
-    now: { ...q("지금", "2026-12-03"), featuredUntil: "2027-01-31" },
-    plain: q("보통", "2026-12-04"),
-  };
-  assert.deepEqual(featuredQuestions(all, "2026-12-10").map((l) => l.href), ["/guide/q/now", "/guide/q/old"]);
-  assert.deepEqual(featuredQuestions(all, "2027-01-01").map((l) => l.href), ["/guide/q/now"]);
-  assert.deepEqual(featuredQuestions(all, "2027-02-01"), []);
 });
 
 test("오늘의 카드 2×2: 최신 고민 글 2개, 모자라면 테마로 4칸 채움", () => {

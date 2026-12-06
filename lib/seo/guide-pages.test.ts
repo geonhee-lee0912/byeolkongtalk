@@ -23,3 +23,11 @@ test("FAQ 는 접는 칸이고 답은 HTML 에 그대로", () => {
 test("글 목록·맨 위 글은 next/image 로 그림을 그린다", () => {
   for (const p of ["ArticleList", "FeaturedArticle"]) assert.match(read(`components/seo/${p}.tsx`), /from "next\/image"/, p);
 });
+
+test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글), 고민은 알약 줄", () => {
+  const s = read("app/(content)/guide/page.tsx");
+  for (const k of ["hubFeed", "roomPills", "<ArticleList", "<FeaturedArticle", "새로 올라온 글", "고민 골라 읽기", "HUB_SPREADS"]) assert.ok(s.includes(k), k);
+  assert.doesNotMatch(s, /buildHubGroups/);
+  // 이 화면의 주 버튼은 '뽑기' 하나
+  assert.equal(s.match(/btn-primary/g)?.length, 1);
+});

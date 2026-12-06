@@ -5,8 +5,13 @@ import spreadContent from "@/data/seo/spread-content.json";
 import cardContent from "@/data/seo/card-content.json";
 import { contentMetadata } from "@/lib/seo/metadata";
 import { QUESTIONS } from "@/lib/seo/questions";
-import { buildHubGroups, featuredQuestions } from "@/lib/seo/guide-links";
+import { HUB_SPREADS, hubFeed, roomPills } from "@/lib/seo/article-view";
+import { buildSpreadSlug } from "@/lib/seo/spread-slugs";
+import { SPREAD_INFO } from "@/lib/tarot/spreads";
 import Icon from "@/components/common/Icon";
+import ArticleList from "@/components/seo/ArticleList";
+import FeaturedArticle from "@/components/seo/FeaturedArticle";
+import SpreadBacks from "@/components/seo/SpreadBacks";
 
 export const metadata = contentMetadata({
   title: "별콩이의 타로 보는 법 — 고민별 타로 배열·무료 오늘의 카드",
@@ -30,14 +35,12 @@ const HERO_BG = "linear-gradient(to bottom, rgb(244 231 253) 0%, rgb(243 232 253
 const HERO_EDGE = "linear-gradient(to right, transparent, black 14%, black 86%, transparent)";
 
 export default function GuideHome() {
-  // 첫 화면 = (지금 많이 찾는) → 무료로 바로 보기 → 고민별로 보기(방 + 그 방의 최신 글 3) → 그 밖의 고민 칩 → 배열법.
-  // 검색 손님은 대부분 배열법 페이지로 바로 들어오고 여긴 '다른 글도 있네'로 넘어온 사람이 본다(12-05 검색 조사)
-  const { main, minor } = buildHubGroups(THEMES, QUESTIONS);
-  const featured = featuredQuestions(QUESTIONS, new Date().toISOString().slice(0, 10));
-  const more = [
-    { href: "/guide/spreads", title: "배열법 모아 보기", desc: "배열별로 언제·어떻게 펼치는지", show: Object.keys(SPREADS).length > 0 },
-    { href: "/guide/tarot-cards", title: "타로 카드 도감", desc: "78장의 의미, 연애 맥락으로", show: Object.keys(CARDS).length > 0 },
-  ].filter((h) => h.show);
+  // 잡지형(12-06 운영자): 글이 주인공 — 고민은 알약 줄로 줄이고, 맨 위 글 한 장 + 새로 올라온 글 목록.
+  // 글이 적으면 목록을 배열법 글로 채운다(빈 칸 없이). 설계 docs/superpowers/specs/2026-12-06-가이드-잡지형-화면-design.md
+  const pills = roomPills(THEMES);
+  const { featured, list } = hubFeed(QUESTIONS, SPREADS, new Date().toISOString().slice(0, 10));
+  const spreads = HUB_SPREADS.filter((t) => t in SPREADS);
+  const hasCards = Object.keys(CARDS).length > 0;
 
   return (
     <div>
@@ -67,97 +70,70 @@ export default function GuideHome() {
         고민별로 카드 펼치는 법, 별콩이가 정리해 뒀어.
       </p>
 
-      {featured.length > 0 && (
-        <>
-          <h2 className="text-15 font-bold text-eye-purple mt-5 mb-2.5">지금 많이 찾는</h2>
-          <div className="flex flex-col gap-2.5">
-            {featured.map((l) => (
-              <Link key={l.href} href={l.href} className="card transition flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-lilac-soft flex items-center justify-center text-accent shrink-0">
-                  <Icon name="sparkle" size={20} />
-                </span>
-                <p className="text-14 font-bold text-eye-purple break-keep">{l.label}</p>
-              </Link>
-            ))}
-          </div>
-        </>
-      )}
-
-      <h2 className="text-15 font-bold text-eye-purple mt-5 mb-2.5">무료로 바로 보기</h2>
-      <Link href="/free/daily-card" className="card transition flex items-center gap-3">
-        <Image src="/icons/fortune/tarot_daily.webp" alt="" width={44} height={44} className="rounded-xl shrink-0" aria-hidden />
-        <div className="min-w-0">
-          <p className="text-14 font-bold text-eye-purple">오늘의 카드</p>
-          <p className="text-12 text-text-light mt-0.5">가입 없이 한 장, 무료</p>
-        </div>
-      </Link>
-
-      <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">고민별로 보기</h2>
-      <div className="flex flex-col gap-2.5">
-        {main.map((g) => (
-          <div key={g.slug} className="card">
-            <Link href={`/guide/themes/${g.slug}`} className="flex items-center gap-3">
-              {g.iconSrc && (
-                <Image src={g.iconSrc} alt="" width={40} height={40} className="rounded-xl bg-lilac-soft shrink-0" aria-hidden />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-14 font-bold text-eye-purple">{g.title}</p>
-                <p className="text-12 text-text-light mt-0.5 break-keep">{g.sub}</p>
-              </div>
-              <Icon name="chev_r" size={16} />
-            </Link>
-            {g.questions.length > 0 && (
-              <ul className="mt-2.5 pt-2.5 border-t border-lilac-soft flex flex-col gap-1.5">
-                {g.questions.map((l) => (
-                  <li key={l.href}>
-                    <Link href={l.href} className="text-13 text-eye-purple/90 hover:text-eye-purple break-keep">
-                      · {l.label}
-                    </Link>
-                  </li>
-                ))}
-                {g.moreCount > 0 && (
-                  <li>
-                    <Link href={`/guide/themes/${g.slug}`} className="inline-flex items-center text-12 font-bold text-accent">
-                      글 {g.moreCount}편 더 보기 <Icon name="chev_r" size={14} />
-                    </Link>
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
+      <h2 className="text-15 font-bold text-eye-purple mt-5 mb-2.5">고민 골라 읽기</h2>
+      <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+        {pills.map((p) => (
+          <Link
+            key={p.slug}
+            href={`/guide/themes/${p.slug}`}
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-white shadow-card py-1.5 pl-1.5 pr-3"
+          >
+            {p.iconSrc && <Image src={p.iconSrc} alt="" width={24} height={24} className="rounded-full bg-lilac-soft" aria-hidden />}
+            <span className="whitespace-nowrap text-13 font-bold text-eye-purple">{p.label}</span>
+          </Link>
         ))}
       </div>
 
-      {minor.length > 0 && (
+      {featured && (
         <>
-          <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">그 밖의 고민</h2>
-          <div className="flex flex-wrap gap-2">
-            {minor.map((c) => (
-              <Link
-                key={c.slug}
-                href={`/guide/themes/${c.slug}`}
-                className="flex items-center gap-1.5 rounded-full bg-white shadow-card pl-1.5 pr-3 py-1.5"
-              >
-                {c.iconSrc && <Image src={c.iconSrc} alt="" width={24} height={24} className="rounded-full" aria-hidden />}
-                <span className="text-13 font-bold text-eye-purple">{c.title}</span>
+          <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">지금 많이 찾는</h2>
+          <FeaturedArticle item={featured} />
+        </>
+      )}
+
+      {list.length > 0 && (
+        <>
+          <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">새로 올라온 글</h2>
+          <ArticleList items={list} />
+        </>
+      )}
+
+      <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">무료로 바로 보기</h2>
+      <Link href="/free/daily-card" className="flex items-center gap-3 rounded-2xl bg-gold-wash p-3.5">
+        <Image src="/icons/fortune/tarot_daily.webp" alt="" width={48} height={48} className="rounded-xl shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-14 font-bold text-eye-purple">오늘의 카드</span>
+          <span className="mt-0.5 block text-12 text-text-light">가입 없이 한 장, 무료</span>
+        </span>
+        {/* 이 화면의 주 버튼 하나(묶음 9) — 띠 전체가 링크라 버튼 모양만 */}
+        <span className="btn btn-primary btn-sm shrink-0">뽑기</span>
+      </Link>
+
+      {spreads.length > 0 && (
+        <>
+          <div className="mt-6 mb-2.5 flex items-center justify-between">
+            <h2 className="text-15 font-bold text-eye-purple">배열법으로 보기</h2>
+            <Link href="/guide/spreads" className="inline-flex items-center text-12 font-bold text-accent">
+              모아 보기 <Icon name="chev_r" size={14} />
+            </Link>
+          </div>
+          <div className="flex gap-2.5 overflow-x-auto scrollbar-hide pb-1">
+            {spreads.map((t) => (
+              <Link key={t} href={`/guide/spreads/${buildSpreadSlug(t)}`} className="card flex w-[112px] shrink-0 flex-col items-center gap-1.5 px-2 py-3">
+                <SpreadBacks count={SPREAD_INFO[t].cardCount} size="md" />
+                <span className="text-13 font-bold text-eye-purple whitespace-nowrap">{SPREAD_INFO[t].label}</span>
+                <span className="text-11 text-text-light">{SPREAD_INFO[t].cardCount}장</span>
               </Link>
             ))}
           </div>
         </>
       )}
 
-      {more.length > 0 && (
-        <>
-        <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">배열법으로 보기</h2>
-        <div className="flex flex-col gap-2.5">
-          {more.map((h) => (
-            <Link key={h.href} href={h.href} className="card transition">
-              <p className="text-14 font-bold text-eye-purple">{h.title}</p>
-              <p className="text-12 text-text-light mt-0.5">{h.desc}</p>
-            </Link>
-          ))}
-        </div>
-        </>
+      {hasCards && (
+        <Link href="/guide/tarot-cards" className="card transition mt-6 block">
+          <p className="text-14 font-bold text-eye-purple">타로 카드 도감</p>
+          <p className="text-12 text-text-light mt-0.5">78장의 의미, 연애 맥락으로</p>
+        </Link>
       )}
     </div>
   );
