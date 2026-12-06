@@ -249,6 +249,8 @@ test("타로톡 소개: 검색 제목·경로 표시·첫 화면과 같은 고�
   for (const k of ['path: "/guide/tarot-talk"', "AI 타로 상담", "<Crumbs", "<TarotTalkTopics", 'id="tarot-topics"', "이렇게 진행돼", "<FaqList", "buildQuestionJsonLd"]) assert.ok(s.includes(k), k);
   // 맨 아래 버튼은 새 길을 만들지 않고 위 고민 버튼으로 올려 준다
   assert.match(s, /href="#tarot-topics"/);
+  // 맨 위 그림은 첫 화면 배너와 같은 크기(높이 200, 운영자 12-06)
+  assert.match(s, /height: 200/);
   const t = read("components/seo/TarotTalkTopics.tsx");
   assert.match(t, /<TopicGrid/);
   assert.match(t, /beginConsultation\(/);
