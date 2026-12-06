@@ -8,7 +8,8 @@ import { contentMetadata } from "@/lib/seo/metadata";
 import { QUESTIONS, buildQuestionJsonLd } from "@/lib/seo/questions";
 import { relatedForQuestion, type RelatedLink } from "@/lib/seo/related";
 import { DAILY_CARD_LINK, fortuneLinksForTag } from "@/lib/seo/cross-links";
-import { roomConsultTag, roomHashtag, roomIcon } from "@/lib/seo/rooms";
+import { roomConsultTag } from "@/lib/seo/rooms";
+import { articleBadge, articleProducts, articleThumb, buildArticleJsonLd, roomArticles } from "@/lib/seo/article-view";
 import tagContent from "@/data/seo/tag-content.json";
 import { findCardBySlug } from "@/lib/seo/tarot-slugs";
 import { getCardImagePath } from "@/lib/tarot/cards";
@@ -18,9 +19,13 @@ import AskChips from "@/components/seo/AskChips";
 import AskInline from "@/components/seo/AskInline";
 import StickyAsk from "@/components/seo/StickyAsk";
 import GuideNext from "@/components/seo/GuideNext";
+import ArticleList from "@/components/seo/ArticleList";
+import FaqList from "@/components/seo/FaqList";
+import InlineProduct from "@/components/seo/InlineProduct";
 
 const CARDS_PUBLISHED = cardContent as Record<string, unknown>;
 const SPREADS_PUBLISHED = spreadContent as Record<string, unknown>;
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://byeolkongtalk.com";
 
 export function generateStaticParams() {
   return Object.keys(QUESTIONS).map((slug) => ({ slug }));
@@ -31,7 +36,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const e = QUESTIONS[slug];
   if (!e) return {};
-  return contentMetadata({ title: e.title, description: e.answer.slice(0, 120), path: `/guide/q/${slug}` });
+  return contentMetadata({ title: e.title, description: e.description, path: `/guide/q/${slug}` });
 }
 
 /** 한글 읽기 ≈ 분당 500자 */
@@ -55,8 +60,12 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
   const tag = e ? roomConsultTag(e.tag) : undefined;
   if (!e || !tag) notFound();
 
-  const icon = roomIcon(e.tag);
-  const hashtag = roomHashtag(e.tag);
+  const badge = articleBadge(e);
+  const thumb = articleThumb(e);
+  const product = articleProducts(e)[0];
+  // 글 중간 상품 칸은 가운데 절 뒤에
+  const productAfter = Math.ceil(e.sections.length / 2) - 1;
+  const others = roomArticles(e.tag, QUESTIONS, slug);
   // 글은 고민 방 안의 글 — 경로 표시를 방 이름으로(방 페이지가 있을 때만 링크)
   const room = (tagContent as Record<string, { title: string }>)[e.tag];
   const roomName = room ? room.title.split("—")[0].trim() : undefined;
@@ -82,6 +91,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
     <article>
       {/* 본문 json 은 LLM 초안이 들어오는 경로 — 여는 꺾쇠를 이스케이프해 스크립트 블록을 조기 종료시키지 못하게 한다 */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildQuestionJsonLd(e) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildArticleJsonLd(slug, e, BASE_URL) }} />
 
       <nav className="text-11 text-text-light mb-3">
         <Link href="/guide" className="hover:text-eye-purple">
@@ -97,16 +107,19 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
         )}
       </nav>
 
-      <div className="flex items-start gap-3">
-        {icon && (
-          <Image src={icon} alt="" width={52} height={52} className="shrink-0 rounded-2xl bg-lilac-soft" aria-hidden />
-        )}
-        <div className="min-w-0">
-          <h1 className="font-display text-22 text-eye-purple leading-snug break-keep text-pretty">{e.title}</h1>
-          <p className="text-12 text-text-light mt-1">
-            별콩이 · {minutes}분 읽기{hashtag ? ` · #${hashtag}` : ""}
-          </p>
-        </div>
+      <span className="inline-block rounded-full bg-lilac-soft px-2.5 py-0.5 text-11 font-bold text-accent">{badge}</span>
+      <h1 className="mt-2 font-display text-22 text-eye-purple leading-snug break-keep text-pretty">{e.title}</h1>
+      <p className="text-12 text-text-light mt-1">별콩이 · {minutes}분 읽기</p>
+
+      {/* 그림 띠 — 장식(제목이 정보를 전한다). 배경이 구워진 가로 그림만 띠에 맞춰 채우고, 캐릭터·아이콘은 통째로 */}
+      <div className="relative mt-4 h-[128px] overflow-hidden rounded-2xl bg-lilac-soft" aria-hidden>
+        <Image
+          src={thumb.src}
+          alt=""
+          fill
+          sizes="(max-width: 448px) 92vw, 400px"
+          className={thumb.wide ? "object-cover object-[center_35%]" : "object-contain py-2"}
+        />
       </div>
 
       <GuideOpener ask={e.opener}>
@@ -114,7 +127,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       </GuideOpener>
 
       <nav aria-label="목차" className="mt-6 bg-white/60 rounded-2xl px-4 py-3">
-        <p className="text-12 font-bold text-text-light mb-1.5">목차</p>
+        <p className="text-12 font-bold text-text-light mb-1.5">이 글에서</p>
         <ol className="space-y-1 text-13 text-accent">
           {e.sections.map((s, i) => (
             <li key={i}>
@@ -128,10 +141,15 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       <div className="mt-6 space-y-6 text-14 text-eye-purple/90 leading-relaxed">
         {e.sections.map((s, i) => (
           <section key={i} id={`s${i + 1}`} className="scroll-mt-20">
-            <h2 className="text-16 font-bold text-eye-purple mb-2 break-keep">{s.h}</h2>
+            <h2 className="flex items-start gap-2 text-16 font-bold text-eye-purple mb-2 break-keep">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent text-12 text-white">{i + 1}</span>
+              <span>{s.h}</span>
+            </h2>
             <div className="space-y-3">
               <Paragraphs text={s.body} />
             </div>
+            {s.tip && <p className="card-inner mt-3 text-13 text-eye-purple leading-relaxed break-keep">{s.tip}</p>}
+            {i === productAfter && product && <InlineProduct type={product} lead="더 깊이 보고 싶다면" />}
             {i === 0 && cards.length > 0 && (
               <div className="mt-5 card">
                 <p className="text-13 font-bold text-eye-purple mb-2.5">이 고민에 자주 나오는 카드</p>
@@ -154,18 +172,18 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       </div>
 
       <AskChips id="asks" tag={tag} asks={e.asks} page="question" slug={slug} />
+      <AskInline tag={tag} page="question" slug={slug} />
 
       <h2 className="text-15 font-bold text-eye-purple mt-8 mb-2">자주 묻는 질문</h2>
-      <div className="space-y-3">
-        {e.faq.map((f) => (
-          <div key={f.q}>
-            <p className="text-13 font-bold text-eye-purple">Q. {f.q}</p>
-            <p className="text-13 text-eye-purple/90 leading-relaxed mt-1">{f.a}</p>
-          </div>
-        ))}
-      </div>
+      <FaqList faq={e.faq} />
 
-      <AskInline tag={tag} page="question" slug={slug} />
+      {others.length > 0 && (
+        <>
+          <h2 className="text-15 font-bold text-eye-purple mt-8 mb-2.5">이 고민의 다른 글</h2>
+          <ArticleList items={others} />
+        </>
+      )}
+
       <GuideNext items={next} page="question" slug={slug} />
       <StickyAsk tag={tag} page="question" slug={slug} afterId="toc-end" untilId="asks" />
     </article>

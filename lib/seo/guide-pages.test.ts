@@ -37,3 +37,10 @@ test("고민 방: 글 목록·이어지는 상품·접는 소개와 질문, 상�
   for (const k of ["roomArticles", "<ArticleList", "<ProductCards", "<FaqList", "<GuideCta", "line-clamp-3", "이 고민과 이어지는 것"]) assert.ok(s.includes(k), k);
   assert.equal(s.match(/<GuideCta/g)?.length, 1);
 });
+
+test("글 페이지: 검색 설명문·Article 구조화 데이터·중간 상품·접는 질문·이 고민의 다른 글, 상담 부품은 그대로", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  assert.match(s, /description: e\.description/);
+  for (const k of ["buildArticleJsonLd", "buildQuestionJsonLd", "<InlineProduct", "<FaqList", "roomArticles", "<ArticleList", "articleBadge", "<AskInline", "<StickyAsk", "<GuideNext", "<AskChips"]) assert.ok(s.includes(k), k);
+  assert.doesNotMatch(s, /btn-primary/);
+});
