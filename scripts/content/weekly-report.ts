@@ -64,10 +64,19 @@ export function buildReport(input: ReportInput): string {
   return parts.join("\n");
 }
 
+/** landings.sql 의 자리표시에 지인 제외 목록(회원번호 앞 8자리, 쉼표로)을 끼운다. 공개 저장소라 값은 env 로만 받는다 */
+export function buildLandingsSql(sql: string, env: Record<string, string | undefined> = process.env): string {
+  const raw = readEnv("CONTENT_EXCLUDED_USER_PREFIXES", env);
+  const list = (raw ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (list.length === 0 || !list.every((x) => /^[0-9a-f]{8}$/.test(x)))
+    throw new Error("연결 안 됨: CONTENT_EXCLUDED_USER_PREFIXES(회원번호 앞 8자리를 쉼표로)");
+  return sql.replace("/*EXCLUDED_USER_PREFIXES*/", list.map((x) => `'${x}'`).join(","));
+}
+
 async function fetchLandings(): Promise<Landing[]> {
   const pat = readEnv("SUPABASE_PAT");
   if (!pat) throw new Error("연결 안 됨: SUPABASE_PAT");
-  const sql = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "landings.sql"), "utf8");
+  const sql = buildLandingsSql(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "landings.sql"), "utf8"));
   const ref = readEnv("SUPABASE_PROJECT_REF") ?? "etczntmzobherqyjoyvj";
   const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
     method: "POST",

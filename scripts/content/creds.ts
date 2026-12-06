@@ -24,9 +24,10 @@ export function readTokens(path: string = DEFAULT_TOKENS_PATH): Record<string, u
 /** 기존 키를 지키며 덮어쓴다. 임시 파일 → rename 이라 도중에 죽어도 원본이 깨지지 않는다 */
 export function writeTokensAtomic(patch: Record<string, unknown>, path: string = DEFAULT_TOKENS_PATH): void {
   const next = { ...readTokens(path), ...patch };
-  mkdirSync(dirname(path), { recursive: true });
+  // 주인만 읽게 — 새 폴더 0700, 토큰 파일 0600(리뷰 P2). 윈도에선 권한 비트가 무시된다
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(next, null, 2));
+  writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
   renameSync(tmp, path);
 }
 

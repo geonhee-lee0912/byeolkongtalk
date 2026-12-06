@@ -28,3 +28,12 @@ test("writeTokensAtomic 은 없는 폴더도 만든다", () => {
   writeTokensAtomic({ a: 1 }, p);
   assert.deepEqual(readTokens(p), { a: 1 });
 });
+
+// 토큰 파일은 주인만 읽게(리뷰 P2, 12-06) — 윈도에선 권한 비트가 없어 POSIX 에서만 본다
+test("writeTokensAtomic 은 토큰 파일을 0600, 새 폴더를 0700 으로 만든다", { skip: process.platform === "win32" }, async () => {
+  const { statSync } = await import("node:fs");
+  const p = join(dir(), "new", "t.json");
+  writeTokensAtomic({ a: 1 }, p);
+  assert.equal(statSync(p).mode & 0o777, 0o600);
+  assert.equal(statSync(join(p, "..")).mode & 0o777, 0o700);
+});
