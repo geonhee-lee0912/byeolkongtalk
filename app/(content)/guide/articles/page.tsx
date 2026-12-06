@@ -16,7 +16,7 @@ export default function ArticlesIndex() {
     <div>
       <h1 className="font-display text-22 text-eye-purple">타로 글 모음</h1>
       <p className="text-13 text-text-light mt-1.5 mb-4 leading-relaxed break-keep">
-        별콩이가 쓴 글을 새 글부터 모아 뒀어. 분류로 골라 읽어 봐.
+        별콩이가 쓴 글을 새 글부터 모아 뒀어. 고민으로 골라 읽어 봐.
       </p>
       <ArticleBoard items={items} />
     </div>

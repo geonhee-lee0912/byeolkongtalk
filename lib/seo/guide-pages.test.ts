@@ -39,18 +39,24 @@ test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자
   assert.match(s, /justify-between/);
   // 분류 칩은 묶음별 채운 색(운영자 12-06 5차) — 테두리 없이
   assert.match(s, /CHIP\[it\.tone\]/);
-  for (const t of ["love", "money", "mind", "spread", "special"]) assert.match(s, new RegExp(`${t}: "bg-`), t);
+  for (const t of ["love", "money", "mind"]) assert.match(s, new RegExp(`${t}: "bg-`), t);
+  // 칩 글자는 방 이름(고민 칸과 같은 말) — 특집 이름(badge)은 목록에 안 쓴다, 목록엔 글만이라 배열법 칩도 없다(섞은 안 12-06)
+  assert.match(s, /\{it\.room\}/);
+  assert.doesNotMatch(s, /special|spread|it\.badge/);
   assert.doesNotMatch(s, /border-lilac-mid/);
   // 올린 날(운영자 12-06) — 글 줄에만
   assert.match(s, /it\.date &&/);
 });
 
-test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글), 고민은 알약 줄", () => {
+test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글), 고민 방 칸은 없다", () => {
   const s = read("app/(content)/guide/page.tsx");
-  for (const k of ["hubFeed", "roomPills", "<ArticleList", "<FeaturedArticle", "새로 올라온 글", "고민별로 더 보기", "HUB_SPREADS"]) assert.ok(s.includes(k), k);
-  // 고민 칸은 글 목록 다음, 그림+이름 2열 칸(운영자 12-06 ①-B) — 첫 화면은 글이 먼저
-  assert.ok(s.indexOf("고민별로 더 보기") > s.indexOf("새로 올라온 글"), "고민 칸이 글 목록 아래");
-  assert.match(s, /grid grid-cols-2/);
+  for (const k of ["hubFeed", "<ArticleList", "<FeaturedArticle", "새로 올라온 글", "HUB_SPREADS"]) assert.ok(s.includes(k), k);
+  // 섞은 안(12-06): 두 구역 — 읽을거리(맨 위 글·새 글) / 타로 길잡이(별마루 먼저, 그다음 배열법 — 운영자 12-06)
+  const order = ["읽을거리", "지금 많이 찾는", "새로 올라온 글", "타로 길잡이", "매일 무료로 보기", "배열법으로 보기"];
+  const view = s.slice(s.indexOf("return ("), s.indexOf("function ZoneTitle")); // 화면 부분만 — 위쪽 주석의 낱말은 빼고
+  for (let i = 1; i < order.length; i++) assert.ok(view.indexOf(order[i - 1]) >= 0 && view.indexOf(order[i - 1]) < view.indexOf(order[i]), `${order[i - 1]} → ${order[i]}`);
+  // 고민별로 보기 칸은 뺐다(운영자 12-06) — 고민 방 페이지는 그대로, 검색·글 머리 경로로 들어간다
+  assert.doesNotMatch(s, /roomPills|고민별로 보기|\/guide\/themes\//);
   // 별마루 띠는 흰 카드(운영자 12-06)
   assert.doesNotMatch(s, /bg-gold-wash/);
   assert.doesNotMatch(s, /buildHubGroups/);
@@ -96,6 +102,9 @@ test("전체 글 게시판: 글 목록·분류 거르기·더 보기, 첫 화면
   for (const k of ["boardArticles", "<ArticleBoard", "contentMetadata", 'path: "/guide/articles"']) assert.ok(page.includes(k), k);
   const board = read("components/seo/ArticleBoard.tsx");
   for (const k of ["\"use client\"", "<ArticleList", "더 보기", "PAGE_SIZE = 30"]) assert.ok(board.includes(k), k);
+  // 거르기 칩도 고민 이름으로(섞은 안 12-06) — 색 묶음 이름은 쓰지 않는다
+  assert.match(board, /\.room/);
+  assert.doesNotMatch(board, /TONE_LABEL/);
   const hub = read("app/(content)/guide/page.tsx");
   assert.match(hub, /href="\/guide\/articles"/);
   assert.ok(hub.includes("전체 글 보기"));

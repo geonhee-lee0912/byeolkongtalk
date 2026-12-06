@@ -9,10 +9,10 @@ import {
   articleThumb,
   articleTone,
   boardArticles,
+  roomLabel,
   buildArticleJsonLd,
   hubFeed,
   roomArticles,
-  roomPills,
 } from "./article-view.ts";
 
 const base: QuestionEntry = {
@@ -30,7 +30,6 @@ const base: QuestionEntry = {
   publishedAt: "2026-12-01",
 };
 const q = (over: Partial<QuestionEntry>): QuestionEntry => ({ ...base, ...over });
-const SPREADS = { one_card: {}, two_card: {}, three_card: {}, relationship_5: {}, potential_7: {} };
 
 test("썸네일: 글 그림 → 방 배너 그림 → 방 아이콘", () => {
   assert.deepEqual(articleThumb(q({ image: "/byeolkong-tarot.png" })), { src: "/byeolkong-tarot.png", wide: false });
@@ -56,24 +55,27 @@ test("글 한 줄: 주소·제목·알약·질문 미리보기", () => {
   assert.equal(it.preview, base.opener);
   assert.equal(it.thumb?.src, "/guide-hero-reunion.webp");
   assert.equal(it.date, "2026-12-01");
+  // 목록 칩은 badge 가 아니라 방 이름 — 고민별로 보기 칸 이름과 같다(섞은 안 12-06)
+  assert.equal(it.room, "이별·재회");
 });
 
-test("첫 화면: 글 0편이면 맨 위 카드 없이 배열법 4줄", () => {
-  const { featured, list } = hubFeed({}, SPREADS, "2026-12-06");
+test("방 이름: 고민 칸 이름과 같은 말(제목 앞부분, '타로' 뗌)", () => {
+  assert.equal(roomLabel("reunion"), "이별·재회");
+  assert.equal(roomLabel("free-talk"), "마음 털어놓기");
+  assert.equal(roomLabel("new-love"), "연애운·새 인연");
+});
+
+// 섞은 안(12-06): 읽을거리엔 글만 — 배열법은 '타로 길잡이' 구역에 따로 있으니 목록을 배열법으로 채우지 않는다
+test("첫 화면: 글 0편이면 맨 위 카드도 목록도 없다", () => {
+  const { featured, list } = hubFeed({}, "2026-12-06");
   assert.equal(featured, null);
-  assert.equal(list.length, 4);
-  for (const l of list) {
-    assert.equal(l.badge, "배열법");
-    assert.match(l.href, /^\/guide\/spreads\//);
-    assert.equal(l.date, undefined); // 배열법 줄엔 올린 날이 없다
-  }
+  assert.deepEqual(list, []);
 });
 
-test("첫 화면: 글 1편이면 그 글이 맨 위, 목록은 배열법으로 채움", () => {
-  const { featured, list } = hubFeed({ a: q({}) }, SPREADS, "2026-12-06");
+test("첫 화면: 글 1편이면 그 글이 맨 위, 목록은 비고 배열법으로 채우지 않는다", () => {
+  const { featured, list } = hubFeed({ a: q({}) }, "2026-12-06");
   assert.equal(featured?.href, "/guide/q/a");
-  assert.equal(list.length, 4);
-  assert.ok(list.every((l) => l.badge === "배열법"));
+  assert.deepEqual(list, []);
 });
 
 test("첫 화면: 기한 남은 글이 맨 위, 기한 지난 글만 있으면 최신 글", () => {
@@ -81,15 +83,15 @@ test("첫 화면: 기한 남은 글이 맨 위, 기한 지난 글만 있으면 �
     old: q({ publishedAt: "2026-11-01", featuredUntil: "2027-01-31" }),
     fresh: q({ publishedAt: "2026-12-05" }),
   };
-  assert.equal(hubFeed(all, SPREADS, "2026-12-06").featured?.href, "/guide/q/old");
-  assert.equal(hubFeed(all, SPREADS, "2027-02-01").featured?.href, "/guide/q/fresh");
+  assert.equal(hubFeed(all, "2026-12-06").featured?.href, "/guide/q/old");
+  assert.equal(hubFeed(all, "2027-02-01").featured?.href, "/guide/q/fresh");
 });
 
 test("첫 화면: 글이 많으면 맨 위 글을 뺀 최신 5편, 배열법 없음(나머지는 전체 글 게시판)", () => {
   const all = Object.fromEntries(
     Array.from({ length: 12 }, (_, i) => [`q${i}`, q({ publishedAt: `2026-11-${String(10 + i).padStart(2, "0")}` })]),
   );
-  const { featured, list } = hubFeed(all, SPREADS, "2026-12-06");
+  const { featured, list } = hubFeed(all, "2026-12-06");
   assert.equal(featured?.href, "/guide/q/q11");
   assert.equal(list.length, 5);
   assert.ok(!list.some((l) => l.href === featured?.href));
@@ -99,22 +101,6 @@ test("첫 화면: 글이 많으면 맨 위 글을 뺀 최신 5편, 배열법 없
 test("방 글 목록: 그 방 글만, 자기 글은 뺌", () => {
   const all = { a: q({}), b: q({ publishedAt: "2026-12-03" }), c: q({ tag: "some" }) };
   assert.deepEqual(roomArticles("reunion", all, "a").map((l) => l.href), ["/guide/q/b"]);
-});
-
-test("고민 알약 줄: 방 순서대로, 이름에서 '타로'를 떼고, 본문 없는 방은 뺌", () => {
-  const themes = {
-    reunion: { title: "이별·재회 타로 — 다시 이어질 흐름" },
-    "free-talk": { title: "마음 털어놓기 — 그냥" },
-    money: { title: "금전운 타로 — 돈의 흐름" },
-  };
-  assert.deepEqual(
-    roomPills(themes).map((p) => [p.slug, p.label]),
-    [
-      ["reunion", "이별·재회"],
-      ["money", "금전운"],
-      ["free-talk", "마음 털어놓기"],
-    ],
-  );
 });
 
 test("첫 화면 배열 부채: 대표 배열 순서", () => {
@@ -134,14 +120,12 @@ test("Article 구조화 데이터: 제목·날짜·절대 주소 그림, 꺾쇠 
   assert.equal(j.publisher.name, "별콩톡");
 });
 
-test("분류 색: 글에 단 분류(badge)는 특집, 아니면 고민 묶음(연애·일과 돈·관계와 마음), 배열법은 따로", () => {
-  assert.equal(articleTone(q({ badge: "2027 신년" })), "special");
+test("분류 색: 방이 속한 묶음(연애·일과 돈·관계와 마음) — 글에 단 badge 와 상관없이", () => {
+  assert.equal(articleTone(q({ badge: "2027 신년", tag: "new-love" })), "love");
   for (const tag of ["reunion", "new-love", "relationship-cooling", "contact-timing", "his-mind", "some"]) assert.equal(articleTone(q({ tag })), "love", tag);
   for (const tag of ["career", "money", "choice"]) assert.equal(articleTone(q({ tag })), "money", tag);
   for (const tag of ["work-people", "free-talk"]) assert.equal(articleTone(q({ tag })), "mind", tag);
   assert.equal(articleItem("a", q({})).tone, "love");
-  const { list } = hubFeed({}, SPREADS, "2026-12-06");
-  assert.ok(list.every((l) => l.tone === "spread"));
 });
 
 test("전체 글 게시판: 글만(배열법 없이) 최신순", () => {
