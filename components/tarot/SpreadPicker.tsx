@@ -53,7 +53,7 @@ export default function SpreadPicker({ pending }: { pending: PendingConsultation
   // break-words — 띄어쓰기 없는 긴 고민 글은 그래도 칸을 넘치지 않게 끊는다
   // text-pretty — 마지막 줄에 단어 하나만 남지 않게(지원 안 하는 브라우저는 그냥 break-keep 로 끊긴다)
   return (
-    <main className="flex flex-1 flex-col items-center pb-8 w-full animate-fade-in break-keep break-words text-pretty">
+    <main className="flex flex-1 flex-col items-center pb-8 has-[.cta-dock]:pb-0 w-full animate-fade-in break-keep break-words text-pretty">
       {/* 타이틀 + 설명 — 별콩이 그림은 뺐다. 고민 적기·카드 뽑기와 같은 자리·크기(20/13)(디자인 다듬기 ② 운영자 V안 11-13) */}
       <div className="w-full max-w-md mx-auto px-5 flex flex-col items-center mt-5 mb-5">
         <h1 className="font-display text-20 text-eye-purple text-center text-balance">
@@ -170,13 +170,17 @@ export default function SpreadPicker({ pending }: { pending: PendingConsultation
       </div>
 
       {/* 시작 버튼 — 고르면 아래 탭 바로 위에 붙어 나타난다. 맨 위 카드를 골라도 버튼이 화면 밖이라 끝까지 내려야 했다
-          (디자인 다듬기 ② /tarot 운영자 B안 11-12). 고르기 전엔 버튼이 없다 */}
+          (디자인 다듬기 ② /tarot 운영자 B안 11-12). 고르기 전엔 버튼이 없다.
+          내용이 화면보다 짧을 때(키 큰 폰)도 탭 위에 붙게 위에 늘어나는 빈 칸을 둔다 — 길 땐 예전 mt-2 만큼(12-06) */}
       {selected && (
-        <div className="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] w-full max-w-md mx-auto mt-2 px-5 py-3 bg-cream shadow-float-up animate-fade-in">
-          <button onClick={handleStart} className="btn btn-primary btn-lg">
-            {`${SPREAD_INFO[selected].label}로 카드 뽑으러 가기`}
-          </button>
-        </div>
+        <>
+          <div aria-hidden className="grow min-h-2" />
+          <div className="cta-dock sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] w-full max-w-md mx-auto px-5 py-3 bg-cream shadow-float-up animate-fade-in">
+            <button onClick={handleStart} className="btn btn-primary btn-lg">
+              {`${SPREAD_INFO[selected].label}로 카드 뽑으러 가기`}
+            </button>
+          </div>
+        </>
       )}
     </main>
   );

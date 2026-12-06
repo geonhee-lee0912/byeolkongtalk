@@ -138,7 +138,7 @@ export default function FortunePurchasePanel({ cfg }: { cfg: FortuneConfig }) {
   }
 
   return (
-    <div className="w-full">
+    <div className="w-full flex-1 flex flex-col">
       <FortuneSajuPicker
         onConfirm={openConfirm}
         // 🔴 cfg.href 다 — cfg.type 으로 조립하면 compat_social 이 /fortune/compat-social(하이픈)과

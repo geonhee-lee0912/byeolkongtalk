@@ -44,7 +44,7 @@ export default async function FortuneBuyPage({
   const type = cfg.type;
 
   return (
-    <main className="flex flex-1 flex-col pb-10 w-full animate-fade-in">
+    <main className="flex flex-1 flex-col pb-10 has-[.cta-dock]:pb-0 w-full animate-fade-in">
       <BuyProductRow type={type} cfg={cfg} />
 
       <div id="buy" className="w-full max-w-md mx-auto px-5 mt-6">
