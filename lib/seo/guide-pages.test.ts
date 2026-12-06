@@ -44,3 +44,17 @@ test("글 페이지: 검색 설명문·Article 구조화 데이터·중간 상�
   for (const k of ["buildArticleJsonLd", "buildQuestionJsonLd", "<InlineProduct", "<FaqList", "roomArticles", "<ArticleList", "articleBadge", "<AskInline", "<StickyAsk", "<GuideNext", "<AskChips"]) assert.ok(s.includes(k), k);
   assert.doesNotMatch(s, /btn-primary/);
 });
+
+// 최종 검토 12-06 — 방 그림은 자르지 않는다(스펙 §5.5 · 운영자 11-22 '정비율로'), 아래 2×2 는 글 목록과 겹치지 않게 글 링크를 뺀다(스펙 §5.15)
+test("글 페이지: 그림 띠는 방 그림을 자르지 않는다", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  const band = s.slice(s.indexOf("그림 띠"), s.indexOf("<GuideOpener"));
+  assert.ok(band.length > 0, "그림 띠 블록");
+  assert.doesNotMatch(band, /object-cover/);
+  assert.match(band, /aspect-\[900\/672\]/);
+});
+
+test("글 페이지: 아래 2×2 에는 '이 고민의 다른 글'과 겹치는 글 링크를 넣지 않는다", () => {
+  const s = read("app/(content)/guide/q/[slug]/page.tsx");
+  assert.match(s, /l\.kind !== "card" && l\.kind !== "question"/);
+});

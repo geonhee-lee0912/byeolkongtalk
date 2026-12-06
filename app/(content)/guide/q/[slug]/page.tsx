@@ -9,6 +9,7 @@ import { QUESTIONS, buildQuestionJsonLd } from "@/lib/seo/questions";
 import { relatedForQuestion, type RelatedLink } from "@/lib/seo/related";
 import { DAILY_CARD_LINK, fortuneLinksForTag } from "@/lib/seo/cross-links";
 import { roomConsultTag } from "@/lib/seo/rooms";
+import { TAG_HERO } from "@/lib/seo/tag-hero";
 import { articleBadge, articleProducts, articleThumb, buildArticleJsonLd, roomArticles } from "@/lib/seo/article-view";
 import tagContent from "@/data/seo/tag-content.json";
 import { findCardBySlug } from "@/lib/seo/tarot-slugs";
@@ -26,6 +27,8 @@ import InlineProduct from "@/components/seo/InlineProduct";
 const CARDS_PUBLISHED = cardContent as Record<string, unknown>;
 const SPREADS_PUBLISHED = spreadContent as Record<string, unknown>;
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://byeolkongtalk.com";
+// design-allow: 그림 양끝을 풀어 주는 가림막(색 아님)
+const HERO_EDGE = "linear-gradient(to right, transparent, black 5%, black 95%, transparent)";
 
 export function generateStaticParams() {
   return Object.keys(QUESTIONS).map((slug) => ({ slug }));
@@ -62,6 +65,8 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
 
   const badge = articleBadge(e);
   const thumb = articleThumb(e);
+  // 배경이 구워진 방 그림 — 방 배너처럼 자르지 않고 정비율로, 남는 양옆은 그림 가장자리 색으로 잇는다
+  const hero = thumb.wide ? TAG_HERO[e.tag] : undefined;
   const product = articleProducts(e)[0];
   // 글 중간 상품 칸은 가운데 절 뒤에
   const productAfter = Math.ceil(e.sections.length / 2) - 1;
@@ -76,10 +81,10 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       const c = findCardBySlug(l.href.split("/").pop() ?? "");
       return { ...l, iconSrc: c ? getCardImagePath(c.id) : undefined, name: c?.name_kr ?? l.label };
     });
-  // 2×2: 같은 고민 다른 글·배열법 최대 2 → 사주 1 → 무료 카드, 모자라면 사주 하나 더
+  // 2×2: 배열법 최대 2 → 사주 1 → 무료 카드, 모자라면 사주 하나 더. 같은 고민 글은 위 '이 고민의 다른 글'이 맡는다
   const fortunes = fortuneLinksForTag(e.tag);
   const next: RelatedLink[] = [
-    ...related.filter((l) => l.kind !== "card").slice(0, 2),
+    ...related.filter((l) => l.kind !== "card" && l.kind !== "question").slice(0, 2),
     ...fortunes.slice(0, 1),
     DAILY_CARD_LINK,
   ];
@@ -111,15 +116,19 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       <h1 className="mt-2 font-display text-22 text-eye-purple leading-snug break-keep text-pretty">{e.title}</h1>
       <p className="text-12 text-text-light mt-1">별콩이 · {minutes}분 읽기</p>
 
-      {/* 그림 띠 — 장식(제목이 정보를 전한다). 배경이 구워진 가로 그림만 띠에 맞춰 채우고, 캐릭터·아이콘은 통째로 */}
-      <div className="relative mt-4 h-[128px] overflow-hidden rounded-2xl bg-lilac-soft" aria-hidden>
-        <Image
-          src={thumb.src}
-          alt=""
-          fill
-          sizes="(max-width: 448px) 92vw, 400px"
-          className={thumb.wide ? "object-cover object-[center_35%]" : "object-contain py-2"}
-        />
+      {/* 그림 띠 — 장식(제목이 정보를 전한다). 그림은 자르지 않는다(스펙 §5.5) */}
+      <div
+        className="relative mt-4 h-[128px] overflow-hidden rounded-2xl bg-lilac-soft"
+        style={hero?.bg ? { background: hero.bg } : undefined}
+        aria-hidden
+      >
+        {hero?.bg ? (
+          <div className="relative h-full aspect-[900/672] mx-auto" style={{ maskImage: HERO_EDGE, WebkitMaskImage: HERO_EDGE }}>
+            <Image src={thumb.src} alt="" fill sizes="172px" className="object-contain" />
+          </div>
+        ) : (
+          <Image src={thumb.src} alt="" fill sizes="(max-width: 448px) 92vw, 400px" className="object-contain py-2" />
+        )}
       </div>
 
       <GuideOpener ask={e.opener}>
