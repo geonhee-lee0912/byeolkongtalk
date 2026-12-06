@@ -1,6 +1,6 @@
 // 배열법 페이지·가이드 첫 화면·오늘의 카드에서 다음 글로 잇는 칸 — 발행된 것만 고른다(빈 페이지로 보내지 않게).
 import { TAG_SPREADS, SPREAD_INFO, type SpreadType } from "../tarot/spreads.ts";
-import { roomLabel } from "./article-view.ts";
+import { articleItem, roomLabel, type ArticleItem } from "./article-view.ts";
 import { DAILY_CARD_LINK, fortuneLinksForTag } from "./cross-links.ts";
 import type { QuestionEntry } from "./questions.ts";
 import type { RelatedLink } from "./related.ts";
@@ -40,12 +40,12 @@ function themeLink(slug: string, themes: Themes): RelatedLink | null {
   };
 }
 
-/** 이 배열을 쓰는 고민의 글, 최신 3 */
-export function questionsForSpread(type: SpreadType, all: Record<string, QuestionEntry>): RelatedLink[] {
+/** 이 배열을 쓰는 고민의 글, 최신 3 — 글 목록(ArticleList) 모양으로 그린다 */
+export function questionsForSpread(type: SpreadType, all: Record<string, QuestionEntry>): ArticleItem[] {
   return newest(all)
     .filter(([, q]) => roomSpreads(q.tag).includes(type))
     .slice(0, 3)
-    .map(questionLink);
+    .map(([slug, q]) => articleItem(slug, q));
 }
 
 /** 배열법 2×2 = 고민 테마 · 같은 고민의 다른 배열(전용 먼저) · 사주 · 오늘의 카드 */

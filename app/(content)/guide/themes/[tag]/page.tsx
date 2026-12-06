@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import tagContent from "@/data/seo/tag-content.json";
@@ -9,13 +8,12 @@ import { roomConsultTag, roomSlugs, roomSpreads } from "@/lib/seo/rooms";
 import { QUESTIONS } from "@/lib/seo/questions";
 import { roomArticles } from "@/lib/seo/article-view";
 import { fortuneLinksForTag } from "@/lib/seo/cross-links";
-import { TAG_HERO } from "@/lib/seo/tag-hero";
 import { buildSpreadSlug } from "@/lib/seo/spread-slugs";
 import { SPREAD_INFO } from "@/lib/tarot/spreads";
 import GuideCta from "@/components/seo/GuideCta";
 import SpreadBacks from "@/components/seo/SpreadBacks";
 import ArticleList from "@/components/seo/ArticleList";
-import ProductCards from "@/components/seo/ProductCards";
+import GuideNext from "@/components/seo/GuideNext";
 import Crumbs from "@/components/seo/Crumbs";
 import FaqList from "@/components/seo/FaqList";
 import Icon from "@/components/common/Icon";
@@ -27,8 +25,6 @@ interface TagEntry {
 }
 const CONTENT = tagContent as Record<string, TagEntry>;
 const SPREADS_PUBLISHED = spreadContent as Record<string, unknown>;
-// design-allow: 그림 양끝을 풀어 주는 가림막(색 아님)
-const HERO_EDGE = "linear-gradient(to right, transparent, black 5%, black 95%, transparent)";
 
 /** 본문이 작성된 태그만 발행 (thin page 방지 — json 에 항목 추가 = 페이지 발행) */
 export function generateStaticParams() {
@@ -69,8 +65,6 @@ export default async function ThemePage({
   );
   // 이 방에 쌓인 고민 글 — 방(테마)이 큰 검색어를, 글이 작은 검색어를 맡고 서로 잇는다
   const questions = roomArticles(tag, QUESTIONS);
-  const products = fortuneLinksForTag(tag).flatMap((l) => (l.fortuneType ? [l.fortuneType] : []));
-  const hero = TAG_HERO[tag];
 
   return (
     <article>
@@ -91,31 +85,8 @@ export default async function ThemePage({
           }).replace(/</g, "\\u003c"),
         }}
       />
+      {/* 그림 띠 없이 경로 다음 바로 제목 — 글 상세와 같은 머리(운영자 12-06 ①A) */}
       <Crumbs items={[{ href: "/guide", label: "별콩이의 타로 보는 법" }]} current={entry.title.split("—")[0].trim()} />
-
-      {hero && (
-        // 낮은 배너(가이드 첫 화면 H3 와 같은 모양, 디자인 다듬기 묶음 9 A) — 그림은 자르지 않고,
-        // 투명 PNG 6종은 그냥 두면 떠 보여서 연보라 바탕을 깐다
-        <div
-          className={`w-full aspect-[21/10] rounded-2xl overflow-hidden mb-4 ${hero.bg ? "" : "bg-lilac-soft"}`}
-          style={{ background: hero.bg }}
-        >
-          <div
-            className={`relative h-full ${hero.bg ? "aspect-[900/672] mx-auto" : ""}`}
-            style={hero.bg ? { maskImage: HERO_EDGE, WebkitMaskImage: HERO_EDGE } : undefined}
-          >
-            {/* 장식 이미지 — 주제·정보는 h1 과 intro 가 전달하므로 alt 는 빈 문자열 */}
-            {/* priority 없음 — 첫 화면 LCP 는 h1 텍스트가 잡게 둔다(Core Web Vitals) */}
-            <Image
-              src={hero.src}
-              alt=""
-              fill
-              sizes="(max-width: 448px) 64vw, 288px"
-              className="object-contain"
-            />
-          </div>
-        </div>
-      )}
 
       <h1 className="font-display text-22 text-eye-purple leading-snug break-keep text-pretty">
         {entry.title}
@@ -166,10 +137,8 @@ export default async function ThemePage({
         </>
       )}
 
-      <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2">
-        이 고민과 이어지는 것
-      </h2>
-      <ProductCards types={products} />
+      {/* 상품은 다른 가이드 화면의 '같이 보면 좋은 것'과 같은 줄(사주 상품 딱지 + 가격, 운영자 12-06 ②A) */}
+      <GuideNext items={fortuneLinksForTag(tag)} page="theme" slug={tag} title="이 고민과 이어지는 것" />
       <GuideCta tag={emotionTag} label="이 고민 별콩이한테 물어보기" />
 
       <h2 className="text-15 font-bold text-eye-purple mt-8 mb-2">

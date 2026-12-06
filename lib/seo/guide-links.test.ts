@@ -30,6 +30,11 @@ test("배열법 → 그 배열을 쓰는 고민의 글만, 최신 3개", () => {
   // three_card 는 모든 고민에 있으니 전체에서 최신 3
   assert.deepEqual(questionsForSpread("three_card", all).map((l) => l.href), ["/guide/q/mind", "/guide/q/b", "/guide/q/c"]);
   assert.deepEqual(questionsForSpread("reunion_5", {}), []);
+  // 글 목록 모양으로 그린다 — 방 이름·분류 색·질문 미리보기까지(운영자 12-06 ③A)
+  const [first] = questionsForSpread("reunion_5", all);
+  assert.equal(first.room, "이별·재회");
+  assert.equal(first.tone, "love");
+  assert.equal(first.title, "B");
 });
 
 test("배열법 2×2 = 고민 테마 · 같은 고민의 다른 배열 · 사주 · 오늘의 카드", () => {

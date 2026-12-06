@@ -3,10 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-const PARTS = ["ArticleList", "FeaturedArticle", "ProductCards", "FaqList", "SpreadBacks"];
+// 상품 카드 조각(ProductCards)은 같이 보기 줄로 바꾸며 없앴다(운영자 12-06 ②A)
+const PARTS = ["ArticleList", "FeaturedArticle", "FaqList", "SpreadBacks"];
 const read = (f: string) => readFileSync(f, "utf8");
 
-test("잡지형 조각 5개가 있고, 밝은 읽을거리 규칙(밤 카드·금색 버튼·그라데이션·주 버튼 없음)을 지킨다", () => {
+test("잡지형 조각 4개가 있고, 밝은 읽을거리 규칙(밤 카드·금색 버튼·그라데이션·주 버튼 없음)을 지킨다", () => {
   for (const p of PARTS) {
     const f = `components/seo/${p}.tsx`;
     assert.ok(existsSync(f), `${f} 없음`);
@@ -77,8 +78,24 @@ test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글),
 
 test("고민 방: 글 목록·이어지는 상품·접는 소개와 질문, 상담 권유는 GuideCta 하나", () => {
   const s = read("app/(content)/guide/themes/[tag]/page.tsx");
-  for (const k of ["roomArticles", "<ArticleList", "<ProductCards", "<FaqList", "<GuideCta", "line-clamp-3", "이 고민과 이어지는 것"]) assert.ok(s.includes(k), k);
+  for (const k of ["roomArticles", "<ArticleList", "<GuideNext", "<FaqList", "<GuideCta", "line-clamp-3", "이 고민과 이어지는 것"]) assert.ok(s.includes(k), k);
   assert.equal(s.match(/<GuideCta/g)?.length, 1);
+});
+
+// 운영자 12-06 ①A ②A ③A — 고민 방 그림 띠 없음 · 상품은 같이 보기 줄 · 배열법 페이지 고민 칸은 글 목록
+test("고민 방: 맨 위 그림 띠 없음(글 상세처럼 경로 다음 바로 제목), 상품은 같이 보기 줄", () => {
+  const s = read("app/(content)/guide/themes/[tag]/page.tsx");
+  assert.doesNotMatch(s, /TAG_HERO|HERO_EDGE|<Image/);
+  assert.doesNotMatch(s, /ProductCards/);
+  assert.ok(!existsSync("components/seo/ProductCards.tsx"));
+  assert.match(s, /<GuideNext items=\{fortuneLinksForTag\(tag\)\} page="theme"/);
+  assert.match(read("components/seo/GuideNext.tsx"), /page: "question" \| "card" \| "spread" \| "free" \| "theme"/);
+});
+
+test("배열법 페이지: '이 배열로 볼 수 있는 고민'은 글 목록(점·날짜·질문)", () => {
+  const s = read("app/(content)/guide/spreads/[slug]/page.tsx");
+  const block = s.slice(s.indexOf("이 배열로 볼 수 있는 고민"), s.indexOf("<GuideCta"));
+  assert.match(block, /<ArticleList items=\{questions\} \/>/);
 });
 
 test("글 페이지: 검색 설명문·Article 구조화 데이터·중간 상품·접는 질문·이 고민의 다른 글, 상담 부품은 그대로", () => {

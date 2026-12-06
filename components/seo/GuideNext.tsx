@@ -50,7 +50,7 @@ export default function GuideNext({
   title = "같이 보면 좋은 것",
 }: {
   items: RelatedLink[];
-  page: "question" | "card" | "spread" | "free";
+  page: "question" | "card" | "spread" | "free" | "theme";
   slug: string;
   title?: string;
 }) {

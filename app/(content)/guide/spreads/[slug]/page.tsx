@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import spreadContent from "@/data/seo/spread-content.json";
 import { contentMetadata } from "@/lib/seo/metadata";
@@ -14,6 +13,7 @@ import {
 } from "@/lib/tarot/spreads";
 import GuideCta from "@/components/seo/GuideCta";
 import GuideNext from "@/components/seo/GuideNext";
+import ArticleList from "@/components/seo/ArticleList";
 import Crumbs from "@/components/seo/Crumbs";
 import SpreadDiagram from "@/components/seo/SpreadDiagram";
 
@@ -108,13 +108,8 @@ export default async function SpreadPage({
       {questions.length > 0 && (
         <section className="mt-8">
           <h2 className="text-15 font-bold text-eye-purple mb-2.5">이 배열로 볼 수 있는 고민</h2>
-          <div className="flex flex-col gap-2.5">
-            {questions.map((l) => (
-              <Link key={l.href} href={l.href} className="card transition">
-                <p className="text-14 font-bold text-eye-purple break-keep">{l.label}</p>
-              </Link>
-            ))}
-          </div>
+          {/* 글 목록과 같은 모양 — 점 표시·날짜·질문 미리보기(운영자 12-06 ③A) */}
+          <ArticleList items={questions} />
         </section>
       )}
 
