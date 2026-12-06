@@ -7,6 +7,24 @@ import PurchaseReachedBeacon from "@/components/fortune/landing/PurchaseReachedB
 import BuyProductRow from "@/components/fortune/landing/BuyProductRow";
 import FortunePurchasePanel from "@/components/fortune/FortunePurchasePanel";
 import { fortuneBuyHref, resolveFortuneProductPage } from "@/lib/fortune/types";
+import { noindexMetadata, TITLE_TEMPLATE } from "@/lib/seo/metadata";
+
+// 사주 고르기 페이지 메타 — 검색에 안 나오게(설명 페이지 /fortune/[type] 가 색인 대상). 디자인 다듬기 묶음 4 페이지 나누기, 운영자 11-15.
+// 페이지에 둔다(옛 layout.tsx) — 12월의 지난 판(`?year=`) 이름을 제목에 쓰려면 searchParams 가 필요하다.
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ type: string }>;
+  searchParams: Promise<{ year?: string | string[] }>;
+}) {
+  const { type } = await params;
+  const cfg = resolveFortuneProductPage(type, (await searchParams).year)?.cfg ?? null;
+  return noindexMetadata({
+    title: { absolute: TITLE_TEMPLATE.replace("%s", cfg ? `${cfg.label} 사주 고르기` : "사주 고르기") },
+    description: "누구 사주로 볼지 골라줘.",
+  });
+}
 
 export default async function FortuneBuyPage({
   params,
