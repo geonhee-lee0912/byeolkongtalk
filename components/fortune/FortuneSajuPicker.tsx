@@ -231,7 +231,7 @@ export default function FortuneSajuPicker({
   );
 
   return (
-    <div className="w-full max-w-md mx-auto px-5">
+    <div className="w-full max-w-md mx-auto px-5 flex-1 flex flex-col">
       {/* 사주 목록 (선택 전용) — lockPrimary 면 숨김 */}
       {!lockPrimary && (
         <div className="mb-5">
@@ -367,8 +367,9 @@ export default function FortuneSajuPicker({
         </div>
       )}
 
-      {/* 아래 탭 바로 위에 붙는 버튼 — 값(✦N)을 버튼에(설명 페이지 고정 버튼과 같은 방식) */}
-      <div className="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-5 px-5 py-3 bg-cream shadow-float-up">
+      {/* 아래 탭 바로 위에 붙는 버튼 — 값(✦N)을 버튼에(설명 페이지 고정 버튼과 같은 방식).
+          mt-auto — 고를 사람이 적어 내용이 짧아도 탭 위에 붙는다(이 칸과 FortunePurchasePanel·고르기 페이지 <main> 이 flex-1 로 높이를 채운다, 12-06) */}
+      <div className="cta-dock sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] mt-auto -mx-5 px-5 py-3 bg-cream shadow-float-up">
         <button
           disabled={!selected || !selected.saju || !selected.birthDate || loading}
           onClick={() => {

@@ -134,7 +134,7 @@ export default function CompatInput({ type }: { type: CompatKind }) {
 
   return (
     // 궁합 고르기 페이지(/fortune/compat{,-social}/buy)의 <main> 안에 들어간다 — 설명과 나눴다(디자인 다듬기 묶음 4, 11-16)
-    <div className="w-full">
+    <div className="w-full flex-1 flex flex-col">
       <DualSajuPicker
         onConfirm={openConfirm}
         confirmLabel="궁합 보기"

@@ -81,7 +81,7 @@ export default function ByeoljariGuestPage() {
   return (
     // w-full 필수 — body flex-col 안에서 mx-auto(auto 마진)가 stretch 를 무효화해
     // main 이 내용물 폭(shrink-to-fit)이 되고, overview↔포커스 전환마다 지도 폭이 출렁였다
-    <main className="mx-auto w-full max-w-md px-4 py-6">
+    <main className="mx-auto w-full max-w-md px-4 py-6 has-[.cta-dock]:pb-0">
       {state.status === "loading" && (
         <div className="flex h-64 items-center justify-center text-text-light">별자리를 불러오는 중…</div>
       )}
@@ -190,7 +190,7 @@ export default function ByeoljariGuestPage() {
               예전엔 둘 다 목록 맨 아래였고, 초대는 다른 주 버튼보다 옅은 보라에 복사되면 버튼이 초록으로 바뀌었다 → 같은 주 버튼 + 위에 복사 알림.
               방문자가 누르면 지도 아래 참여 칸이 열리고 그리로 스크롤한다 */}
           {(meId || state.graph.viewerIsOwner || !showJoin) && (
-            <div className="sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 mt-6 px-4 py-3 bg-cream shadow-float-up">
+            <div className="cta-dock sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 mt-6 px-4 py-3 bg-cream shadow-float-up">
               {meId || state.graph.viewerIsOwner ? (
                 <button
                   type="button"
