@@ -254,8 +254,9 @@ test("타로톡 소개: 검색 제목·경로 표시·첫 화면과 같은 고�
   const t = read("components/seo/TarotTalkTopics.tsx");
   assert.match(t, /<TopicGrid/);
   assert.match(t, /beginConsultation\(/);
-  // 첫 화면도 같은 버튼 조각을 쓴다 — 두 곳 모양이 따로 놀지 않게
-  assert.match(read("app/page.tsx"), /<TopicGrid/);
+  // 첫 화면은 12-06 홈 1단계부터 칸을 나눈 HomeFeed 를 쓴다(스펙 2026-12-06-홈-1단계-2027년-고민 §4).
+  // 고민 10개가 빠짐없이 같다는 건 lib/home/home-layout.test.ts 가 잠근다.
+  assert.match(read("app/page.tsx"), /<HomeFeed/);
 });
 
 test("타로톡 소개: 가이드 첫 화면에서 잇고 사이트맵에 올린다(메뉴·첫 화면에선 잇지 않음)", () => {

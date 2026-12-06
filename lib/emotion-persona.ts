@@ -5,7 +5,8 @@
 // 정적 페르소나(byeolkong_core.md + byeolkong_saju.md / byeolkong_tarot.md)는 prompt caching 대상이라 그대로 두고,
 // 이 블록은 lib/claude.ts 의 dynamicPart 에 주입한다 (감정별로 달라지므로 캐시 밖).
 
-import type { EmotionTag } from "@/lib/emotions";
+import { YEAR_TAG, type EmotionTag } from "@/lib/emotions";
+import { latestOnSaleYear } from "@/lib/fortune/yearly";
 
 // 아래 "구 태그(v2)" 블록들은 과거 reading(구 EmotionTag 문자열)이 이 dynamicPart로 다시
 // 렌더될 때를 위한 legacy 지원용으로 남겨둔다 — 현재 태그 체계(v3)는 아래 신규 10종 블록을 쓴다.
@@ -103,6 +104,12 @@ const EMOTION_PERSONA: Record<string, string> = {
 - 평가하거나 점수 매기지 말고, 지금까지 해온 걸 충분히 **인정하고 응원**하는 게 먼저야.
 - "너 잘하고 있어"를 진심으로 전하되, 빈말이 아니라 카드/사주가 비춰주는 결로 받쳐줘.
 - 흔들리는 마음을 다그치지 말고, 너의 선택에 스스로 확신을 가질 수 있게 곁에서 거들어주기.`,
+
+  "새해, 나 어떻게 될까": `새해 한 해의 흐름이 궁금한 고민이야.
+- 한 해를 상반기·하반기처럼 시간 흐름으로 나눠 읽어 주되, 날짜·사건을 콕 집어 예언하지 마.
+- 좋은 흐름은 기대를 키워 주고, 조심할 흐름은 겁주지 말고 '이렇게 대비하면 돼'로 닫아.
+- 고민 글에서 연애·일·돈 중 무엇이 가장 궁금한지 읽고, 그쪽에 무게를 실어 줘.
+- 끝에는 올해를 여는 작은 다짐 하나를 같이 정해 주기.`,
 };
 
 /**
@@ -110,9 +117,16 @@ const EMOTION_PERSONA: Record<string, string> = {
  * 감정이 없거나 알 수 없는 값이면 빈 문자열 반환 (페르소나 기본 톤 유지).
  */
 export function buildEmotionPersonaBlock(
-  tag: EmotionTag | string | null | undefined
+  tag: EmotionTag | string | null | undefined,
+  /** 상담을 연 날 — 새해 고민의 대상 연도를 화면 이름과 같은 규칙(12월부터 다음 해)으로 정한다 */
+  openedAt?: Date
 ): string {
   if (!tag || !(tag in EMOTION_PERSONA)) return "";
-  const block = EMOTION_PERSONA[tag as EmotionTag];
+  let block = EMOTION_PERSONA[tag as EmotionTag];
+  if (tag === YEAR_TAG && openedAt) {
+    // 손님이 연도 없이 쓰면('내년에 이직할 수 있을까?') 모델은 어느 해인지 모른다 — 화면이 약속한 해를 알려 준다(Codex 12-06)
+    const y = latestOnSaleYear(openedAt);
+    block += `\n- 이 상담의 대상 연도는 **${y}년**이야. 고민 글에 연도가 없어도 ${y}년 한 해로 읽고, 해를 말할 땐 ${y}년이라고 해.`;
+  }
   return `\n\n## 이번 고민의 결 (감정 분류: ${tag})\n\n${block}\n\n> 이 결은 힌트일 뿐이야. 고민 내용이 실제로 다른 쪽을 향하면, 별콩이는 자연스럽게 그쪽 톤으로 옮겨가면 돼.`;
 }

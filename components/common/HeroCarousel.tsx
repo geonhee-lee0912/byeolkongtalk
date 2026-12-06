@@ -68,14 +68,14 @@ export default function HeroCarousel({ audience }: { audience: Audience | null }
 
   return (
     <section id="hero-carousel" className="w-full max-w-md mx-auto px-4 pt-4">
-      {/* 흰 카드: 위 그림(200) + 아래 글자 칸 — 글자가 그림 위에 겹치지 않게(디자인 다듬기 ② 운영자 B안 11-12).
+      {/* 흰 카드: 위 그림(140 — 12-06 운영자, 연도 칸을 첫 화면으로 당기려 200에서 줄임 · 자르기는 가운데) + 아래 글자 칸 — 글자가 그림 위에 겹치지 않게(디자인 다듬기 ② 운영자 B안 11-12).
           좌우 화살표는 뺐다 — 폰은 밀어 넘기기, 위치는 아래 점. 얇은 배너는 가로 그림을 새로 만든 뒤(ROADMAP 나중) */}
       <div
         className="w-full rounded-2xl overflow-hidden bg-white shadow-card"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        <div className="relative w-full" style={{ height: 200 }}>
+        <div className="relative w-full" style={{ height: 140 }}>
           <Image
             key={card.img}
             src={card.img}

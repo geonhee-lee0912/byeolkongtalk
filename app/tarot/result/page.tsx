@@ -19,7 +19,7 @@ import { stripRecoMarkers } from "@/lib/reco-utils";
 import { getCard, getCardImagePath } from "@/lib/tarot/cards";
 import { SPREAD_INFO } from "@/lib/tarot/spreads";
 import type { SpreadType, DrawnCard } from "@/lib/tarot/spreads";
-import { EMOTION_OPTIONS } from "@/lib/emotions";
+import { EMOTION_OPTIONS, emotionLabel } from "@/lib/emotions";
 import { CONTINUATION_KEY } from "@/lib/tarot/session";
 import { PICK_CONCERN_HREF, redrawCard, redrawStorage, redrawTarget } from "@/lib/tarot/redraw";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
@@ -189,7 +189,8 @@ function TarotResultInner() {
         )}
         {reading.emotionTag && (
           <h1 className="font-display text-20 text-eye-purple text-center text-balance break-keep">
-            {reading.emotionTag}
+            {/* 연도 고민은 리딩한 날 기준 연도로 */}
+            {emotionLabel(reading.emotionTag, new Date(reading.createdAt))}
           </h1>
         )}
         <p className="text-13 text-text-light text-center mt-1 mb-4">

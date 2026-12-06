@@ -9,7 +9,7 @@ import SafetyBanner from "@/components/safety/SafetyBanner";
 import RecoInlineCard from "@/components/reco/RecoInlineCard";
 import { OfferDivider } from "@/components/reco/OfferCard";
 import RecoConfirmModal from "@/components/reco/RecoConfirmModal";
-import { EMOTION_OPTIONS } from "@/lib/emotions";
+import { EMOTION_OPTIONS, emotionLabel } from "@/lib/emotions";
 import { TAROT_DRAW_KEY, type TarotDrawResult } from "@/lib/tarot/session";
 import type { SensitiveCategory } from "@/lib/sensitive";
 import { parseAllRecoMarkers, INCHAT_ONLY_PRODUCTS, isRecoAttachable, type RecoProduct } from "@/lib/reco-utils";
@@ -1036,7 +1036,7 @@ function TarotReadingInner() {
                 <div className="flex items-center gap-1.5 min-w-0">
                   {emotionIcon && <img src={emotionIcon} alt="" width={18} height={18} className="shrink-0 object-contain" />}
                   <span className="text-12 font-bold text-white/85 tracking-wide shrink-0">
-                    {draw.emotion}
+                    {emotionLabel(draw.emotion, new Date())}
                   </span>
                   {!concernExpanded && (
                     <span className="text-12 text-white/60 truncate flex-1 min-w-0 ml-1">

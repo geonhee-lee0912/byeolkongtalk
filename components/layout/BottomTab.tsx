@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { appHaptic } from "@/lib/app-context";
+import { trackUiEvent } from "@/lib/analytics/ui-events";
 
 type TabKey = "consult" | "fortune" | "byeolmaru" | "shop" | "me";
 
@@ -24,7 +25,7 @@ const ICON_CLASS = "w-[22px] h-[22px]";
 const TABS: TabDef[] = [
   {
     key: "consult",
-    label: "타로톡",
+    label: "타로 상담",
     href: "/",
     matchPrefixes: ["/", "/saju", "/concern", "/tarot"],
     // 말풍선 + 별(구멍) — 타로 + 톡
@@ -138,6 +139,8 @@ export default function BottomTab() {
                 aria-current={active ? "page" : undefined}
                 data-nav="tab"
                 onClick={(e) => {
+                  // 탭으로 갔는지 화면 안 링크로 갔는지 가르려고 남긴다(같은 탭 다시 누름도 — from_path === href)
+                  trackUiEvent("tab_clicked", { meta: { tab: tab.key, from_path: pathname } });
                   // 지금 탭을 다시 누르면 맨 위로(앱 관례 — 스펙 2026-11-07-앱-화면 §5 ⑤). 웹도 같은 동작
                   if (active && pathname === tab.href) {
                     e.preventDefault();

@@ -70,3 +70,9 @@ test("counsel 크로스셀 — 주제 사주 + 별마루 오늘 사주(무료 �
   assert.equal(cards[1].badge, "무료");
   assert.ok(cards[1].fortuneType === undefined, "별마루 카드는 FortuneType 아님(수동 카드)");
 });
+
+test("새해 고민 결과 — 사주 칸은 그 해 사주 분석, 별마루 칸은 그대로", () => {
+  const [saju, second] = crossCards("counsel", "year");
+  assert.match(saju.label, /^\d{4}년 사주 분석$/);
+  assert.equal(second.label, crossCards("counsel", "love")[1].label);
+});
