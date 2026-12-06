@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { LineChart } from "@/components/admin/LineChart";
 import { CohortHeatmap } from "@/components/admin/CohortHeatmap";
 import LoadFailed from "@/components/admin/LoadFailed";
-import { FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { fortuneConfigByKey } from "@/lib/fortune/types";
 
 const REL_SKILL_LABEL: Record<string, string> = { checkin: "관계 체크인", deep_feelings: "걔 속마음", compat: "우리 궁합", verdict: "싸움 판정" };
 const UPSELL_LABEL: Record<string, string> = { clarifier: "카드 더 뽑기", extend: "대화 연장" };
@@ -11,7 +11,7 @@ const PASS_KIND_LABEL: Record<string, string> = { day1: "1일권", day3: "3일�
 
 function productLabel(domain: string, product: string): string {
   if (domain === "fortune")
-    return (FORTUNE_CONFIG as Record<string, { label: string }>)[product]?.label ?? product;
+    return fortuneConfigByKey(product)?.label ?? product;
   if (domain === "relationship" && product.startsWith("스킬:")) {
     const key = product.slice("스킬:".length);
     return `스킬 · ${REL_SKILL_LABEL[key] ?? key}`;

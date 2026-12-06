@@ -1,15 +1,15 @@
 // app/admin/readings/page.tsx — 리딩 목록.
 import Link from "next/link";
 import { getServiceSupabase } from "@/lib/supabase";
-import { fortuneTypeFromTag, FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { fortuneConfigFromTag } from "@/lib/fortune/types";
 import { Pager } from "@/components/admin/Pager";
 import LoadFailed from "@/components/admin/LoadFailed";
 
 const PER_PAGE = 25;
 
 function readingTitle(emotionTag: string | null, consultationType: string): string {
-  const ft = fortuneTypeFromTag(emotionTag);
-  if (ft) return FORTUNE_CONFIG[ft].label;
+  const fc = fortuneConfigFromTag(emotionTag);
+  if (fc) return fc.label;
   return emotionTag ?? "고민 상담";
 }
 

@@ -2,7 +2,7 @@
 import questionContent from "../../data/seo/question-content.json";
 import { findBannedPhrases } from "../content/banned-phrases.ts";
 import { FORTUNE_CONFIG, type FortuneType } from "../fortune/types.ts";
-import { INDEXABLE_FORTUNE_PATHS } from "./indexable.ts";
+import { indexableFortunePaths } from "./indexable.ts";
 import { roomSlugs } from "./rooms.ts";
 import { getAllCardSlugs } from "./tarot-slugs.ts";
 
@@ -62,7 +62,7 @@ export function validateQuestion(slug: string, e: QuestionEntry): string[] {
     if (e.products.length < 1 || e.products.length > 2) errs.push("products 는 1~2개여야 해");
     for (const t of e.products) {
       const c = FORTUNE_CONFIG[t];
-      if (!c?.active || !INDEXABLE_FORTUNE_PATHS.includes(c.href)) errs.push(`products "${t}" 는 판매 중인 사주가 아니야`);
+      if (!c?.active || !indexableFortunePaths().includes(c.href)) errs.push(`products "${t}" 는 판매 중인 사주가 아니야`);
     }
   }
   (e.sections ?? []).forEach((s, i) => {

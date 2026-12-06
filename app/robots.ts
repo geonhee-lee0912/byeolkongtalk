@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
-import { INDEXABLE_FORTUNE_PATHS } from "@/lib/seo/indexable";
+import { indexableFortunePaths } from "@/lib/seo/indexable";
+
+// 연도별 판 상품 주소가 날짜로 바뀐다(12월·1월) — 배포 때 한 번 굳지 않게 한 시간마다 다시 만든다.
+export const revalidate = 3600;
 
 export default function robots(): MetadataRoute.Robots {
   const baseUrl =
@@ -13,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
         // `/fortune` 은 트리째 막아 두고, 진열 중인 상품 설명 페이지만 정확한 경로로 되연다.
         // 목록의 원천은 sitemap 과 공유한다(`lib/seo/indexable.ts`) — 한쪽만 늘리면
         // 크롤러가 sitemap 의 URL 을 "차단됨"으로 떨어뜨리고 아무 게이트도 안 잡는다.
-        allow: ["/", ...INDEXABLE_FORTUNE_PATHS],
+        allow: ["/", ...indexableFortunePaths()],
         // 로그인 뒤에서 쓰는 상품·거래 화면은 전부 막는다. 검색 표면은 콘텐츠 존(/guide/**)
         // 하나로 단일화한다 — 지금 병목은 표면이 좁은 게 아니라 이미 만든 31 URL 이
         // 크롤조차 안 되는 것(`Discovered – currently not indexed`)이다.

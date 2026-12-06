@@ -3,7 +3,7 @@
 // 무료 상품(MBTI·별자리) 결과 → 유료 사주 유도 CTA. 목적지는 10~40★만(콜드 페이월 60★+ 금지).
 import Link from "next/link";
 import Image from "next/image";
-import { FORTUNE_CONFIG, FORTUNE_GRADIENTS, type FortuneType } from "@/lib/fortune/types";
+import { currentFortuneConfig, FORTUNE_GRADIENTS, type FortuneType } from "@/lib/fortune/types";
 import { FortuneIcon } from "@/components/fortune/FortuneIcon";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
 import Icon from "@/components/common/Icon";
@@ -24,7 +24,7 @@ export default function FreeToPaidCta({
   bare?: boolean;
 }) {
   const items = products
-    .map((t) => FORTUNE_CONFIG[t])
+    .map((t) => currentFortuneConfig(t)) // 연도별 판 상품은 최신 판
     .filter((f) => f && f.active && f.cost > 0 && f.cost <= 40);
   if (items.length === 0 && !chat) return null;
   return (
@@ -73,7 +73,7 @@ export default function FreeToPaidCta({
             className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: FORTUNE_GRADIENTS[f.type] }}
           >
-            <FortuneIcon type={f.type} size={36} />
+            <FortuneIcon type={f.type} year={f.year} size={36} />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">

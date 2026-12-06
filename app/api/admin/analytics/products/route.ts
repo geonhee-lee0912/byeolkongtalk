@@ -11,7 +11,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin-actions";
 import { adminExclusionArray } from "@/lib/admin";
 import { daysAgoKstIso } from "@/lib/admin-time";
-import { FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { allFortuneKeys } from "@/lib/fortune/types";
 import {
   type CounselGroup,
   type FortuneGroup,
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
       // 유효 운세 타입의 단일 원천은 앱에 둔다 — SQL 에서 like 'fortune:%' 만 쓰면 'fortune:오타' 를
       // 앱(fortuneTypeFromTag)은 상담으로, SQL 은 운세로 분류해 조용히 어긋난다. 하드코딩하면
       // FORTUNE_CONFIG 에 타입이 추가될 때 드리프트하므로 키를 런타임에 뽑는다.
-      p_fortune_types: Object.keys(FORTUNE_CONFIG),
+      p_fortune_types: allFortuneKeys(),
       p_limit: PRODUCT_LIMIT,
     }),
     supa.rpc("admin_pass_breakdown", { p_since: since, p_exclude }),
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
       p_since: since,
       p_until: null,
       p_exclude,
-      p_fortune_types: Object.keys(FORTUNE_CONFIG),
+      p_fortune_types: allFortuneKeys(),
     }),
   ]);
   if (pb.error || pass.error || spend.error) {

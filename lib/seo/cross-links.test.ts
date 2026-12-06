@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TAG_FORTUNE, fortuneLink, fortuneLinksForTag, DAILY_CARD_LINK } from "./cross-links.ts";
-import { INDEXABLE_FORTUNE_PATHS } from "./indexable.ts";
+import { indexableFortunePaths } from "./indexable.ts";
 import { SLUG_TO_TAG } from "./tags.ts";
 
 test("10개 고민 태그(슬러그) 전부 사주 짝이 1~2개", () => {
@@ -14,7 +14,7 @@ test("10개 고민 태그(슬러그) 전부 사주 짝이 1~2개", () => {
 test("사주 짝은 전부 검색에 열린 상품 페이지", () => {
   for (const tag of Object.keys(SLUG_TO_TAG))
     for (const l of fortuneLinksForTag(tag)) {
-      assert.ok(INDEXABLE_FORTUNE_PATHS.includes(l.href), `${tag} → ${l.href}`);
+      assert.ok(indexableFortunePaths().includes(l.href), `${tag} → ${l.href}`);
       assert.equal(l.kind, "fortune");
       assert.ok(l.label.length > 0);
     }

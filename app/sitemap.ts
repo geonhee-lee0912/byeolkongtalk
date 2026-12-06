@@ -4,8 +4,11 @@ import spreadContent from "@/data/seo/spread-content.json";
 import cardContent from "@/data/seo/card-content.json";
 import { buildSpreadSlug } from "@/lib/seo/spread-slugs";
 import type { SpreadType } from "@/lib/tarot/spreads";
-import { INDEXABLE_FORTUNE_PATHS } from "@/lib/seo/indexable";
+import { indexableFortunePaths } from "@/lib/seo/indexable";
 import { questionSitemapEntries } from "@/lib/seo/questions";
+
+// 연도별 판 상품 주소가 날짜로 바뀐다(12월·1월) — 배포 때 한 번 굳지 않게 한 시간마다 다시 만든다.
+export const revalidate = 3600;
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl =
@@ -109,9 +112,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...questionSitemapEntries(baseUrl),
   ];
 
-  // 사주 상품 설명 페이지 — 진열(active) 중인 것만. FORTUNE_LIST 파생이라 진열에서 내리면 함께 빠진다.
+  // 사주 상품 설명 페이지 — 진열(active) 중인 것만. 진열 목록 파생이라 진열에서 내리면 함께 빠진다.
   // 🔴 목록은 robots 와 공유한다 — 여기만 늘리면 `Disallow: /fortune` 이 그대로 막는다.
-  const productEntries: MetadataRoute.Sitemap = INDEXABLE_FORTUNE_PATHS.map(
+  const productEntries: MetadataRoute.Sitemap = indexableFortunePaths().map(
     (path) => ({
       url: `${baseUrl}${path}`,
       lastModified,

@@ -5,8 +5,9 @@
 
 import {
   FORTUNE_CONFIG,
-  FORTUNE_LIST,
   FORTUNE_GRADIENTS,
+  currentFortuneConfig,
+  fortuneListAt,
   type FortuneType,
   type FortuneConfig,
 } from "@/lib/fortune/types";
@@ -81,6 +82,8 @@ export interface CrossCard {
   emoji: string;
   /** 사주 종목이면 그 타입 — ResultUpsell 이 이모지 대신 webp 아이콘을 렌더. 타로 상담 카드는 undefined. */
   fortuneType?: FortuneType;
+  /** 연도별 판 상품의 판 연도 — 아이콘이 판마다 다르다(연간 사주 분석). */
+  fortuneYear?: number;
   /** 사주 종목이 아닌 카드(타로 상담)의 전용 webp 경로. 있으면 이모지·fortuneType 보다 우선. */
   iconSrc?: string;
   label: string;
@@ -94,6 +97,7 @@ function cardFromFortune(f: FortuneConfig): CrossCard {
     href: f.href,
     emoji: f.emoji,
     fortuneType: f.type,
+    fortuneYear: f.year,
     label: f.label,
     tagline: f.tagline,
     badge: f.cost === 0 ? "무료" : `별 ${f.cost}`,
@@ -104,7 +108,8 @@ function cardFromFortune(f: FortuneConfig): CrossCard {
 /** 종목이 진열(active)돼 렌더 가능한지 — undefined.href 크래시(2026-07-30 prod) 방지. */
 function pickValid(types: FortuneType[] | undefined): FortuneConfig | null {
   for (const t of types ?? []) {
-    const f = FORTUNE_CONFIG[t];
+    // 연도별 판 상품은 지금 파는 최신 판(1월부터 지난해 판이 진열에서 빠진다 — lib/fortune/yearly.ts)
+    const f = Object.prototype.hasOwnProperty.call(FORTUNE_CONFIG, t) ? currentFortuneConfig(t) : null;
     if (f && f.active) return f;
   }
   return null;
@@ -128,7 +133,7 @@ export function crossCards(
   const related =
     relatedRaw && !(cfg.cost === 0 && relatedRaw.cost > 40) ? relatedRaw : null;
   // 폴백: 같은 base 다음 진열 상품 (레거시 안전판)
-  const sameBase = FORTUNE_LIST.filter(
+  const sameBase = fortuneListAt().filter(
     (f) => f.base === cfg.base && !(cfg.cost === 0 && f.cost > 40)
   );
   const idx = sameBase.findIndex((f) => f.type === cfg.type);

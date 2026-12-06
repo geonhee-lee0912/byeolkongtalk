@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { fortuneTypeFromTag, FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { fortuneTypeFromTag, fortuneConfigFromTag, fortuneReadingTitle } from "@/lib/fortune/types";
 import { type DrawnCard, type SpreadType, SPREAD_INFO } from "@/lib/tarot/spreads";
 import { getCard } from "@/lib/tarot/cards";
 import { SAJU_PRODUCT_INFO, isSajuProduct } from "@/lib/saju/products";
@@ -261,8 +261,7 @@ function renderConsultCard(r: ReadingItem) {
 // 운세 리포트 카드(생성 중 폴링 포함) — 현행 유지.
 function renderReportCard(r: ReadingItem) {
   if (r.generating) {
-    const ft = fortuneTypeFromTag(r.emotionTag);
-    const genLabel = ft ? FORTUNE_CONFIG[ft].label : r.question;
+    const genLabel = fortuneConfigFromTag(r.emotionTag)?.label ?? r.question;
     return (
       <div
         key={r.id}
@@ -294,7 +293,7 @@ function renderReportCard(r: ReadingItem) {
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-13 text-eye-purple line-clamp-1 font-medium">
-          {r.question}
+          {fortuneReadingTitle(r.emotionTag, r.question)}
         </div>
         <div className="text-11 text-text-light mt-0.5 flex items-center gap-1.5">
           <span>{formatDate(r.createdAt)}</span>
