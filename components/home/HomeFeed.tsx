@@ -73,24 +73,17 @@ export default function HomeFeed({
           <button
             key={option.tag}
             onClick={() => onSelect(option.tag, "love")}
-            className="card flex items-center gap-3.5 transition-all text-left group"
+            className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3 transition-all text-left group"
           >
             <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"
+              className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
               style={{ background: EMOTION_GRADIENTS[option.tag] }}
             >
-              <Image src={option.icon} alt="" width={42} height={42} className="object-contain group-hover:scale-110 transition-transform" />
+              <Image src={option.icon} alt="" width={36} height={36} className="object-contain group-hover:scale-110 transition-transform" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-eye-purple text-17">{option.tag}</p>
-              <p className="text-12 text-text-light mt-0.5 leading-snug">{option.description}</p>
-              <div className="flex flex-wrap gap-1 mt-1.5">
-                {option.hashtags.slice(0, 3).map((h) => (
-                  <span key={h} className="text-11 font-bold text-accent bg-lilac-soft/60 px-2 py-0.5 rounded-full">
-                    #{h}
-                  </span>
-                ))}
-              </div>
+              <p className="font-bold text-eye-purple text-14 leading-tight">{option.tag}</p>
+              <p className="text-12 text-text-light mt-0.5 truncate">{option.description}</p>
             </div>
           </button>
         ))}
