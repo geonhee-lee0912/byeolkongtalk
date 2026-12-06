@@ -11,6 +11,7 @@ import { logError, logWarn } from "@/lib/logger";
 import { findRecentDuplicateReading } from "@/lib/reading-dedupe";
 import {
   SPREAD_INFO,
+  isSpreadCategory,
   type SpreadType,
   type SpreadCategory,
   type DrawnCard,
@@ -22,15 +23,6 @@ import { checkShownPrice, tarotPrice, validShownPrice } from "@/lib/tarot/pricin
 export const dynamic = "force-dynamic";
 
 const VALID_SPREADS = Object.keys(SPREAD_INFO) as SpreadType[];
-const VALID_CATEGORIES: SpreadCategory[] = [
-  "love",
-  "interpersonal",
-  "career",
-  "decision",
-  "mental",
-  "worry",
-  "default",
-];
 const VALID_EMOTIONS = EMOTION_OPTIONS.map((o) => o.tag);
 
 interface TarotPostBody {
@@ -98,7 +90,7 @@ export async function POST(request: NextRequest) {
   if (!VALID_SPREADS.includes(body.spreadType)) {
     return NextResponse.json({ error: "invalid_spread_type" }, { status: 400 });
   }
-  if (!VALID_CATEGORIES.includes(body.spreadCategory)) {
+  if (!isSpreadCategory(body.spreadCategory)) {
     return NextResponse.json({ error: "invalid_spread_category" }, { status: 400 });
   }
   if (!VALID_EMOTIONS.includes(body.emotion)) {

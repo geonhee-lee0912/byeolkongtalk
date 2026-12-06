@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   EMOTION_OPTIONS,
   EMOTION_GRADIENTS,
@@ -56,9 +56,11 @@ export default function HomeFeed({
   onSelect: (tag: EmotionTag, section: HomeSection) => void;
   byeolmaru: ReactNode;
 }) {
-  const now = new Date();
-  const year = homeYearSection(now);
-  const picks = HOME_SAJU_PICKS.map((t) => currentFortuneConfig(t, now));
+  // 연도 칸은 마운트 뒤에 그린다 — 홈은 빌드 때 HTML 을 미리 만들어서, 그 자리에서 날짜를 보면
+  // 12/1·2/1 경계를 넘긴 배포에서 서버 HTML(지난 연도)과 하이드레이션이 어긋난다(12-06 리뷰).
+  const [year, setYear] = useState<ReturnType<typeof homeYearSection> | null>(null);
+  useEffect(() => setYear(homeYearSection(new Date())), []);
+  const picks = HOME_SAJU_PICKS.map((t) => currentFortuneConfig(t));
   const sajuClick = (cfg: FortuneConfig, section: "year" | "picks") => () =>
     trackUiEvent("home_saju_clicked", { meta: { type: fortuneProductKey(cfg), section } });
 
@@ -118,40 +120,44 @@ export default function HomeFeed({
       </div>
 
       {/* ━━━ {연도} 운세 — 칸은 일 년 내내, NEW 는 12·1월만 ━━━ */}
-      <Title kind="calendar">{year.year}년 운세</Title>
-      <button
-        onClick={() => onSelect(YEAR_TAG, "year")}
-        className="w-full mb-2.5 rounded-2xl p-4 flex items-center gap-3.5 shadow-card bg-gold-wash text-left"
-      >
-        <div className="flex-1 min-w-0">
-          <p className="text-11 font-bold text-accent">{year.showNew ? "NEW · 타로 상담" : "타로 상담"}</p>
-          <p className="mt-1 text-17 font-bold text-eye-purple leading-snug break-keep">{year.tarotLabel}</p>
-          <p className="mt-0.5 text-12 text-text-light">새해 흐름을 카드로 미리 봐</p>
-        </div>
-        <Image src={byTag(YEAR_TAG).icon} alt="" width={64} height={64} className="object-contain shrink-0" />
-      </button>
-      <div className="flex flex-col gap-2.5 mb-6">
-        {year.saju.map((cfg) => (
-          <Link
-            key={cfg.emotionTag}
-            href={cfg.href}
-            onClick={sajuClick(cfg, "year")}
-            className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3"
+      {year && (
+        <>
+          <Title kind="calendar">{year.year}년 운세</Title>
+          <button
+            onClick={() => onSelect(YEAR_TAG, "year")}
+            className="w-full mb-2.5 rounded-2xl p-4 flex items-center gap-3.5 shadow-card bg-gold-wash text-left"
           >
-            <div className="w-12 h-12 rounded-xl bg-lilac-soft flex items-center justify-center overflow-hidden shrink-0">
-              <FortuneIcon type={cfg.type} year={cfg.year} size={40} />
+            <div className="flex-1 min-w-0">
+              <p className="text-11 font-bold text-accent">{year.showNew ? "NEW · 타로 상담" : "타로 상담"}</p>
+              <p className="mt-1 text-17 font-bold text-eye-purple leading-snug break-keep">{year.tarotLabel}</p>
+              <p className="mt-0.5 text-12 text-text-light">새해 흐름을 카드로 미리 봐</p>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-11 font-bold text-text-light">사주</p>
-              <p className="text-14 font-bold text-eye-purple leading-tight">{cfg.label}</p>
-              <p className="text-12 text-text-light mt-0.5 truncate">{cfg.tagline}</p>
-            </div>
-            <span className="text-12 font-bold text-accent shrink-0">
-              <Stars cost={cfg.cost} />
-            </span>
-          </Link>
-        ))}
-      </div>
+            <Image src={byTag(YEAR_TAG).icon} alt="" width={64} height={64} className="object-contain shrink-0" />
+          </button>
+          <div className="flex flex-col gap-2.5 mb-6">
+            {year.saju.map((cfg) => (
+              <Link
+                key={cfg.emotionTag}
+                href={cfg.href}
+                onClick={sajuClick(cfg, "year")}
+                className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3"
+              >
+                <div className="w-12 h-12 rounded-xl bg-lilac-soft flex items-center justify-center overflow-hidden shrink-0">
+                  <FortuneIcon type={cfg.type} year={cfg.year} size={40} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-11 font-bold text-text-light">사주</p>
+                  <p className="text-14 font-bold text-eye-purple leading-tight">{cfg.label}</p>
+                  <p className="text-12 text-text-light mt-0.5 truncate">{cfg.tagline}</p>
+                </div>
+                <span className="text-12 font-bold text-accent shrink-0">
+                  <Stars cost={cfg.cost} />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       {/* ━━━ 매일 무료로 — 별마루만(운영자 12-06) ━━━ */}
       <Title kind="today">매일 무료로</Title>

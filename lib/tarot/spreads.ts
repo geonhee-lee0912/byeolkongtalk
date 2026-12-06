@@ -32,6 +32,21 @@ export type SpreadCategory =
   | "year"
   | "default";
 
+/** 서버가 받는 배열 분류 — 하나라도 빠지면 컴파일 오류(satisfies). 새해 고민이 서버 목록에서 빠져 400 이 났던 일(12-06). */
+const SPREAD_CATEGORY_SET = {
+  love: true,
+  interpersonal: true,
+  career: true,
+  decision: true,
+  mental: true,
+  worry: true,
+  year: true,
+  default: true,
+} satisfies Record<SpreadCategory, true>;
+export function isSpreadCategory(v: unknown): v is SpreadCategory {
+  return typeof v === "string" && Object.hasOwn(SPREAD_CATEGORY_SET, v);
+}
+
 export interface SpreadInfo {
   type: SpreadType;
   cardCount: number;
