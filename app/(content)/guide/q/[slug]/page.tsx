@@ -12,8 +12,8 @@ import { roomConsultTag } from "@/lib/seo/rooms";
 import { TONE_TEXT, articleBadge, articleTone, buildArticleJsonLd, nextArticles, nextProducts, roomArticles, roomLabel } from "@/lib/seo/article-view";
 import { findCardBySlug } from "@/lib/seo/tarot-slugs";
 import { getCardImagePath } from "@/lib/tarot/cards";
-import Icon from "@/components/common/Icon";
 import GuideOpener from "@/components/seo/GuideOpener";
+import Crumbs from "@/components/seo/Crumbs";
 import AskChips from "@/components/seo/AskChips";
 import AskInline from "@/components/seo/AskInline";
 import StickyAsk from "@/components/seo/StickyAsk";
@@ -77,19 +77,13 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildArticleJsonLd(slug, e, BASE_URL) }} />
 
       {/* 경로 표시 — 가이드 › 고민 방 › 현재 글(운영자 12-06: 제목은 길어서 '현재 글'로 통일) */}
-      <nav aria-label="경로" className="mb-3 flex min-w-0 items-center text-11 text-text-light">
-        <Link href="/guide" className="shrink-0 hover:text-eye-purple">
-          별콩이의 타로 보는 법
-        </Link>
-        <Icon name="chev_r" size={16} className="mx-0.5 shrink-0" />
-        <Link href={`/guide/themes/${e.tag}`} className="shrink-0 hover:text-eye-purple">
-          {roomName}
-        </Link>
-        <Icon name="chev_r" size={16} className="mx-0.5 shrink-0" />
-        <span aria-current="page" className="shrink-0 font-bold text-eye-purple">
-          현재 글
-        </span>
-      </nav>
+      <Crumbs
+        items={[
+          { href: "/guide", label: "별콩이의 타로 보는 법" },
+          { href: `/guide/themes/${e.tag}`, label: roomName },
+        ]}
+        current="현재 글"
+      />
 
       {/* 머리 표시 — 배경 없는 점 + 색 글자(운영자 12-06 C안). 색은 목록 칩과 같은 묶음 */}
       <span className={`inline-flex items-center gap-1.5 text-13 font-bold ${TONE_TEXT[articleTone(e)]}`}>
@@ -98,7 +92,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
       </span>
       <h1 className="mt-2 font-display text-22 text-eye-purple leading-snug break-keep text-pretty">{e.title}</h1>
 
-      {/* 손님 질문·별콩이 답 — 실제 타로톡 대화 화면 모양 그대로(운영자 12-06) */}
+      {/* 손님 질문 머리글·별콩이 답 — 상자 없이 본문 글꼴, 아래 얇은 줄(운영자 12-06 B안) */}
       <GuideOpener ask={e.opener}>
         <p>{e.answer}</p>
       </GuideOpener>
@@ -157,7 +151,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ slug:
         </>
       )}
 
-      <GuideNext items={next} page="question" slug={slug} layout="list" />
+      <GuideNext items={next} page="question" slug={slug} />
       <StickyAsk tag={tag} page="question" slug={slug} afterId="opener-end" untilId="asks" />
     </article>
   );

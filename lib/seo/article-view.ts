@@ -11,13 +11,7 @@ import { TAG_HERO } from "./tag-hero.ts";
 
 /** 분류 칩 색 묶음(운영자 12-06) — 연애 · 일과 돈 · 관계와 마음. 칩 글자는 방 이름, 색은 방이 속한 묶음(섞은 안) */
 export type Tone = "love" | "money" | "mind";
-/** 분류 칩 색 — 목록 칩·글 머리 알약 공용. 글자 대비는 app/globals.css 의 tone 토큰 주석 참고 */
-export const TONE_CHIP: Record<Tone, string> = {
-  love: "bg-tone-love text-tone-love-text",
-  money: "bg-gold-wash text-tone-money-text",
-  mind: "bg-tone-mind text-tone-mind-text",
-};
-/** 글 머리 표시 글자 색 — 배경 없는 점 + 색 글자(운영자 12-06 C안). 색은 TONE_CHIP 과 같은 묶음 */
+/** 분류 표시 글자 색 — 배경 없는 점 + 색 글자(운영자 12-06 C안). 목록·글 머리 공용. 글자 대비는 app/globals.css 의 tone 토큰 주석 참고 */
 export const TONE_TEXT: Record<Tone, string> = {
   love: "text-tone-love-text",
   money: "text-tone-money-text",

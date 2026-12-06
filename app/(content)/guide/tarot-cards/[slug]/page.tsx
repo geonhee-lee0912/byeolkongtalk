@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contentMetadata } from "@/lib/seo/metadata";
 import {
@@ -13,12 +12,12 @@ import { DAILY_CARD_LINK, fortuneLinksForTag } from "@/lib/seo/cross-links";
 import type { RelatedLink } from "@/lib/seo/related";
 import { getCard, getCardImagePath, type TarotCard } from "@/lib/tarot/cards";
 import type { EmotionTag } from "@/lib/emotions";
-import Icon from "@/components/common/Icon";
 import GuideOpener from "@/components/seo/GuideOpener";
 import AskChips from "@/components/seo/AskChips";
 import AskInline from "@/components/seo/AskInline";
 import StickyAsk from "@/components/seo/StickyAsk";
 import GuideNext from "@/components/seo/GuideNext";
+import Crumbs from "@/components/seo/Crumbs";
 
 // 카드 뜻 검색은 대부분 연애 질문 — 이어서 묻기는 속마음 고민으로 연다(옛 GuideCta 와 같은 태그)
 const CARD_TAG: EmotionTag = "걔 속마음이 궁금해";
@@ -98,13 +97,13 @@ export default async function CardPage({
           }).replace(/</g, "\\u003c"),
         }}
       />
-      <nav className="text-11 text-text-light mb-3">
-        <Link href="/guide/tarot-cards" className="hover:text-eye-purple">
-          타로 카드 도감
-        </Link>
-        <span className="mx-1"><Icon name="chev_r" size={16} /></span>
-        <span>{name}</span>
-      </nav>
+      <Crumbs
+        items={[
+          { href: "/guide", label: "별콩이의 타로 보는 법" },
+          { href: "/guide/tarot-cards", label: "타로 카드 도감" },
+        ]}
+        current="현재 글"
+      />
 
       <div className="flex items-start gap-3.5">
         <span className="relative shrink-0 w-[64px] h-[109px] rounded-lg overflow-hidden shadow-card">
@@ -127,18 +126,8 @@ export default async function CardPage({
         <p className="font-bold text-eye-purple">{entry.oneLiner}</p>
         <p>{entry.intro}</p>
       </GuideOpener>
-
-      <nav aria-label="목차" className="mt-6 bg-white/60 rounded-2xl px-4 py-3">
-        <p className="text-12 font-bold text-text-light mb-1.5">목차</p>
-        <ol className="space-y-1 text-13 text-accent">
-          {SECTIONS.map((s, i) => (
-            <li key={s.id}>
-              <a href={`#${s.id}`}>{i + 1}. {s.h}</a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-      <div id="toc-end" aria-hidden />
+      {/* 첫머리가 화면을 벗어나면 아래 '물어보기' 띠가 뜬다(목차는 글 페이지처럼 뺐다, 운영자 12-06) */}
+      <div id="opener-end" aria-hidden />
 
       <div className="mt-6 space-y-6 text-14 text-eye-purple/90 leading-relaxed">
         <section id="upright" className="scroll-mt-20">
@@ -189,7 +178,7 @@ export default async function CardPage({
 
       <AskInline tag={CARD_TAG} page="card" slug={slug} />
       <GuideNext items={next} page="card" slug={slug} />
-      <StickyAsk tag={CARD_TAG} page="card" slug={slug} afterId="toc-end" untilId="asks" />
+      <StickyAsk tag={CARD_TAG} page="card" slug={slug} afterId="opener-end" untilId="asks" />
     </article>
   );
 }

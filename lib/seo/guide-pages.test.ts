@@ -29,6 +29,9 @@ test("맨 위 글은 그림을 그리고, 말풍선 없이 알약·제목·읽�
   assert.doesNotMatch(s, /item\.preview/);
   assert.match(s, /card-night/);
   assert.doesNotMatch(s, /bg-lilac-soft/);
+  // 특집 이름도 알약 대신 점 + 글자(운영자 12-06 '화면에 다 적용')
+  assert.doesNotMatch(s, /rounded-full bg-accent/);
+  assert.match(s, /rounded-full bg-current/);
 });
 
 test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자르지 않는다(운영자 12-06)", () => {
@@ -37,14 +40,14 @@ test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자
   // 질문은 한 줄, 좁으면 말줄임 · 날짜는 오른쪽(운영자 12-06 5차)
   assert.match(s, /truncate[^"]*">\{it\.preview\}/);
   assert.match(s, /justify-between/);
-  // 분류 칩은 묶음별 채운 색(운영자 12-06 5차) — 테두리 없이
-  assert.match(s, /TONE_CHIP\[it\.tone\]/);
-  const view = read("lib/seo/article-view.ts");
-  for (const t of ["love", "money", "mind"]) assert.match(view, new RegExp(`${t}: "bg-`), t);
+  // 분류 표시는 글 머리와 같은 점 + 색 글자(운영자 12-06 '화면에 다 적용') — 배경 알약 없음
+  assert.match(s, /TONE_TEXT\[it\.tone\]/);
+  assert.match(s, /rounded-full bg-current/);
+  assert.doesNotMatch(read("lib/seo/article-view.ts"), /TONE_CHIP/);
   // 칩 글자는 방 이름(고민 칸과 같은 말) — 특집 이름(badge)은 목록에 안 쓴다, 목록엔 글만이라 배열법 칩도 없다(섞은 안 12-06)
   assert.match(s, /\{it\.room\}/);
   assert.doesNotMatch(s, /special|spread|it\.badge/);
-  assert.doesNotMatch(view, /special: "|spread: "/);
+  assert.doesNotMatch(read("lib/seo/article-view.ts"), /special: "|spread: "/);
   assert.doesNotMatch(s, /border-lilac-mid/);
   // 올린 날(운영자 12-06) — 글 줄에만
   assert.match(s, /it\.date &&/);
@@ -93,10 +96,11 @@ test("글 페이지: 그림 띠를 뺐다", () => {
 
 test("글 페이지: 경로 표시는 방 이름(roomLabel) 다음 '현재 글'(제목은 길어서 안 쓴다), aria-current", () => {
   const s = read("app/(content)/guide/q/[slug]/page.tsx");
-  const nav = s.slice(s.indexOf("<nav"), s.indexOf("</nav>"));
-  assert.match(nav, /roomLabel\(e\.tag\)|\{roomName\}/);
-  assert.match(nav, /aria-current="page"[^>]*>\s*현재 글/);
+  const nav = s.slice(s.indexOf("<Crumbs"), s.indexOf("/>", s.indexOf("<Crumbs")));
+  assert.match(nav, /roomLabel\(e\.tag\)|label: roomName/);
+  assert.match(nav, /current="현재 글"/);
   assert.doesNotMatch(nav, /e\.title/);
+  assert.match(read("components/seo/Crumbs.tsx"), /aria-current="page"/);
   assert.doesNotMatch(s, /tagContent/);
 });
 
@@ -142,14 +146,40 @@ test("글 페이지: 상품은 따로 카드 없이 '같이 보면 좋은 것' �
 
 test("글 페이지: 같이 보면 좋은 것은 가로 카드 줄 — 다른 글 2 + 상품 2(운영자 12-06)", () => {
   const s = read("app/(content)/guide/q/[slug]/page.tsx");
-  assert.match(s, /<GuideNext[^>]*layout="list"/);
+  assert.match(s, /<GuideNext items=\{next\} page="question"/);
   assert.match(s, /nextArticles\(slug, QUESTIONS\)/);
   assert.match(s, /nextProducts\(e\)/);
   assert.doesNotMatch(s, /BYEOLMARU_LINK|DAILY_CARD_LINK/);
   const g = read("components/seo/GuideNext.tsx");
-  assert.match(g, /layout === "list"/);
   assert.match(g, /card flex items-center gap-3/);
-  assert.doesNotMatch(g, /grid-cols-4|layout === "row"/);
+  // 모든 화면이 같은 가로 카드 줄 하나(운영자 12-06 '화면에 다 적용') — 2×2·한 줄 4칸은 없다
+  assert.doesNotMatch(g, /grid-cols|layout/);
+  for (const f of ["app/(content)/guide/spreads/[slug]/page.tsx", "app/(content)/guide/tarot-cards/[slug]/page.tsx", "app/(content)/free/daily-card/page.tsx"])
+    assert.doesNotMatch(read(f), /<GuideNext[^>]*layout=/, f);
+});
+
+test("같이 보면 좋은 것: 고민 모음·무료 칸에도 딱지(운영자 12-06)", () => {
+  const g = read("components/seo/GuideNext.tsx");
+  assert.match(g, /theme: "고민 모음"/);
+  assert.match(g, /free: "무료"/);
+});
+
+test("경로 표시: 글·배열법·카드 뜻·고민 방 모두 같은 부품, 끝은 굵게 aria-current(운영자 12-06)", () => {
+  const c = read("components/seo/Crumbs.tsx");
+  assert.match(c, /aria-label="경로"/);
+  assert.match(c, /aria-current="page"[^>]*font-bold text-eye-purple/);
+  for (const f of ["app/(content)/guide/q/[slug]/page.tsx", "app/(content)/guide/spreads/[slug]/page.tsx", "app/(content)/guide/tarot-cards/[slug]/page.tsx", "app/(content)/guide/themes/[tag]/page.tsx"])
+    assert.match(read(f), /<Crumbs\s/, f);
+  // 글·배열법·카드 뜻은 끝이 '현재 글'(제목은 길어서)
+  for (const f of ["app/(content)/guide/q/[slug]/page.tsx", "app/(content)/guide/spreads/[slug]/page.tsx", "app/(content)/guide/tarot-cards/[slug]/page.tsx"])
+    assert.match(read(f), /current="현재 글"/, f);
+});
+
+test("카드 뜻 페이지: 목차 없음, 아래 띠는 첫머리 뒤부터(운영자 12-06 '화면에 다 적용')", () => {
+  const s = read("app/(content)/guide/tarot-cards/[slug]/page.tsx");
+  assert.doesNotMatch(s, /aria-label="목차"|toc-end/);
+  assert.match(s, /<div id="opener-end" aria-hidden \/>/);
+  assert.match(s, /afterId="opener-end"/);
 });
 
 test("같이 보면 좋은 것: 칸마다 상품/글 딱지, 상품은 가격(결과 화면과 같은 BadgePill)(운영자 12-06)", () => {

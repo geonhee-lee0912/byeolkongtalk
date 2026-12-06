@@ -34,4 +34,4 @@ export function fortuneLinksForTag(tagSlug: string): RelatedLink[] {
   return pairFor(tagSlug).map(fortuneLink);
 }
 
-export const DAILY_CARD_LINK: RelatedLink = { href: "/free/daily-card", label: "오늘의 카드", kind: "free", sub: "무료" };
+export const DAILY_CARD_LINK: RelatedLink = { href: "/free/daily-card", label: "오늘의 카드", kind: "free" };

@@ -14,7 +14,11 @@ export default function FeaturedArticle({ item }: { item: ArticleItem }) {
       )}
       <Icon name="sparkle" size={14} className="absolute right-[120px] top-4 text-gold" />
       <Icon name="sparkle" size={10} className="absolute right-6 top-9 text-gold" />
-      <span className="relative inline-block rounded-full bg-accent px-2.5 py-0.5 text-11 font-bold text-white">{item.badge}</span>
+      {/* 특집 이름 — 목록·글 머리와 같은 점 + 글자(운영자 12-06), 밤 카드라 금색 */}
+      <span className="relative inline-flex items-center gap-1.5 text-12 font-bold text-gold">
+        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+        {item.badge}
+      </span>
       <span className="relative mt-3 block w-[60%] font-display text-17 text-white leading-snug break-keep">{item.title}</span>
       <span className="relative mt-2 inline-flex items-center text-12 font-bold text-lilac">
         읽어 보기 <Icon name="chev_r" size={14} />

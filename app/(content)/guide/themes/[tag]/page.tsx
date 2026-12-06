@@ -16,6 +16,7 @@ import GuideCta from "@/components/seo/GuideCta";
 import SpreadBacks from "@/components/seo/SpreadBacks";
 import ArticleList from "@/components/seo/ArticleList";
 import ProductCards from "@/components/seo/ProductCards";
+import Crumbs from "@/components/seo/Crumbs";
 import FaqList from "@/components/seo/FaqList";
 import Icon from "@/components/common/Icon";
 
@@ -90,13 +91,7 @@ export default async function ThemePage({
           }).replace(/</g, "\\u003c"),
         }}
       />
-      <nav className="text-11 text-text-light mb-3">
-        <Link href="/guide" className="hover:text-eye-purple">
-          별콩이의 타로 보는 법
-        </Link>
-        <span className="mx-1"><Icon name="chev_r" size={16} /></span>
-        <span>{entry.title.split("—")[0].trim()}</span>
-      </nav>
+      <Crumbs items={[{ href: "/guide", label: "별콩이의 타로 보는 법" }]} current={entry.title.split("—")[0].trim()} />
 
       {hero && (
         // 낮은 배너(가이드 첫 화면 H3 와 같은 모양, 디자인 다듬기 묶음 9 A) — 그림은 자르지 않고,

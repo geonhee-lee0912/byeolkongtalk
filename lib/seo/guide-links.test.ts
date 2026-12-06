@@ -57,3 +57,13 @@ test("오늘의 카드 2×2: 최신 고민 글 2개, 모자라면 테마로 4칸
   const some = nextForDailyCard(all, THEMES);
   assert.deepEqual(some.map((l) => l.href), ["/guide/q/b", "/guide/q/c", "/guide/themes/reunion", "/guide/themes/new-love"]);
 });
+
+// 같이 보기 줄(운영자 12-06 '화면에 다 적용'): 글은 글 상세와 같이 방 그림·방 이름, 딱지와 같은 말은 작은 글자로 되풀이하지 않는다
+test("같이 보기 칸: 글은 방 그림·방 이름, 고민 모음·오늘의 카드는 딱지와 겹치는 작은 글자 없음", () => {
+  const out = nextForDailyCard({ a: q("A", "2026-12-01", "money") }, THEMES);
+  assert.equal(out[0].sub, "금전운");
+  assert.equal(out[0].iconSrc, "/icons/fortune/wealth_year.webp");
+  assert.equal(out[1].kind, "theme");
+  assert.equal(out[1].sub, undefined);
+  assert.ok(nextForSpread("three_card", THEMES, {}).every((l) => l.kind === "fortune" || l.sub === undefined || l.kind === "spread"));
+});

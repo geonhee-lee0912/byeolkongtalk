@@ -14,8 +14,8 @@ import {
 } from "@/lib/tarot/spreads";
 import GuideCta from "@/components/seo/GuideCta";
 import GuideNext from "@/components/seo/GuideNext";
+import Crumbs from "@/components/seo/Crumbs";
 import SpreadDiagram from "@/components/seo/SpreadDiagram";
-import Icon from "@/components/common/Icon";
 
 interface SpreadEntry {
   whenToUse: string;
@@ -73,13 +73,13 @@ export default async function SpreadPage({
 
   return (
     <article>
-      <nav className="text-11 text-text-light mb-3">
-        <Link href="/guide/spreads" className="hover:text-eye-purple">
-          스프레드 가이드
-        </Link>
-        <span className="mx-1"><Icon name="chev_r" size={16} /></span>
-        <span>{info.label}</span>
-      </nav>
+      <Crumbs
+        items={[
+          { href: "/guide", label: "별콩이의 타로 보는 법" },
+          { href: "/guide/spreads", label: "스프레드 가이드" },
+        ]}
+        current="현재 글"
+      />
 
       <h1 className="font-display text-22 text-eye-purple leading-snug">
         {spreadTitle(info.label)}

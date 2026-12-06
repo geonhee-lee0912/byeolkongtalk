@@ -1,5 +1,6 @@
 // 배열법 페이지·가이드 첫 화면·오늘의 카드에서 다음 글로 잇는 칸 — 발행된 것만 고른다(빈 페이지로 보내지 않게).
 import { TAG_SPREADS, SPREAD_INFO, type SpreadType } from "../tarot/spreads.ts";
+import { roomLabel } from "./article-view.ts";
 import { DAILY_CARD_LINK, fortuneLinksForTag } from "./cross-links.ts";
 import type { QuestionEntry } from "./questions.ts";
 import type { RelatedLink } from "./related.ts";
@@ -12,7 +13,14 @@ const GENERIC: SpreadType[] = ["one_card", "two_card", "three_card"];
 
 const newest = (all: Record<string, QuestionEntry>) =>
   Object.entries(all).sort(([, a], [, b]) => b.publishedAt.localeCompare(a.publishedAt));
-const questionLink = ([slug, q]: [string, QuestionEntry]): RelatedLink => ({ href: `/guide/q/${slug}`, label: q.title, kind: "question" });
+// 글 칸은 글 상세의 같이 보기와 같이 방 그림·방 이름(운영자 12-06)
+const questionLink = ([slug, q]: [string, QuestionEntry]): RelatedLink => ({
+  href: `/guide/q/${slug}`,
+  label: q.title,
+  kind: "question",
+  sub: roomLabel(q.tag),
+  iconSrc: roomIcon(q.tag),
+});
 const tagSlugOf = (tag: string) => Object.keys(SLUG_TO_TAG).find((s) => SLUG_TO_TAG[s] === tag);
 
 /** 테마 제목 "재회 타로 — 다시 이어질 흐름" → 앞(이름)·뒤(설명) */
@@ -28,7 +36,6 @@ function themeLink(slug: string, themes: Themes): RelatedLink | null {
     href: `/guide/themes/${slug}`,
     label: splitTitle(t.title)[0],
     kind: "theme",
-    sub: "고민",
     iconSrc: roomIcon(slug),
   };
 }

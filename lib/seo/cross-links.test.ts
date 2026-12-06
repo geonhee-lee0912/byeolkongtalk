@@ -21,7 +21,7 @@ test("사주 짝은 전부 검색에 열린 상품 페이지", () => {
 });
 
 test("무료 오늘의 카드 링크", () => {
-  assert.deepEqual(DAILY_CARD_LINK, { href: "/free/daily-card", label: "오늘의 카드", kind: "free", sub: "무료" });
+  assert.deepEqual(DAILY_CARD_LINK, { href: "/free/daily-card", label: "오늘의 카드", kind: "free" });
 });
 
 test("짝은 기존 크로스셀 규칙에서 나온다 — 재회는 내 연애 사주부터", () => {
