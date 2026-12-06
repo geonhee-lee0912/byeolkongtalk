@@ -309,6 +309,11 @@ export const UI_EVENTS = [
   "returning_short_shown",
   /** 고민 쓰기 위기 배너 노출(정규식 확신 high) — meta:{severity, category}. 모두에게(회원·옛 흐름 포함 — 사용자 결정 2026-10-11, 정규식 권장안 뒤) */
   "concern_safety_banner_shown",
+  /** 가이드 글에서 이어서 묻기 — meta:{surface:"chip"|"inline"|"sticky"|"position", page:"question"|"card", slug}
+   *  로그인 안 한 손님은 이 뒤 /login 으로 간다. 도착은 concern 화면 조회로 따로 읽는다 */
+  "guide_ask_clicked",
+  /** 가이드 글 아래 "같이 보면 좋은 것" 클릭 — meta:{kind, href, page, slug} */
+  "guide_next_clicked",
 ] as const;
 
 export type UiEvent = (typeof UI_EVENTS)[number];

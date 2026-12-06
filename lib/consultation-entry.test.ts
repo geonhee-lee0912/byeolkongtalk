@@ -69,3 +69,18 @@ test("falsy 스칼라(0)는 비로그인 — 홈의 `!user` 판정과 동일해�
 test("깨진 JSON 이면 비로그인", () => {
   withStoredUser("{oops", () => assert.equal(isLoggedInClient(), false));
 });
+
+test("buildPendingConsultation — 앞뒤 공백을 다듬어 고민으로 심는다", async () => {
+  const { buildPendingConsultation } = await import("./consultation-entry.ts");
+  assert.deepEqual(buildPendingConsultation("재회할 수 있을까", "  헤어진 지 한 달  "), {
+    emotion: "재회할 수 있을까",
+    concern: "헤어진 지 한 달",
+    type: "tarot",
+  });
+});
+
+test("buildPendingConsultation — 200자로 자르고, 공백뿐이면 null", async () => {
+  const { buildPendingConsultation } = await import("./consultation-entry.ts");
+  assert.equal(buildPendingConsultation("재회할 수 있을까", "가".repeat(250))?.concern.length, 200);
+  assert.equal(buildPendingConsultation("재회할 수 있을까", "   "), null);
+});

@@ -1,0 +1,29 @@
+{
+  "_설명": "F1 셋 중 하나 골라(약 31초). content-assets/reels/<주>/script.json 으로 복사해 쓴다 — 경로는 그 파일 기준. 〈〉 자막은 매번 새로 쓴다.",
+  "format": "F1",
+  "fps": 30,
+  "sfx": [],
+  "scenes": [
+    { "type": "still", "image": "../../library/byeolkong-curious.png", "dur": 3.0, "motion": "zoom-in",
+      "captions": [{ "text": "셋 중 하나만 골라", "from": 0.3, "to": 3.0, "pos": "top", "size": 76 }] },
+    { "type": "still", "image": "../../library/cards-3-back.png", "dur": 3.5, "motion": "none",
+      "captions": [
+        { "text": "〈지금 고민 한 줄〉", "from": 0.0, "to": 1.6, "pos": "top", "size": 64 },
+        { "text": "멈추고 골라", "from": 1.6, "to": 3.5, "pos": "middle", "size": 84 }
+      ] },
+    { "type": "flip", "back": "../../library/card-back.png", "front": "../../library/〈1번 카드〉.png", "dur": 1.0,
+      "captions": [{ "text": "1번", "from": 0.0, "to": 1.0, "pos": "top", "size": 76 }] },
+    { "type": "still", "image": "../../library/〈1번 카드〉.png", "dur": 6.0, "motion": "zoom-in",
+      "captions": [{ "text": "〈1번 한마디〉", "from": 0.3, "to": 6.0, "pos": "bottom", "size": 62 }] },
+    { "type": "flip", "back": "../../library/card-back.png", "front": "../../library/〈2번 카드〉.png", "dur": 1.0,
+      "captions": [{ "text": "2번", "from": 0.0, "to": 1.0, "pos": "top", "size": 76 }] },
+    { "type": "still", "image": "../../library/〈2번 카드〉.png", "dur": 6.0, "motion": "zoom-in",
+      "captions": [{ "text": "〈2번 한마디〉", "from": 0.3, "to": 6.0, "pos": "bottom", "size": 62 }] },
+    { "type": "flip", "back": "../../library/card-back.png", "front": "../../library/〈3번 카드〉.png", "dur": 1.0,
+      "captions": [{ "text": "3번", "from": 0.0, "to": 1.0, "pos": "top", "size": 76 }] },
+    { "type": "still", "image": "../../library/〈3번 카드〉.png", "dur": 6.0, "motion": "zoom-in",
+      "captions": [{ "text": "〈3번 한마디〉", "from": 0.3, "to": 6.0, "pos": "bottom", "size": 62 }] },
+    { "type": "still", "image": "../../library/byeolkong-cheer.png", "dur": 3.5, "motion": "zoom-out",
+      "captions": [{ "text": "내 카드로 직접 물어보려면\n프로필 링크", "from": 0.2, "to": 3.5, "pos": "bottom", "size": 64 }] }
+  ]
+}

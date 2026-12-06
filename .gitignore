@@ -69,3 +69,8 @@ scripts/smoke-skill-refund.ts
 # 세션이 남기는 로컬 잡동사니 — scripts/agent/stop.sh 가 "커밋 안 된 변경"으로 잡지 않게
 error.log
 scratchpad/
+
+# 콘텐츠 마케팅 — 생성 그림·영상·리포트, 갱신되는 매체 토큰
+/content-assets/
+/.content-tokens.json
+/.content-tokens.json.tmp

@@ -123,3 +123,9 @@ test("UI_EVENTS — 애플 로그인 버튼 이벤트(앱 ①)", () => {
 test("UI_EVENTS — 타로 마무리 링크 누름(finish_link_clicked)이 등록돼 있다", () => {
   assert.equal(isUiEvent("finish_link_clicked"), true);
 });
+
+// 가이드(검색 글) → 상담·다음 글 연결 계측. 없으면 서버가 버려 글이 손님을 데려오는지 못 잰다.
+test("UI_EVENTS — 가이드 이어서 묻기·같이 보기 클릭이 등록돼 있다", () => {
+  assert.equal(isUiEvent("guide_ask_clicked"), true);
+  assert.equal(isUiEvent("guide_next_clicked"), true);
+});

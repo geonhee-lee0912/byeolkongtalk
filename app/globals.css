@@ -25,6 +25,10 @@
   --color-gold-wash: #FBF1D6; /* 골드 안내 배너 바탕 */
   --color-disabled: #E7E5E1; /* 못 누르는 주 버튼 바탕 */
   --color-disabled-text: #A5A1AA; /* 못 누르는 주 버튼 글자 */
+  /* 글 분류 표시 묶음(가이드 12-06) — 점 + 색 글자, 흰·크림 바탕에서 글자 대비 4.5:1 이상 */
+  --color-tone-love-text: #A3315F;
+  --color-tone-money-text: #82601A;
+  --color-tone-mind-text: #2B6E52;
   --color-night: #1F1735;
   --color-night-deep: #2A1F4D;
 

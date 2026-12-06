@@ -15,7 +15,7 @@ export default function Footer() {
             ⚠️ Footer 는 홈과 마이페이지에서만 렌더되고 마이페이지는 로그인 게이트 뒤라,
             크롤러가 보는 건 사실상 **홈 한 곳**이다. 그래도 홈이 최고 권위 페이지다. */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-eye-purple">
-          <Link href="/guide" className="hover:underline">타로 가이드</Link>
+          <Link href="/guide" className="hover:underline">타로 보는 법</Link>
           <Link href="/terms" className="hover:underline">이용약관</Link>
           <Link href="/privacy" className="font-bold hover:underline">개인정보처리방침</Link>
           <Link href="/refund" className="hover:underline">환불정책</Link>
