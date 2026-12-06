@@ -10,7 +10,9 @@ test("잡지형 조각 6개가 있고, 밝은 읽을거리 규칙(밤 카드·�
   for (const p of PARTS) {
     const f = `components/seo/${p}.tsx`;
     assert.ok(existsSync(f), `${f} 없음`);
-    assert.doesNotMatch(read(f), /bg-night-card|bg-gold\b|linear-gradient|radial-gradient|btn-primary/, f);
+    // 예외 하나: 맨 위 글 카드는 밤 카드(운영자 12-06 '다크로') — 묶음 9 '밝은 읽을거리엔 밤 카드 없음'의 유일한 예외
+    if (p !== "FeaturedArticle") assert.doesNotMatch(read(f), /bg-night-card|card-night/, f);
+    assert.doesNotMatch(read(f), /bg-gold\b|linear-gradient|radial-gradient|btn-primary/, f);
   }
 });
 
@@ -24,6 +26,8 @@ test("맨 위 글은 그림을 그리고, 말풍선 없이 알약·제목·읽�
   const s = read("components/seo/FeaturedArticle.tsx");
   assert.match(s, /from "next\/image"/);
   assert.doesNotMatch(s, /item\.preview/);
+  assert.match(s, /card-night/);
+  assert.doesNotMatch(s, /bg-lilac-soft/);
 });
 
 test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자르지 않는다(운영자 12-06)", () => {
@@ -35,7 +39,10 @@ test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자
 
 test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글), 고민은 알약 줄", () => {
   const s = read("app/(content)/guide/page.tsx");
-  for (const k of ["hubFeed", "roomPills", "<ArticleList", "<FeaturedArticle", "새로 올라온 글", "고민 골라 읽기", "HUB_SPREADS"]) assert.ok(s.includes(k), k);
+  for (const k of ["hubFeed", "roomPills", "<ArticleList", "<FeaturedArticle", "새로 올라온 글", "고민별로 더 보기", "HUB_SPREADS"]) assert.ok(s.includes(k), k);
+  // 고민 칸은 글 목록 다음, 그림+이름 2열 칸(운영자 12-06 ①-B) — 첫 화면은 글이 먼저
+  assert.ok(s.indexOf("고민별로 더 보기") > s.indexOf("새로 올라온 글"), "고민 칸이 글 목록 아래");
+  assert.match(s, /grid grid-cols-2/);
   assert.doesNotMatch(s, /buildHubGroups/);
   // 옆으로 넘기는 줄은 마우스(데스크톱)에선 휠로 못 넘긴다 — 마우스일 땐 여러 줄로 감싼다
   assert.equal(s.match(/overflow-x-auto/g)?.length, s.match(/pointer-fine:flex-wrap/g)?.length);

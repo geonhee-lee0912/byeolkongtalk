@@ -45,21 +45,6 @@ export default function GuideHome() {
         고민별로 카드 펼치는 법, 별콩이가 정리해 뒀어.
       </p>
 
-      <h2 className="text-15 font-bold text-eye-purple mt-5 mb-2.5">고민 골라 읽기</h2>
-      {/* 폰은 옆으로 밀고, 마우스(데스크톱)는 휠로 옆으로 못 넘기니 여러 줄로 감싼다 */}
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1 pointer-fine:flex-wrap">
-        {pills.map((p) => (
-          <Link
-            key={p.slug}
-            href={`/guide/themes/${p.slug}`}
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-white shadow-card py-1.5 pl-1.5 pr-3"
-          >
-            {p.iconSrc && <Image src={p.iconSrc} alt="" width={24} height={24} className="rounded-full bg-lilac-soft" aria-hidden />}
-            <span className="whitespace-nowrap text-13 font-bold text-eye-purple">{p.label}</span>
-          </Link>
-        ))}
-      </div>
-
       {featured && (
         <>
           <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">지금 많이 찾는</h2>
@@ -71,6 +56,26 @@ export default function GuideHome() {
         <>
           <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">새로 올라온 글</h2>
           <ArticleList items={list} />
+        </>
+      )}
+
+      {/* 고민별 모음(운영자 12-06 ①-B) — 글을 먼저 보여 주고 그 아래에. 그림+이름 칸이라 무엇인지 바로 보인다 */}
+      {pills.length > 0 && (
+        <>
+          <h2 className="text-15 font-bold text-eye-purple mt-6">고민별로 더 보기</h2>
+          <p className="mt-0.5 mb-2.5 text-12 text-text-light">고민마다 글과 배열법을 모아 뒀어.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {pills.map((p) => (
+              <Link
+                key={p.slug}
+                href={`/guide/themes/${p.slug}`}
+                className="card flex items-center gap-2.5 px-3 py-2.5"
+              >
+                {p.iconSrc && <Image src={p.iconSrc} alt="" width={36} height={36} className="shrink-0 rounded-full bg-lilac-soft" aria-hidden />}
+                <span className="text-13 font-bold text-eye-purple break-keep">{p.label}</span>
+              </Link>
+            ))}
+          </div>
         </>
       )}
 
