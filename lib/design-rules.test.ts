@@ -304,7 +304,9 @@ test("테마 글의 스프레드: 큰 버튼 대신 한 카드 목록(카드 그
   const s = readFileSync("app/(content)/guide/themes/[tag]/page.tsx", "utf8");
   assert.doesNotMatch(s, /btn-secondary/);
   assert.match(s, /divide-y/);
-  assert.match(s, /name="sparkle"/);
+  // 밤 뒷면 그림은 공용 조각으로(가이드 첫 화면 배열 부채와 같이 쓴다, 12-06)
+  assert.match(s, /<SpreadBacks /);
+  assert.match(readFileSync("components/seo/SpreadBacks.tsx", "utf8"), /name="sparkle"/);
   assert.match(s, /\.tagline/);
 });
 

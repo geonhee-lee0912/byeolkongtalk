@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildQuestionJsonLd, questionSitemapEntries, QUESTIONS, type QuestionEntry } from "./questions.ts";
 
 const e: QuestionEntry = {
-  title: "t", tag: "reunion", opener: "o", answer: "a",
+  title: "t", description: "d", tag: "reunion", opener: "o", answer: "a",
   sections: [{ h: "h", body: "b" }],
   faq: [{ q: "a</script><b>", a: "x" }, { q: "q2", a: "a2" }],
   asks: ["x", "y"], publishedAt: "2026-12-01",

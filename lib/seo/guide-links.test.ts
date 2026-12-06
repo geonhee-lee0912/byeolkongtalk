@@ -4,7 +4,7 @@ import { buildHubGroups, featuredQuestions, nextForDailyCard, nextForSpread, que
 import type { QuestionEntry } from "./questions.ts";
 
 const base: QuestionEntry = {
-  title: "t", tag: "reunion", opener: "o", answer: "a",
+  title: "t", description: "d", tag: "reunion", opener: "o", answer: "a",
   sections: [{ h: "h", body: "b" }], faq: [{ q: "q", a: "a" }, { q: "q2", a: "a2" }],
   asks: ["x", "y"], publishedAt: "2026-12-01",
 };
