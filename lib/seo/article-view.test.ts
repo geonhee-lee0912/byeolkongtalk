@@ -7,6 +7,8 @@ import {
   articleItem,
   articleProducts,
   articleThumb,
+  articleTone,
+  boardArticles,
   buildArticleJsonLd,
   hubFeed,
   roomArticles,
@@ -83,13 +85,13 @@ test("첫 화면: 기한 남은 글이 맨 위, 기한 지난 글만 있으면 �
   assert.equal(hubFeed(all, SPREADS, "2027-02-01").featured?.href, "/guide/q/fresh");
 });
 
-test("첫 화면: 글이 많으면 맨 위 글을 뺀 최신 10편, 배열법 없음", () => {
+test("첫 화면: 글이 많으면 맨 위 글을 뺀 최신 5편, 배열법 없음(나머지는 전체 글 게시판)", () => {
   const all = Object.fromEntries(
     Array.from({ length: 12 }, (_, i) => [`q${i}`, q({ publishedAt: `2026-11-${String(10 + i).padStart(2, "0")}` })]),
   );
   const { featured, list } = hubFeed(all, SPREADS, "2026-12-06");
   assert.equal(featured?.href, "/guide/q/q11");
-  assert.equal(list.length, 10);
+  assert.equal(list.length, 5);
   assert.ok(!list.some((l) => l.href === featured?.href));
   assert.equal(list[0].href, "/guide/q/q10");
 });
@@ -130,4 +132,20 @@ test("Article 구조화 데이터: 제목·날짜·절대 주소 그림, 꺾쇠 
   assert.equal(j.image, "https://example.com/byeolkong-tarot.png");
   assert.equal(j.mainEntityOfPage, "https://example.com/guide/q/a");
   assert.equal(j.publisher.name, "별콩톡");
+});
+
+test("분류 색: 글에 단 분류(badge)는 특집, 아니면 고민 묶음(연애·일과 돈·관계와 마음), 배열법은 따로", () => {
+  assert.equal(articleTone(q({ badge: "2027 신년" })), "special");
+  for (const tag of ["reunion", "new-love", "relationship-cooling", "contact-timing", "his-mind", "some"]) assert.equal(articleTone(q({ tag })), "love", tag);
+  for (const tag of ["career", "money", "choice"]) assert.equal(articleTone(q({ tag })), "money", tag);
+  for (const tag of ["work-people", "free-talk"]) assert.equal(articleTone(q({ tag })), "mind", tag);
+  assert.equal(articleItem("a", q({})).tone, "love");
+  const { list } = hubFeed({}, SPREADS, "2026-12-06");
+  assert.ok(list.every((l) => l.tone === "spread"));
+});
+
+test("전체 글 게시판: 글만(배열법 없이) 최신순", () => {
+  const all = { a: q({ publishedAt: "2026-11-01" }), b: q({ publishedAt: "2026-12-03" }) };
+  assert.deepEqual(boardArticles(all).map((l) => l.href), ["/guide/q/b", "/guide/q/a"]);
+  assert.deepEqual(boardArticles({}), []);
 });

@@ -8,12 +8,35 @@ import { MINOR_ROOMS, ROOM_ORDER, roomHashtag, roomIcon } from "./rooms.ts";
 import { buildSpreadSlug } from "./spread-slugs.ts";
 import { TAG_HERO } from "./tag-hero.ts";
 
+/** 분류 칩 색 묶음(운영자 12-06) — 연애 · 일과 돈 · 관계와 마음 · 배열법 · 특집(글에 따로 단 분류) */
+export type Tone = "love" | "money" | "mind" | "spread" | "special";
+export const TONE_LABEL: Record<Exclude<Tone, "spread">, string> = {
+  love: "연애",
+  money: "일·돈",
+  mind: "관계·마음",
+  special: "특집",
+};
+const ROOM_TONE: Record<string, Tone> = {
+  reunion: "love",
+  "new-love": "love",
+  "relationship-cooling": "love",
+  "contact-timing": "love",
+  "his-mind": "love",
+  some: "love",
+  career: "money",
+  money: "money",
+  choice: "money",
+  "work-people": "mind",
+  "free-talk": "mind",
+};
+
 /** wide = 배경이 구워진 가로 그림(썸네일에선 잘라 채운다), 아니면 캐릭터·아이콘(통째로) */
 export type Thumb = { src: string; wide: boolean };
 export type ArticleItem = {
   href: string;
   title: string;
   badge: string;
+  tone: Tone;
   preview: string;
   thumb?: Thumb;
   /** 올린 날(YYYY-MM-DD) — 글 줄만, 배열법 줄엔 없다 */
@@ -25,7 +48,8 @@ type All = Record<string, QuestionEntry>;
 /** 첫 화면 배열 부채·빈 목록 채우기에 쓰는 대표 배열 */
 // 1·2·3·5·7장 예시(운영자 12-06) — 5·7장은 고민을 가리지 않는 배열로
 export const HUB_SPREADS: SpreadType[] = ["one_card", "two_card", "three_card", "relationship_5", "potential_7"];
-const HUB_LIST_MAX = 10;
+// 첫 화면은 최신 5편 — 나머지는 전체 글 게시판(/guide/articles)
+const HUB_LIST_MAX = 5;
 const HUB_LIST_MIN = 4;
 
 const newest = (all: All) => Object.entries(all).sort(([, a], [, b]) => b.publishedAt.localeCompare(a.publishedAt));
@@ -41,12 +65,16 @@ export function articleBadge(e: QuestionEntry): string {
   return e.badge ?? roomHashtag(e.tag) ?? "고민";
 }
 
+export function articleTone(e: QuestionEntry): Tone {
+  return e.badge ? "special" : (ROOM_TONE[e.tag] ?? "mind");
+}
+
 export function articleProducts(e: QuestionEntry): FortuneType[] {
   return e.products ?? fortuneLinksForTag(e.tag).flatMap((l) => (l.fortuneType ? [l.fortuneType] : []));
 }
 
 export function articleItem(slug: string, e: QuestionEntry): ArticleItem {
-  return { href: `/guide/q/${slug}`, title: e.title, badge: articleBadge(e), preview: e.opener, thumb: articleThumb(e), date: e.publishedAt };
+  return { href: `/guide/q/${slug}`, title: e.title, badge: articleBadge(e), tone: articleTone(e), preview: e.opener, thumb: articleThumb(e), date: e.publishedAt };
 }
 
 function spreadItem(t: SpreadType): ArticleItem {
@@ -55,6 +83,7 @@ function spreadItem(t: SpreadType): ArticleItem {
     href: `/guide/spreads/${buildSpreadSlug(t)}`,
     title: `${info.label} 보는 법`,
     badge: "배열법",
+    tone: "spread",
     preview: info.tagline,
   };
 }
@@ -77,6 +106,11 @@ export function hubFeed(
     if (t in spreadsPublished) list.push(spreadItem(t));
   }
   return { featured, list };
+}
+
+/** 전체 글 게시판 — 글만(배열법 없이) 최신순 */
+export function boardArticles(all: All): ArticleItem[] {
+  return newest(all).map(([slug, e]) => articleItem(slug, e));
 }
 
 /** 방 페이지·글 끝 '이 고민의 다른 글' — 그 방 글 최신순, 자기 글은 뺀다 */

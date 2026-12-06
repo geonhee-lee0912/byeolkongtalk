@@ -12,7 +12,8 @@ test("잡지형 조각 6개가 있고, 밝은 읽을거리 규칙(밤 카드·�
     assert.ok(existsSync(f), `${f} 없음`);
     // 예외 하나: 맨 위 글 카드는 밤 카드(운영자 12-06 '다크로') — 묶음 9 '밝은 읽을거리엔 밤 카드 없음'의 유일한 예외
     if (p !== "FeaturedArticle") assert.doesNotMatch(read(f), /bg-night-card|card-night/, f);
-    assert.doesNotMatch(read(f), /bg-gold\b|linear-gradient|radial-gradient|btn-primary/, f);
+    // bg-gold = 금색 버튼 바탕. 옅은 띠 바탕 bg-gold-wash 는 아니다
+    assert.doesNotMatch(read(f), /bg-gold(?![\w-])|linear-gradient|radial-gradient|btn-primary/, f);
   }
 });
 
@@ -32,9 +33,14 @@ test("맨 위 글은 그림을 그리고, 말풍선 없이 알약·제목·읽�
 
 test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자르지 않는다(운영자 12-06)", () => {
   const s = read("components/seo/ArticleList.tsx");
-  assert.doesNotMatch(s, /next\/image|SpreadBacks|truncate|line-clamp/);
-  // 분류는 테두리 칩(운영자 12-06) — 연보라 바탕 알약을 또 쓰지 않는다
-  assert.match(s, /rounded-full border [^"]*text-accent[^"]*">\{it\.badge\}/);
+  assert.doesNotMatch(s, /next\/image|SpreadBacks|line-clamp/);
+  // 질문은 한 줄, 좁으면 말줄임 · 날짜는 오른쪽(운영자 12-06 5차)
+  assert.match(s, /truncate[^"]*">\{it\.preview\}/);
+  assert.match(s, /justify-between/);
+  // 분류 칩은 묶음별 채운 색(운영자 12-06 5차) — 테두리 없이
+  assert.match(s, /CHIP\[it\.tone\]/);
+  for (const t of ["love", "money", "mind", "spread", "special"]) assert.match(s, new RegExp(`${t}: "bg-`), t);
+  assert.doesNotMatch(s, /border-lilac-mid/);
   // 올린 날(운영자 12-06) — 글 줄에만
   assert.match(s, /it\.date &&/);
 });
@@ -83,4 +89,15 @@ test("글 페이지: 그림 띠는 방 그림을 자르지 않는다", () => {
 test("글 페이지: 아래 2×2 에는 '이 고민의 다른 글'과 겹치는 글 링크를 넣지 않는다", () => {
   const s = read("app/(content)/guide/q/[slug]/page.tsx");
   assert.match(s, /l\.kind !== "card" && l\.kind !== "question"/);
+});
+
+test("전체 글 게시판: 글 목록·분류 거르기·더 보기, 첫 화면에서 '전체 글 보기'로 잇고 사이트맵에 올린다", () => {
+  const page = read("app/(content)/guide/articles/page.tsx");
+  for (const k of ["boardArticles", "<ArticleBoard", "contentMetadata", 'path: "/guide/articles"']) assert.ok(page.includes(k), k);
+  const board = read("components/seo/ArticleBoard.tsx");
+  for (const k of ["\"use client\"", "<ArticleList", "더 보기", "PAGE_SIZE = 30"]) assert.ok(board.includes(k), k);
+  const hub = read("app/(content)/guide/page.tsx");
+  assert.match(hub, /href="\/guide\/articles"/);
+  assert.ok(hub.includes("전체 글 보기"));
+  assert.ok(read("app/sitemap.ts").includes("/guide/articles"));
 });

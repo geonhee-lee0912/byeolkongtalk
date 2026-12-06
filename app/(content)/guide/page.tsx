@@ -54,7 +54,12 @@ export default function GuideHome() {
 
       {list.length > 0 && (
         <>
-          <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">새로 올라온 글</h2>
+          <div className="mt-6 mb-2.5 flex items-center justify-between">
+            <h2 className="text-15 font-bold text-eye-purple">새로 올라온 글</h2>
+            <Link href="/guide/articles" className="inline-flex items-center text-12 font-bold text-accent">
+              전체 글 보기 <Icon name="chev_r" size={14} />
+            </Link>
+          </div>
           <ArticleList items={list} />
         </>
       )}
