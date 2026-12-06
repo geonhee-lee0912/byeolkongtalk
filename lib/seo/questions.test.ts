@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { QUESTIONS, validateQuestion, type QuestionEntry } from "./questions.ts";
 
 const ok: QuestionEntry = {
   title: "헤어진 사람한테 연락 올까",
+  description: "헤어진 사람한테 연락이 올지, 타로로 흐름을 보는 법을 별콩이가 차근차근 알려 줄게.",
   tag: "reunion",
   opener: "헤어진 지 한 달인데 연락 올까?",
   answer: "지금 흐름은 닫혀 있다기보다 멈춰 있는 쪽이야.",
@@ -71,4 +73,40 @@ test("publishedAt 은 실제 있는 날짜 — 2026-12-32 는 sitemap 전체를 
 
 test("asks 문장은 10자 이상 — /concern 최소 글자(10)보다 짧으면 '다음'이 꺼진 채 도착한다", () => {
   assert.ok(validateQuestion("a", { ...ok, asks: ["걔도 나 생각할까", "내가 먼저 연락해도 될까"] }).some((e) => e.includes("asks[0]")));
+});
+
+test("description 은 40~160자 검색 설명문", () => {
+  const { description: _d, ...noDesc } = ok;
+  assert.ok(validateQuestion("a", noDesc as QuestionEntry).some((e) => e.includes("description")));
+  assert.ok(validateQuestion("a", { ...ok, description: "가".repeat(39) }).some((e) => e.includes("description")));
+  assert.ok(validateQuestion("a", { ...ok, description: "가".repeat(161) }).some((e) => e.includes("description")));
+});
+
+test("badge 는 있으면 1~10자", () => {
+  assert.ok(validateQuestion("a", { ...ok, badge: "" }).some((e) => e.includes("badge")));
+  assert.ok(validateQuestion("a", { ...ok, badge: "가".repeat(11) }).some((e) => e.includes("badge")));
+  assert.deepEqual(validateQuestion("a", { ...ok, badge: "2027 신년" }), []);
+});
+
+test("image 는 / 로 시작하는 webp·png", () => {
+  assert.ok(validateQuestion("a", { ...ok, image: "guide.webp" }).some((e) => e.includes("image")));
+  assert.ok(validateQuestion("a", { ...ok, image: "/a.gif" }).some((e) => e.includes("image")));
+  assert.deepEqual(validateQuestion("a", { ...ok, image: "/byeolkong-tarot.png" }), []);
+});
+
+test("products 는 판매 중이고 검색에 열린 사주 1~2개", () => {
+  assert.ok(validateQuestion("a", { ...ok, products: ["nope" as never] }).some((e) => e.includes("products")));
+  assert.ok(validateQuestion("a", { ...ok, products: ["tarot_daily"] }).some((e) => e.includes("products")));
+  assert.ok(validateQuestion("a", { ...ok, products: ["saju_2027", "love_self", "marriage"] }).some((e) => e.includes("products")));
+  assert.deepEqual(validateQuestion("a", { ...ok, products: ["saju_2027"] }), []);
+});
+
+test("절 tip 은 있으면 비지 않는다", () => {
+  assert.ok(validateQuestion("a", { ...ok, sections: [{ ...ok.sections[0], tip: " " }] }).some((e) => e.includes("tip")));
+});
+
+test("실제 글의 image 는 public 아래 파일이 있다", () => {
+  for (const [slug, e] of Object.entries(QUESTIONS)) {
+    if (e.image) assert.ok(existsSync(`public${e.image}`), `${slug}: public${e.image} 없음`);
+  }
 });
