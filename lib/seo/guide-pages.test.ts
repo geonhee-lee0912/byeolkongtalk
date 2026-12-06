@@ -29,7 +29,8 @@ test("맨 위 글은 그림을 그리고, 말풍선 없이 알약·제목·읽�
 test("글 목록은 그림 없이 글자만, 분류는 보라 글자, 글은 자르지 않는다(운영자 12-06)", () => {
   const s = read("components/seo/ArticleList.tsx");
   assert.doesNotMatch(s, /next\/image|SpreadBacks|truncate|line-clamp/);
-  assert.match(s, /text-accent[^"]*">\{it\.badge\}/);
+  // 분류는 테두리 칩(운영자 12-06) — 연보라 바탕 알약을 또 쓰지 않는다
+  assert.match(s, /rounded-full border [^"]*text-accent[^"]*">\{it\.badge\}/);
 });
 
 test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글), 고민은 알약 줄", () => {
@@ -40,7 +41,7 @@ test("가이드 첫 화면: 글이 주인공(맨 위 글·새로 올라온 글),
   assert.equal(s.match(/overflow-x-auto/g)?.length, s.match(/pointer-fine:flex-wrap/g)?.length);
   // 무료 띠는 별마루로(운영자 12-06) — 로그인해야 보는 걸 띠에 적는다
   assert.match(s, /href="\/byeolmaru\/day"/);
-  assert.match(s, /로그인하면/);
+  assert.match(s, /로그인하고 보러 가기/);
   assert.doesNotMatch(s, /\/free\/daily-card|무료 오늘의 카드/);
   // 이 화면의 주 버튼은 '뽑기' 하나
   assert.equal(s.match(/btn-primary/g)?.length, 1);

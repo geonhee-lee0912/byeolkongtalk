@@ -9,7 +9,7 @@ export default function ArticleList({ items }: { items: ArticleItem[] }) {
       {items.map((it) => (
         <li key={it.href}>
           <Link href={it.href} className="block py-3.5">
-            <span className="block text-12 font-bold text-accent">{it.badge}</span>
+            <span className="inline-block rounded-full border border-lilac-mid bg-white px-2 py-0.5 text-11 font-bold text-accent">{it.badge}</span>
             <span className="mt-1 block text-15 font-bold text-eye-purple leading-snug break-keep">{it.title}</span>
             <span className="mt-1 block text-13 text-text-light leading-relaxed break-keep">{it.preview}</span>
           </Link>

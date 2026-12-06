@@ -76,14 +76,14 @@ export default function GuideHome() {
 
       {/* 별마루로 잇는 띠(운영자 12-06) — 그날의 흐름은 로그인해야 보이니 띠에 미리 적는다 */}
       <h2 className="text-15 font-bold text-eye-purple mt-6 mb-2.5">매일 무료로 보기</h2>
-      <Link href="/byeolmaru/day" className="flex items-center gap-3 rounded-2xl bg-gold-wash p-3.5">
+      <Link href="/byeolmaru/day" className="flex flex-wrap items-center gap-3 rounded-2xl bg-gold-wash p-3.5">
         <Image src="/byeolmaru-byeolkong.webp" alt="" width={48} height={48} className="rounded-xl bg-white p-0.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-14 font-bold text-eye-purple break-keep">오늘의 사주·타로</span>
-          <span className="mt-0.5 block text-12 text-text-light break-keep">별마루 · 로그인하면 매일 무료</span>
+          <span className="mt-0.5 block text-12 text-text-light break-keep">별마루 · 매일 무료</span>
         </span>
         {/* 이 화면의 주 버튼 하나(묶음 9) — 띠 전체가 링크라 버튼 모양만 */}
-        <span className="btn btn-primary btn-sm shrink-0">보러 가기</span>
+        <span className="btn btn-primary btn-sm w-full">로그인하고 보러 가기</span>
       </Link>
 
       {spreads.length > 0 && (

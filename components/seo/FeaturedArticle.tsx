@@ -8,8 +8,8 @@ export default function FeaturedArticle({ item }: { item: ArticleItem }) {
   return (
     <Link href={item.href} className="relative block min-h-[152px] overflow-hidden rounded-2xl bg-lilac-soft p-4">
       {item.thumb && (
-        <span className="absolute -right-2 -bottom-2 h-[136px] w-[136px]" aria-hidden>
-          <Image src={item.thumb.src} alt="" fill sizes="136px" className="object-contain" />
+        <span className="absolute right-3 bottom-2 h-[116px] w-[116px]" aria-hidden>
+          <Image src={item.thumb.src} alt="" fill sizes="116px" className="object-contain" />
         </span>
       )}
       <Icon name="sparkle" size={14} className="absolute right-[120px] top-4 text-accent" />
