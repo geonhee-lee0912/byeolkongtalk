@@ -97,19 +97,13 @@ NAVER_DATALAB_CLIENT_SECRET=...(Client Secret)
 
 ## 5. 인스타그램 (릴스 성과)
 
-광고에 쓰는 그 인스타 계정이고, 프로페셔널(비즈니스/크리에이터) 계정이어야 한다. 광고용 기존 앱과 섞지 않게 **새 앱**을 만든다.
+광고에 쓰는 그 인스타 계정이고, 프로페셔널·공개 계정이어야 한다. 12-07 기준 메타 개발자 화면은 **통합 로그인(시스템 사용자 토큰)** 만 준다. 토큰은 만료가 없어 갱신하지 않는다.
 
-1. [developers.facebook.com](https://developers.facebook.com) → **내 앱 → 앱 만들기.**
-   - 이름: `byeolkong-content`
-   - 사용 사례: **Instagram에서 메시지 및 콘텐츠 관리**
-   - 비즈니스 포트폴리오: 연결하지 않아도 된다.
-2. 앱 대시보드에서 **Instagram API → Instagram 로그인을 통한 API 설정**으로 간다.
-3. **1. 액세스 토큰 생성**에서 **계정 추가**를 누르고 별콩톡 인스타로 로그인한다.
-   - 권한 화면에서는 모두 허용한다.
-   - 쓰는 권한은 `instagram_business_basic`과 `instagram_business_manage_insights`다.
-4. 계정 옆 **토큰 생성**을 누르고 나온 토큰을 복사한다(60일짜리, 이후 Claude가 자동 갱신). 같은 줄에 보이는 숫자 **Instagram 사용자 ID**도 적는다.
-   - 계정 추가가 막히면: **앱 역할 → 역할 → Instagram 테스터**에 인스타 계정을 추가한다.
-   - 그다음 인스타 앱 **설정 → 웹사이트 권한(앱 및 웹사이트) → 테스터 초대**에서 수락하고 3번부터 다시 한다.
+1. [developers.facebook.com](https://developers.facebook.com) → **내 앱 → 앱 만들기** → 이름 `byeolkong-content`, 사용 사례 **Instagram에서 메시지 및 콘텐츠 관리**.
+2. **이용 사례 → Instagram API → API setup with Unified login.** 비즈니스 포트폴리오를 요구하면 광고에 쓰는 포트폴리오를 연결한다.
+3. **권한 및 기능**에서 `instagram_manage_insights` 를 **추가**한다(빠지면 인사이트가 `#10 permission` 으로 막힌다).
+4. **앱 구성 → 새로운 구성 만들기:** 시스템 사용자 액세스 토큰, 자산 = 별콩톡 Instagram 계정, 권한 = `instagram_basic`·`instagram_manage_insights` 만(광고·게시·메시지 권한은 뺀다).
+5. 토큰을 만들어 복사한다. 권한을 바꾸면 **토큰을 다시 만들어야** 새 권한이 붙는다. Instagram 사용자 ID(17자리 숫자)도 적는다.
 
 ```
 IG_ACCESS_TOKEN=...
