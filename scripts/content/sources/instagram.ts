@@ -1,34 +1,24 @@
-// 인스타그램(Instagram 로그인 방식) — 릴스 지표·프로필 링크 탭, 60일 토큰 갱신. 읽기 전용.
+// 인스타그램(메타 통합 로그인 · 시스템 사용자 토큰) — 릴스 지표·프로필 링크 탭. 읽기 전용.
+// 12-07: 메타 새 개발자 화면이 통합 로그인만 줘서 페이스북 그래프 주소로 부른다. 시스템 사용자 토큰은 만료가 없어 갱신하지 않는다.
 // 지표는 광고 노출을 뺀 자연 도달만 나온다.
-import { createHash } from "node:crypto";
-import { type Env, type SourceCheck, DEFAULT_TOKENS_PATH, httpFail, readEnv, readTokens, writeTokensAtomic } from "../creds.ts";
+import { type Env, type SourceCheck, readEnv } from "../creds.ts";
 
-export const IG_GRAPH = "https://graph.instagram.com/v23.0";
+export const IG_GRAPH = "https://graph.facebook.com/v23.0";
 // reels_skip_rate = 처음 3초 안에 넘긴 비율(메타 추정치·개발 중, 2025-12 추가). 없어지면 하나씩 받기로 나머지는 산다
 export const REEL_METRICS = ["reach", "views", "likes", "comments", "saved", "shares", "ig_reels_avg_watch_time", "reels_skip_rate"] as const;
 const SOURCE = "인스타그램";
 
 export type ReelStat = { id: string; permalink: string; timestamp: string; caption: string; metrics: Record<string, number> };
-type Opts = { fetchFn?: typeof fetch; env?: Env; tokensPath?: string };
+type Opts = { fetchFn?: typeof fetch; env?: Env };
 
 class SourceError extends Error {}
 
-/** env 토큰의 지문 — 파일에는 원문 대신 이것만 남긴다 */
-function seedOf(token: string | undefined): string | undefined {
-  return token ? createHash("sha256").update(token).digest("hex").slice(0, 16) : undefined;
-}
-
 function creds(o: Opts) {
   const env = o.env ?? process.env;
-  const tokens = readTokens(o.tokensPath ?? DEFAULT_TOKENS_PATH);
-  const envToken = readEnv("IG_ACCESS_TOKEN", env);
-  // 갱신한 토큰(파일)은 그 갱신이 출발한 env 토큰이 그대로일 때만 쓴다. 운영자가 env 에 새 토큰을 넣으면
-  // (만료·폐기 복구) 그게 이긴다 — 파일이 늘 이기면 죽은 토큰에 갇혀 손으로 파일을 지워야 했다.
-  const fileToken = tokens.ig_access_token as string | undefined;
-  const token = fileToken && (!envToken || tokens.ig_seed === seedOf(envToken)) ? fileToken : envToken;
+  const token = readEnv("IG_ACCESS_TOKEN", env);
   const userId = readEnv("IG_USER_ID", env);
   if (!token || !userId) throw new SourceError("연결 안 됨: IG_ACCESS_TOKEN·IG_USER_ID");
-  return { token, userId, envToken, expiresAt: token === fileToken ? (tokens.ig_expires_at as string | undefined) : undefined };
+  return { token, userId };
 }
 
 async function failOf(res: Response): Promise<SourceError> {
@@ -39,7 +29,7 @@ async function failOf(res: Response): Promise<SourceError> {
   } catch {
     /* 본문이 JSON 이 아님 */
   }
-  if (code === 190) return new SourceError("토큰 만료 또는 무효 — 새 토큰을 받아 IG_ACCESS_TOKEN 에 넣어야 해");
+  if (code === 190) return new SourceError("토큰 무효 — 개발자 화면에서 시스템 사용자 토큰을 다시 만들어 IG_ACCESS_TOKEN 에 넣어야 해");
   return new SourceError(`HTTP ${res.status} ${text.replace(/\s+/g, " ").slice(0, 120)}`);
 }
 
@@ -100,38 +90,14 @@ export async function fetchProfileLinkTaps(since: string, until: string, o: Opts
   return parseInsights(await res.json()).profile_links_taps ?? 0;
 }
 
-export async function refreshIgToken(o: Opts = {}): Promise<{ ok: boolean; expiresInDays?: number; detail: string }> {
-  try {
-    const fetchFn = o.fetchFn ?? fetch;
-    const { token, envToken } = creds(o);
-    const q = new URLSearchParams({ grant_type: "ig_refresh_token", access_token: token });
-    const res = await fetchFn(`https://graph.instagram.com/refresh_access_token?${q}`);
-    if (!res.ok) return { ok: false, detail: `갱신 실패(기존 토큰 그대로): ${await httpFail(res)}` };
-    const j = (await res.json()) as { access_token: string; expires_in: number };
-    const days = Math.round(j.expires_in / 86400);
-    writeTokensAtomic(
-      {
-        ig_access_token: j.access_token,
-        ig_expires_at: new Date(Date.now() + j.expires_in * 1000).toISOString(),
-        ig_seed: seedOf(envToken),
-      },
-      o.tokensPath ?? DEFAULT_TOKENS_PATH,
-    );
-    return { ok: true, expiresInDays: days, detail: `갱신됨 · ${days}일 남음` };
-  } catch (e) {
-    return { ok: false, detail: e instanceof SourceError ? e.message : `오류: ${(e as Error).message}` };
-  }
-}
-
 export async function checkInstagram(o: Opts = {}): Promise<SourceCheck> {
   try {
     const fetchFn = o.fetchFn ?? fetch;
-    const { token, userId, expiresAt } = creds(o);
+    const { token, userId } = creds(o);
     const res = await get(`/${userId}`, { fields: "username" }, token, fetchFn);
     if (!res.ok) throw await failOf(res);
     const { username } = (await res.json()) as { username: string };
-    const left = expiresAt ? `토큰 ${Math.max(0, Math.round((Date.parse(expiresAt) - Date.now()) / 86400_000))}일 남음` : "토큰 남은 일수 모름(갱신 한 번 하면 표시)";
-    return { source: SOURCE, ok: true, detail: `@${username} · ${left}` };
+    return { source: SOURCE, ok: true, detail: `@${username} · 시스템 사용자 토큰(만료 없음)` };
   } catch (e) {
     return { source: SOURCE, ok: false, detail: e instanceof SourceError ? e.message : `오류: ${(e as Error).message}` };
   }

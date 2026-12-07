@@ -118,13 +118,11 @@ const curves: { videoId: string; durationSec?: number; points: RetentionPoint[] 
 
 async function main() {
   const { fetchSearchQueries } = await import("./sources/search-console.ts");
-  const { fetchReels, refreshIgToken } = await import("./sources/instagram.ts");
+  const { fetchReels } = await import("./sources/instagram.ts");
   const { fetchShorts, fetchRetention, summarizeRetention, estimateDurationSec } = await import("./sources/youtube.ts");
   const day = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
   const week = day(0);
   const input: ReportInput = { week, sources: {}, errors: {} };
-  // 인스타 토큰은 60일짜리 — 주간 리포트가 돌 때마다 늘려 둔다. 실패해도 기존 토큰은 그대로(파일은 성공 때만 쓴다)
-  console.log(`인스타 토큰: ${(await refreshIgToken()).detail}`);
   const jobs: [Key, () => Promise<unknown>][] = [
     ["landings", fetchLandings],
     ["gsc", () => fetchSearchQueries({ start: day(10), end: day(3) })],
