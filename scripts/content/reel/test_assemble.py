@@ -96,6 +96,57 @@ class FlipFramesTest(unittest.TestCase):
         self.assertLess(wm, 200)
         self.assertEqual((wl, cl), (1080, (230, 200, 120)))
 
+    def test_bg_stays_and_only_card_flips(self):
+        d = Path(tempfile.mkdtemp())
+        make_img(d, "room.png", (20, 120, 60))
+        Image.new("RGB", (600, 900), (40, 30, 70)).save(d / "back.png")
+        Image.new("RGB", (600, 900), (230, 200, 120)).save(d / "front.png")
+        paths = assemble.render_flip_frames(d / "back.png", d / "front.png", 30, d / "work", 1, d / "room.png")
+        first, last = Image.open(paths[0]).convert("RGB"), Image.open(paths[-1]).convert("RGB")
+        # 가장자리는 배경 그대로, 가운데는 뒷면 → 앞면
+        self.assertEqual(first.getpixel((10, 10)), (20, 120, 60))
+        self.assertEqual(last.getpixel((10, 10)), (20, 120, 60))
+        self.assertEqual(first.getpixel((540, assemble.CARD_CY)), (40, 30, 70))
+        self.assertEqual(last.getpixel((540, assemble.CARD_CY)), (230, 200, 120))
+
+
+class XfadeTest(unittest.TestCase):
+    def test_scenes_overlap_and_total_shrinks(self):
+        d = Path(tempfile.mkdtemp())
+        a = make_img(d, "a.png")
+        script = {"format": "F1", "fps": 30, "sfx": [], "xfade": 0.5,
+                  "scenes": [still(a, 2.0), still(a, 3.0), still(a, 2.0)]}
+        cmd = assemble.build_ffmpeg_cmd(script, d, d / "work", d / "out.mp4")
+        graph = cmd[cmd.index("-filter_complex") + 1]
+        self.assertIn("xfade=transition=fade:duration=0.5:offset=1.500", graph)
+        self.assertIn("offset=4.000", graph)
+        self.assertNotIn("concat=", graph)
+        self.assertEqual(cmd[cmd.index("-t", cmd.index("-filter_complex")) + 1], "6.0")
+
+
+class MusicTest(unittest.TestCase):
+    def test_music_loops_trims_and_fades_to_video_length(self):
+        d = Path(tempfile.mkdtemp())
+        a = make_img(d, "a.png")
+        (d / "bgm.mp3").write_bytes(b"x")
+        script = {"format": "F1", "fps": 30, "sfx": [], "music": {"file": "bgm.mp3", "volume": 0.3, "fade_out": 2},
+                  "scenes": [still(a, 4.0), still(a, 4.0)]}
+        self.assertEqual(assemble.validate(script, d), [])
+        cmd = assemble.build_ffmpeg_cmd(script, d, d / "work", d / "out.mp4")
+        i = cmd.index(str(d / "bgm.mp3"))
+        self.assertEqual(cmd[i - 3:i - 1], ["-stream_loop", "-1"])
+        graph = cmd[cmd.index("-filter_complex") + 1]
+        self.assertIn("atrim=start=0.0:duration=8.0", graph)
+        self.assertIn("volume=0.3", graph)
+        self.assertIn("afade=t=out:st=6.000:d=2.0", graph)
+        self.assertIn("[bgm]", graph)
+
+    def test_missing_music_file(self):
+        d = Path(tempfile.mkdtemp())
+        a = make_img(d, "a.png")
+        e = assemble.validate({"scenes": [still(a)], "music": {"file": "nope.mp3"}}, d)
+        self.assertTrue(any("music" in x for x in e), e)
+
 
 if __name__ == "__main__":
     unittest.main()
