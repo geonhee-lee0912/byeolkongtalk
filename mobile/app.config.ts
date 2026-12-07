@@ -32,7 +32,7 @@ if (process.env.EAS_BUILD === "true" && IS_PROD && process.env.EAS_BUILD_PLATFOR
 const config: ExpoConfig = {
   name: IS_PROD ? "별콩톡" : "별콩톡 dev",
   slug: "byeolkongtalk",
-  version: "1.0.0",
+  version: "1.0.1",
   scheme: SCHEME,
   orientation: "portrait",
   icon: "./assets/icon.png",

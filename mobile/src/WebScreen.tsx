@@ -28,6 +28,7 @@ import { createAuthSession } from "./auth/session.ts";
 import { secureTokenStore } from "./auth/tokenStore";
 import { authApi, isAuthError, reportLoginFailure } from "./auth/api";
 import { appleNativeLogin, kakaoNativeLogin, LoginCancelled } from "./auth/nativeLogin";
+import { loginFailureAlert } from "./auth/loginFailure.ts";
 import OfflineView from "./OfflineView";
 import { createIapFlow } from "./iap/flow.ts";
 import { iapStore, listenIapStore } from "./iap/store";
@@ -304,7 +305,8 @@ export default function WebScreen() {
         endCover();
         if (!(e instanceof LoginCancelled)) {
           reportLoginFailure(provider, e);
-          Alert.alert("로그인이 안 됐어", "잠시 후 다시 시도해줘");
+          const { title, body } = loginFailureAlert(provider, e);
+          Alert.alert(title, body);
         }
       }
     },

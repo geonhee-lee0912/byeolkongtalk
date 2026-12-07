@@ -20,3 +20,13 @@ export function loginFailureLog(provider: LoginProvider, platform: string, e: un
     },
   };
 }
+
+/** 실패 알림 문구. 애플 로그인 창이 '알 수 없는 오류'(ERR_REQUEST_UNKNOWN = ASAuthorizationError 1000)로 끝난 경우만 따로 —
+ *  처음 애플로 가입하는 사람에게 애플 쪽에서 나는 오류로 보이고(우리 서버까지 오지 않는다) 다시 누르면 되는 경우가 많아,
+ *  다시 누르기와 카카오를 안내한다. 그 밖(카카오·서버 단계 실패)은 예전 문구 그대로 */
+export function loginFailureAlert(provider: LoginProvider, e: unknown): { title: string; body: string } {
+  if (provider === "apple" && (e as { code?: unknown } | null)?.code === "ERR_REQUEST_UNKNOWN") {
+    return { title: "애플 로그인이 잠깐 안 되고 있어", body: "한 번 더 눌러 보거나 카카오로 들어와줘" };
+  }
+  return { title: "로그인이 안 됐어", body: "잠시 후 다시 시도해줘" };
+}
