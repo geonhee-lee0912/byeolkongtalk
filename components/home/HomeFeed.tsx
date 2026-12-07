@@ -14,7 +14,7 @@ import {
   fortuneProductKey,
   type FortuneConfig,
 } from "@/lib/fortune/types";
-import { HOME_LOVE_BIG, HOME_LOVE_SMALL, HOME_MORE_TAGS, HOME_SAJU_PICKS, homeSajuName, homeYearSection } from "@/lib/home/home-layout";
+import { HOME_LOVE_BIG, HOME_LOVE_SMALL, HOME_MORE_TAGS, HOME_SAJU_PICKS, HOME_YEAR_ID, homeSajuName, homeYearSection, wantsYearFocus } from "@/lib/home/home-layout";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
 import SectionMark, { type SectionMarkKind } from "@/components/common/SectionMark";
 import Icon from "@/components/common/Icon";
@@ -60,6 +60,27 @@ export default function HomeFeed({
   // 12/1·2/1 경계를 넘긴 배포에서 서버 HTML(지난 연도)과 하이드레이션이 어긋난다(12-06 리뷰).
   const [year, setYear] = useState<ReturnType<typeof homeYearSection> | null>(null);
   useEffect(() => setYear(homeYearSection(new Date())), []);
+  // 신년 광고 착지 — 연도 칸이 그려진 뒤 한 번 그 칸으로(스펙 2026-12-07-신년-광고-2027 §1)
+  // 첫 방문은 글꼴·그림이 늦게 떠 위 내용이 늘어나며 칸이 밀린다(12-07 실측 129px) — 손대기 전 3초 동안은 다시 맞춘다.
+  useEffect(() => {
+    if (!year || !wantsYearFocus(window.location.search)) return;
+    const el = document.getElementById(HOME_YEAR_ID);
+    if (!el) return;
+    el.scrollIntoView();
+    const ro = new ResizeObserver(() => el.scrollIntoView());
+    ro.observe(document.body);
+    const userEvents = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    const stop = () => {
+      ro.disconnect();
+      for (const ev of userEvents) window.removeEventListener(ev, stop);
+    };
+    for (const ev of userEvents) window.addEventListener(ev, stop, { passive: true });
+    const timer = setTimeout(stop, 3000);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [year]);
   const picks = HOME_SAJU_PICKS.map((t) => currentFortuneConfig(t));
   const sajuClick = (cfg: FortuneConfig, section: "year" | "picks") => () =>
     trackUiEvent("home_saju_clicked", { meta: { type: fortuneProductKey(cfg), section } });
@@ -114,7 +135,7 @@ export default function HomeFeed({
 
       {/* ━━━ {연도} 운세 — 칸은 일 년 내내, NEW 는 12·1월만 ━━━ */}
       {year && (
-        <>
+        <section id={HOME_YEAR_ID} className="scroll-mt-14">
           <Title kind="calendar">{year.year}년 운세</Title>
           <button
             onClick={() => onSelect(YEAR_TAG, "year")}
@@ -149,7 +170,7 @@ export default function HomeFeed({
               </Link>
             ))}
           </div>
-        </>
+        </section>
       )}
 
       {/* ━━━ 매일 무료로 — 별마루만(운영자 12-06) ━━━ */}

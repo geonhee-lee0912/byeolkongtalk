@@ -9,7 +9,18 @@ import {
   HOME_SAJU_PICKS,
   homeSajuName,
   homeYearSection,
+  wantsYearFocus,
 } from "./home-layout";
+
+test("광고 착지 — focus=year 일 때만 2027 칸으로", () => {
+  assert.equal(wantsYearFocus("?focus=year"), true);
+  assert.equal(wantsYearFocus("?utm_source=fb&utm_content=newyear_2027&focus=year&fbclid=abc"), true);
+  assert.equal(wantsYearFocus("?focus=year&utm_source=fb"), true);
+  assert.equal(wantsYearFocus(""), false);
+  assert.equal(wantsYearFocus("?focus="), false);
+  assert.equal(wantsYearFocus("?focus=love"), false);
+  assert.equal(wantsYearFocus("?utm_content=year"), false);
+});
 
 test("홈 고민 배치 — 새해 고민을 뺀 10개를 한 번씩", () => {
   const all = [...HOME_LOVE_BIG, ...HOME_LOVE_SMALL, ...HOME_MORE_TAGS];
