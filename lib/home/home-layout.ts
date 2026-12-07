@@ -21,6 +21,13 @@ export function homeSajuName(cfg: FortuneConfig): string {
   return HOME_SAJU_SHORT[cfg.type] ?? cfg.label;
 }
 
+/** 신년 광고 착지(스펙 2026-12-07-신년-광고-2027 §1) — `/?focus=year` 로 오면 연도 칸으로 스크롤.
+ *  해시(#)가 아닌 질의 파라미터인 이유: Meta 가 붙이는 utm·fbclid 가 해시 뒤로 가면 유입 기록이 빈다. */
+export const HOME_YEAR_ID = "year-section";
+export function wantsYearFocus(search: string): boolean {
+  return new URLSearchParams(search).get("focus") === "year";
+}
+
 /** 연도 칸 — 칸은 일 년 내내, NEW 는 12·1월만. */
 export function homeYearSection(now: Date): {
   year: number;
