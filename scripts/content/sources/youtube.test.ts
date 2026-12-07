@@ -43,7 +43,7 @@ test("fetchShorts — 쇼츠만 거르는 조건을 붙여 부른다", async () 
   }) as unknown as typeof fetch;
   await fetchShorts("2026-12-01", "2026-12-07", { fetchFn: f, env, tokensPath: tokFile({ yt_refresh_token: "r" }) });
   const q = new URL(reportUrl).searchParams;
-  assert.equal(q.get("filters"), "creatorContentType==SHORTS");
+  assert.equal(q.get("filters"), "creatorContentType==shorts");
   assert.equal(q.get("ids"), "channel==MINE");
 });
 

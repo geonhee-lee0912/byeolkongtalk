@@ -131,7 +131,8 @@ export async function fetchShorts(start: string, end: string, o: Opts = {}): Pro
     startDate: start,
     endDate: end,
     dimensions: "video",
-    filters: "creatorContentType==SHORTS",
+    // 값은 소문자 — 대문자 SHORTS 는 400 Invalid value (12-07 실호출로 확인)
+    filters: "creatorContentType==shorts",
     metrics: METRICS.join(","),
     sort: "-views",
     maxResults: "50",
