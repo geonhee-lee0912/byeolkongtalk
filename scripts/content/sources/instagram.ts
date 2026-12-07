@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { type Env, type SourceCheck, DEFAULT_TOKENS_PATH, httpFail, readEnv, readTokens, writeTokensAtomic } from "../creds.ts";
 
 export const IG_GRAPH = "https://graph.instagram.com/v23.0";
-export const REEL_METRICS = ["reach", "views", "likes", "comments", "saved", "shares", "ig_reels_avg_watch_time"] as const;
+// reels_skip_rate = 처음 3초 안에 넘긴 비율(메타 추정치·개발 중, 2025-12 추가). 없어지면 하나씩 받기로 나머지는 산다
+export const REEL_METRICS = ["reach", "views", "likes", "comments", "saved", "shares", "ig_reels_avg_watch_time", "reels_skip_rate"] as const;
 const SOURCE = "인스타그램";
 
 export type ReelStat = { id: string; permalink: string; timestamp: string; caption: string; metrics: Record<string, number> };

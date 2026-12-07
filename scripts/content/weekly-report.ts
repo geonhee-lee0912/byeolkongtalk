@@ -5,10 +5,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import type { SearchRow } from "./sources/search-console.ts";
 import type { ReelStat } from "./sources/instagram.ts";
-import type { ShortStat } from "./sources/youtube.ts";
+import type { RetentionPoint, RetentionSummary, ShortStat } from "./sources/youtube.ts";
 import { readEnv } from "./creds.ts";
 
 type Landing = { source: string; landing: string; people: number; logged_in: number; read_after: number };
+/** 쇼츠 한 줄 + 시청 지속 요약(못 받으면 retentionError) */
+export type ShortRow = ShortStat & { durationSec?: number; retention?: RetentionSummary | null; retentionError?: string };
 type Key = "gsc" | "instagram" | "youtube" | "landings";
 export type ReportInput = { week: string; sources: Partial<Record<Key, unknown>>; errors: Partial<Record<Key, string>> };
 
@@ -48,8 +50,17 @@ export function buildReport(input: ReportInput): string {
   parts.push(
     section("인스타 릴스", "instagram", input, (d) =>
       table(
-        ["올린 때", "도달", "조회", "저장", "공유", "평균 시청(ms)", "링크"],
-        (d as ReelStat[]).map((r) => [r.timestamp.slice(0, 10), r.metrics.reach ?? "-", r.metrics.views ?? "-", r.metrics.saved ?? "-", r.metrics.shares ?? "-", r.metrics.ig_reels_avg_watch_time ?? "-", r.permalink]),
+        ["올린 때", "도달", "조회", "저장", "공유", "평균 시청(ms)", "3초 넘김", "링크"],
+        (d as ReelStat[]).map((r) => [
+          r.timestamp.slice(0, 10),
+          r.metrics.reach ?? "-",
+          r.metrics.views ?? "-",
+          r.metrics.saved ?? "-",
+          r.metrics.shares ?? "-",
+          r.metrics.ig_reels_avg_watch_time ?? "-",
+          r.metrics.reels_skip_rate ?? "-",
+          r.permalink,
+        ]),
       ),
     ),
   );
@@ -58,6 +69,22 @@ export function buildReport(input: ReportInput): string {
       table(
         ["영상", "조회", "참여 조회", "평균 시청(초)", "좋아요", "공유"],
         (d as ShortStat[]).map((s) => [s.videoId, s.views, s.engagedViews, s.avgViewDurationSec, s.likes, s.shares]),
+      ),
+    ),
+  );
+  parts.push(
+    section("쇼츠 이탈", "youtube", input, (d) =>
+      table(
+        ["영상", "길이(초)", "3초", "중간", "끝", "가장 많이 빠진 곳", "비슷한 길이 대비(0.5=중간)"],
+        (d as ShortRow[]).map((s) => {
+          if (s.retentionError) return [s.videoId, "-", "-", "-", "-", `못 받음: ${s.retentionError}`, "-"];
+          const r = s.retention;
+          if (!r) return [s.videoId, s.durationSec ?? "-", "-", "-", "-", "(데이터 없음)", "-"];
+          const b = r.biggestDrop;
+          const where = "fromSec" in b ? `${b.fromSec}~${b.toSec}초` : `${b.fromPct}~${b.toPct}% 지점`;
+          const p = (x: number | undefined) => (x === undefined ? "-" : `${x}%`);
+          return [s.videoId, s.durationSec ?? "-", p(r.at3sPct), p(r.midPct), p(r.endPct), `${where} (-${b.dropPct}%p)`, r.relative];
+        }),
       ),
     ),
   );
@@ -87,10 +114,12 @@ async function fetchLandings(): Promise<Landing[]> {
   return (await res.json()) as Landing[];
 }
 
+const curves: { videoId: string; durationSec?: number; points: RetentionPoint[] }[] = [];
+
 async function main() {
   const { fetchSearchQueries } = await import("./sources/search-console.ts");
   const { fetchReels, refreshIgToken } = await import("./sources/instagram.ts");
-  const { fetchShorts } = await import("./sources/youtube.ts");
+  const { fetchShorts, fetchRetention, summarizeRetention, estimateDurationSec } = await import("./sources/youtube.ts");
   const day = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
   const week = day(0);
   const input: ReportInput = { week, sources: {}, errors: {} };
@@ -100,7 +129,24 @@ async function main() {
     ["landings", fetchLandings],
     ["gsc", () => fetchSearchQueries({ start: day(10), end: day(3) })],
     ["instagram", () => fetchReels(day(28))],
-    ["youtube", () => fetchShorts(day(28), day(0))],
+    [
+      "youtube",
+      async () => {
+        const rows: ShortRow[] = [];
+        for (const s of await fetchShorts(day(28), day(0))) {
+          const durationSec = estimateDurationSec(s);
+          try {
+            const points = await fetchRetention(s.videoId, day(28), day(0));
+            curves.push({ videoId: s.videoId, durationSec, points });
+            rows.push({ ...s, durationSec, retention: summarizeRetention(points, durationSec) });
+          } catch (e) {
+            // 영상 하나가 실패해도 나머지 줄은 살린다
+            rows.push({ ...s, durationSec, retentionError: (e as Error).message });
+          }
+        }
+        return rows;
+      },
+    ],
   ];
   for (const [key, job] of jobs) {
     try {
@@ -112,6 +158,8 @@ async function main() {
   const out = resolve(process.cwd(), "content-assets/reports", `${week}.md`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, buildReport(input));
+  // 구간별 곡선 원본 — 장면표와 맞춰 어느 장면에서 빠졌는지 볼 때 쓴다
+  if (curves.length) writeFileSync(out.replace(/\.md$/, "-retention.json"), JSON.stringify(curves));
   console.log(`리포트: ${out}`);
 }
 

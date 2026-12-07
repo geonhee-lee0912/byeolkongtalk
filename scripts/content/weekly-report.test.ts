@@ -44,3 +44,27 @@ test("landings.sql: 기간 조건은 첫 방문을 고른 다음에 건다", asy
   assert.doesNotMatch(firstView, /interval '7 days'/);
   assert.match(raw.slice(raw.indexOf("order by anon_id, created_at")), /interval '7 days'/);
 });
+
+// 12-07 운영자: 어디서 빠졌는지 — 인스타는 3초 넘김, 유튜브는 구간별 이탈
+test("인스타 3초 넘김·쇼츠 이탈 표", () => {
+  const md = buildReport({
+    week: "2026-12-14",
+    sources: {
+      instagram: [{ id: "1", permalink: "p1", timestamp: "2026-12-09T10:00:00+0000", caption: "", metrics: { reach: 10, reels_skip_rate: 42.5 } }],
+      youtube: [
+        {
+          videoId: "v1", views: 100, engagedViews: 80, minutesWatched: 30, avgViewDurationSec: 12, avgViewPct: 40, likes: 5, shares: 1,
+          durationSec: 30,
+          retention: { at3sPct: 91, midPct: 55, endPct: 40, biggestDrop: { fromSec: 7.5, toSec: 9, dropPct: 12 }, relative: 0.62 },
+        },
+        { videoId: "v2", views: 3, engagedViews: 1, minutesWatched: 0, avgViewDurationSec: 5, avgViewPct: 20, likes: 0, shares: 0, retentionError: "HTTP 400" },
+      ],
+    },
+    errors: {},
+  });
+  assert.match(md, /3초 넘김/);
+  assert.match(md, /\| 42\.5 \|/);
+  assert.match(md, /## 쇼츠 이탈/);
+  assert.match(md, /\| v1 \| 30 \| 91% \| 55% \| 40% \| 7\.5~9초 \(-12%p\) \| 0\.62 \|/);
+  assert.match(md, /\| v2 \| .*HTTP 400/);
+});

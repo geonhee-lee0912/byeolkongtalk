@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseInsights, fetchReels, refreshIgToken, checkInstagram } from "./instagram.ts";
+import { parseInsights, fetchReels, refreshIgToken, checkInstagram, REEL_METRICS } from "./instagram.ts";
 
 const env = { IG_USER_ID: "17841", IG_ACCESS_TOKEN: "tok" };
 const tokFile = () => join(mkdtempSync(join(tmpdir(), "ig-")), "t.json");
@@ -108,4 +108,10 @@ test("토큰 파일에 env 토큰 원문은 남기지 않는다(지문만)", asy
   const { f } = tokenSeen();
   await refreshIgToken({ fetchFn: f, env, tokensPath: p });
   assert.equal(readFileSync(p, "utf8").includes('"tok"'), false);
+});
+
+// 12-07 운영자: 어디서 빠졌는지 보고 싶다 — API 가 주는 건 평균 시청 시간과 '3초 안에 넘긴 비율'뿐(초 단위 곡선 없음)
+test("릴스 지표에 3초 안 넘김 비율(reels_skip_rate)을 같이 받는다", () => {
+  assert.ok((REEL_METRICS as readonly string[]).includes("reels_skip_rate"));
+  assert.ok((REEL_METRICS as readonly string[]).includes("ig_reels_avg_watch_time"));
 });
