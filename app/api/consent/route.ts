@@ -8,6 +8,7 @@ import { REQUIRED_ITEMS, type ConsentItem } from "@/lib/consent/versions";
 import { isSameOriginRequest } from "@/lib/consent/csrf";
 import { parseAppUserAgent } from "@/lib/app-bridge/protocol";
 import { getAdConsent, setAdConsent } from "@/lib/push/store";
+import { noticeOf } from "@/lib/push/user-api";
 
 const ROUTE = "/api/consent";
 
@@ -44,14 +45,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "save_failed" }, { status: 500 });
   }
 
-  // 광고 동의는 덤 — 실패해도 필수 동의 저장은 성공으로 답한다
+  // 광고 동의는 덤 — 실패해도 필수 동의 저장은 성공으로 답한다. 동의가 새로 생긴 때만 결과 통지(법정)를 내려준다.
+  let adNotice: ReturnType<typeof noticeOf> = null;
   if (ad) {
     try {
       const cur = await getAdConsent(userId, db);
-      if (cur?.status !== "granted") await setAdConsent(userId, true, "consent_screen", null, db);
+      if (cur?.status !== "granted") {
+        const r = await setAdConsent(userId, true, "consent_screen", null, db);
+        if (r.ok) adNotice = noticeOf(r);
+      }
     } catch (err) {
       await logError(err, { route: ROUTE, userId, extra: { step: "ad_consent" } });
     }
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, adNotice });
 }

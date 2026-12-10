@@ -101,6 +101,21 @@ test("me: 시행 뒤 가입 + 완료 결제 + 광고 동의 중 → 맥락 true,
   assert.equal(body.consentContext.hasPayments, true);
 });
 
+test("hasPaymentHistory: refunded 만 → true, pending 만 → false, completed → true, DB 오류는 던짐", async () => {
+  const { fakes } = await load();
+  const { hasPaymentHistory } = await import("./payments.ts");
+  const db = fakes.getServiceSupabase() as never;
+  fakes.rows("payments").push({ id: 1, user_id: fakes.USER_ID, status: "pending" });
+  assert.equal(await hasPaymentHistory(db, fakes.USER_ID), false);
+  fakes.rows("payments").push({ id: 2, user_id: fakes.USER_ID, status: "refunded" });
+  assert.equal(await hasPaymentHistory(db, fakes.USER_ID), true);
+  fakes.reset();
+  fakes.rows("payments").push({ id: 3, user_id: fakes.USER_ID, status: "completed" });
+  assert.equal(await hasPaymentHistory(db, fakes.USER_ID), true);
+  fakes.state.tableErrors.payments = { message: "boom" };
+  await assert.rejects(hasPaymentHistory(db, fakes.USER_ID));
+});
+
 test("me: 필수 3개 모두 동의 기록 있으면 consentRequired 빈 배열", async () => {
   const { me, fakes } = await load();
   seedUser(fakes, "2026-06-01T00:00:00Z");
@@ -144,7 +159,10 @@ test("POST /api/consent: 3개 + ad true → user_consents 3행(앱 UA 는 ios) +
   const { consent, fakes } = await load();
   const res = await consent(post("/api/consent", { items: ALL, ad: true }, { "user-agent": APP_UA }));
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true });
+  const json = await res.json();
+  assert.equal(json.ok, true);
+  assert.equal(json.adNotice.kind, "grant");
+  assert.match(json.adNotice.date, /\S/);
   const saved = fakes.rows("user_consents");
   assert.deepEqual(saved.map((r) => r.item).sort(), [...ALL].sort());
   assert.ok(saved.every((r) => r.action === "granted" && r.platform === "ios" && r.screen === "consent_gate" && r.user_id === fakes.USER_ID));
@@ -157,6 +175,7 @@ test("POST /api/consent: 웹(앱 UA 없음)은 platform web, ad false 면 광고
   const { consent, fakes } = await load();
   await consent(post("/api/consent", { items: ALL, ad: false }, { "user-agent": "Mozilla/5.0 Chrome" }));
   assert.ok(fakes.rows("user_consents").every((r) => r.platform === "web"));
+  assert.equal((await (await consent(post("/api/consent", { items: ALL, ad: false }))).json()).adNotice, null);
   assert.equal(fakes.state.rpcs.length, 0);
 });
 
@@ -166,6 +185,7 @@ test("POST /api/consent: 이미 광고 동의 중이면 setAdConsent 호출 안 
   const res = await consent(post("/api/consent", { items: ALL, ad: true }));
   assert.equal(res.status, 200);
   assert.equal(fakes.state.rpcs.length, 0);
+  assert.equal((await res.json()).adNotice, null);
 });
 
 test("POST /api/consent: 광고 저장이 실패해도 필수 동의 저장은 200", async () => {
@@ -174,6 +194,7 @@ test("POST /api/consent: 광고 저장이 실패해도 필수 동의 저장은 2
   const res = await consent(post("/api/consent", { items: ALL, ad: true }));
   assert.equal(res.status, 200);
   assert.equal(fakes.rows("user_consents").length, 3);
+  assert.equal((await res.json()).adNotice, null);
   assert.ok(fakes.state.logs.some((l) => l.level === "error"));
 });
 

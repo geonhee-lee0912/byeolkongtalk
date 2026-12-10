@@ -9,6 +9,7 @@ import { httpsProfileImg } from "@/lib/auth/profile-img";
 import type { AuthProvider } from "@/lib/auth/identity-hash";
 import { getMissingConsents } from "@/lib/consent/gate";
 import { CONSENT_EFFECTIVE_AT, type ConsentItem } from "@/lib/consent/versions";
+import { hasPaymentHistory } from "@/lib/consent/payments";
 import { getAdConsent } from "@/lib/push/store";
 import { logError } from "@/lib/logger";
 
@@ -57,16 +58,11 @@ export async function GET() {
   try {
     consentRequired = await getMissingConsents(supabase, row.id);
     if (consentRequired.length > 0) {
-      const { count, error } = await supabase
-        .from("payments")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", row.id)
-        .eq("status", "completed");
-      if (error) throw new Error(`payments 조회 실패: ${error.message}`);
+      const hasPayments = await hasPaymentHistory(supabase, row.id);
       const ad = await getAdConsent(row.id, supabase);
       consentContext = {
         isNewMember: new Date(row.created_at as string).getTime() >= CONSENT_EFFECTIVE_AT.getTime(),
-        hasPayments: (count ?? 0) > 0,
+        hasPayments,
         adConsented: ad?.status === "granted",
       };
     }
