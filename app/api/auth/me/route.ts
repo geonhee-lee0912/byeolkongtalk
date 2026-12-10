@@ -7,6 +7,10 @@ import { isAdminUserId } from "@/lib/admin";
 import { getUserIdentities, primaryIdentity } from "@/lib/auth/user-identity";
 import { httpsProfileImg } from "@/lib/auth/profile-img";
 import type { AuthProvider } from "@/lib/auth/identity-hash";
+import { getMissingConsents } from "@/lib/consent/gate";
+import { CONSENT_EFFECTIVE_AT, type ConsentItem } from "@/lib/consent/versions";
+import { getAdConsent } from "@/lib/push/store";
+import { logError } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +29,7 @@ export async function GET() {
   const supabase = getServiceSupabase();
   const { data: row } = await supabase
     .from("users")
-    .select("id, nickname, profile_img")
+    .select("id, nickname, profile_img, created_at")
     .eq("id", userId)
     .single();
 
@@ -47,6 +51,30 @@ export async function GET() {
     // 기본값 유지
   }
 
+  // 동의 상태 — 조회가 실패해도 로그인은 막지 않는다(미동의 없음으로 내려준다)
+  let consentRequired: ConsentItem[] = [];
+  let consentContext = { isNewMember: false, hasPayments: false, adConsented: false };
+  try {
+    consentRequired = await getMissingConsents(supabase, row.id);
+    if (consentRequired.length > 0) {
+      const { count, error } = await supabase
+        .from("payments")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", row.id)
+        .eq("status", "completed");
+      if (error) throw new Error(`payments 조회 실패: ${error.message}`);
+      const ad = await getAdConsent(row.id, supabase);
+      consentContext = {
+        isNewMember: new Date(row.created_at as string).getTime() >= CONSENT_EFFECTIVE_AT.getTime(),
+        hasPayments: (count ?? 0) > 0,
+        adConsented: ad?.status === "granted",
+      };
+    }
+  } catch (err) {
+    consentRequired = [];
+    await logError(err, { route: "/api/auth/me", userId: row.id, extra: { step: "consent_lookup" } });
+  }
+
   return NextResponse.json({
     user: {
       id: row.id,
@@ -57,5 +85,7 @@ export async function GET() {
     anonymousId,
     isAuthenticated: true,
     isAdmin: isAdminUserId(row.id),
+    consentRequired,
+    consentContext,
   });
 }

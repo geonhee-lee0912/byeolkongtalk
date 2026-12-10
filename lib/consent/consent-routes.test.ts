@@ -1,0 +1,239 @@
+// 동의 상태 응답(/api/auth/me)·저장(/api/consent)·거부(/api/consent/refuse)·대화 삭제 — 의존성은 resolve 훅으로
+// ./consent-routes.fakes.ts(메모리 DB·세션·로거)로 바꿔 끼운다. 동의 계산·광고 동의 저장소 코드는 진짜가 돈다.
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import * as nodeModule from "node:module";
+import { NextRequest } from "next/server";
+import type * as Fakes from "./consent-routes.fakes.ts";
+
+globalThis.fetch = (async (input: unknown) => {
+  throw new Error(`consent-routes.test: 네트워크 호출 금지 — ${String(input)}`);
+}) as typeof fetch;
+
+const BASE = "http://localhost:3000";
+process.env.NEXT_PUBLIC_BASE_URL = BASE;
+
+type ResolveResult = { url: string; format?: string | null; shortCircuit?: boolean };
+type RegisterHooks = (hooks: {
+  resolve: (s: string, c: unknown, next: (s: string, c?: unknown) => ResolveResult) => ResolveResult;
+}) => unknown;
+const registerHooks = (nodeModule as unknown as { registerHooks?: RegisterHooks }).registerHooks;
+
+const FAKES_URL = new URL("./consent-routes.fakes.ts", import.meta.url).href;
+const FAKED = ["/lib/supabase.ts", "/lib/session.ts", "/lib/logger.ts"];
+
+type Handler = (request: NextRequest) => Promise<Response>;
+type Loaded = {
+  fakes: typeof Fakes;
+  me: () => Promise<Response>;
+  consent: Handler;
+  refuse: Handler;
+  deleteConversations: typeof import("./conversations.ts").deleteConversations;
+};
+let loaded: Promise<Loaded> | null = null;
+function load(): Promise<Loaded> {
+  loaded ??= (async () => {
+    registerHooks!({
+      resolve(specifier, context, next) {
+        const r = next(specifier, context);
+        return FAKED.some((s) => r.url.endsWith(s)) ? { ...r, url: FAKES_URL } : r;
+      },
+    });
+    const fakes = (await import(FAKES_URL)) as typeof Fakes;
+    const me = (await import("@/app/api/auth/me/route")).GET;
+    const consent = (await import("@/app/api/consent/route")).POST;
+    const refuse = (await import("@/app/api/consent/refuse/route")).POST;
+    const { deleteConversations } = await import("./conversations.ts");
+    return { fakes, me, consent, refuse, deleteConversations };
+  })();
+  return loaded;
+}
+
+const APP_UA = "Mozilla/5.0 ByeolkongApp/1.0.1 (ios)";
+function post(path: string, body?: unknown, headers: Record<string, string> = {}): NextRequest {
+  return new NextRequest(`${BASE}${path}`, {
+    method: "POST",
+    headers: { origin: BASE, "content-type": "application/json", ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+const ALL = ["age14", "terms", "sensitive"];
+
+beforeEach(async () => {
+  (await load()).fakes.reset();
+});
+
+function seedUser(f: typeof Fakes, createdAt: string) {
+  f.rows("users").push({ id: f.USER_ID, nickname: "콩", profile_img: null, created_at: createdAt });
+}
+function seedConversations(f: typeof Fakes) {
+  f.rows("readings").push(
+    { id: "r1", user_id: f.USER_ID, question: "연애 고민" },
+    { id: "r2", user_id: f.USER_ID, question: "직장 고민" },
+    { id: "r3", user_id: "someone-else", question: "남의 고민" },
+  );
+  f.rows("messages").push(
+    { id: 1, reading_id: "r1" },
+    { id: 2, reading_id: "r1" },
+    { id: 3, reading_id: "r2" },
+    { id: 4, reading_id: "r3" },
+  );
+}
+
+test("me: 기록 없는 기존 회원 → consentRequired 3개, isNewMember false", async () => {
+  const { me, fakes } = await load();
+  seedUser(fakes, "2026-06-01T00:00:00Z");
+  const body = await (await me()).json();
+  assert.deepEqual(body.consentRequired, ALL);
+  assert.deepEqual(body.consentContext, { isNewMember: false, hasPayments: false, adConsented: false });
+  assert.equal(body.isAuthenticated, true);
+});
+
+test("me: 시행 뒤 가입 + 완료 결제 + 광고 동의 중 → 맥락 true, 결제 대기만 있으면 false", async () => {
+  const { me, fakes } = await load();
+  seedUser(fakes, "2026-12-12T00:00:00Z");
+  fakes.rows("payments").push({ id: 1, user_id: fakes.USER_ID, status: "pending" });
+  fakes.rows("ad_consents").push({ user_id: fakes.USER_ID, status: "granted", first_granted_at: "x", granted_at: "x" });
+  let body = await (await me()).json();
+  assert.deepEqual(body.consentContext, { isNewMember: true, hasPayments: false, adConsented: true });
+  fakes.rows("payments").push({ id: 2, user_id: fakes.USER_ID, status: "completed" });
+  body = await (await me()).json();
+  assert.equal(body.consentContext.hasPayments, true);
+});
+
+test("me: 필수 3개 모두 동의 기록 있으면 consentRequired 빈 배열", async () => {
+  const { me, fakes } = await load();
+  seedUser(fakes, "2026-06-01T00:00:00Z");
+  const { CONSENT_VERSIONS } = await import("./versions.ts");
+  for (const item of ALL) {
+    fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: CONSENT_VERSIONS[item as "age14"], action: "granted", created_at: "2026-12-11T05:00:00Z" });
+  }
+  assert.deepEqual((await (await me()).json()).consentRequired, []);
+});
+
+test("me: 동의 조회가 실패해도 로그인 응답은 그대로, consentRequired 는 [] 이고 로그가 남는다", async () => {
+  const { me, fakes } = await load();
+  seedUser(fakes, "2026-06-01T00:00:00Z");
+  fakes.state.tableErrors.user_consents = { message: "boom" };
+  const res = await me();
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.consentRequired, []);
+  assert.equal(body.user.id, fakes.USER_ID);
+  assert.equal(body.isAuthenticated, true);
+  assert.ok(fakes.state.logs.some((l) => l.level === "error" && l.route === "/api/auth/me"));
+});
+
+test("POST /api/consent: terms 빠지면 400 required_missing, 아무것도 기록 안 함", async () => {
+  const { consent, fakes } = await load();
+  const res = await consent(post("/api/consent", { items: ["age14", "sensitive"], ad: true }));
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { error: "required_missing" });
+  assert.equal(fakes.rows("user_consents").length, 0);
+  assert.equal(fakes.state.rpcs.length, 0);
+});
+
+test("POST /api/consent: 모르는 항목은 400, 기록 없음", async () => {
+  const { consent, fakes } = await load();
+  const res = await consent(post("/api/consent", { items: [...ALL, "marketing"], ad: false }));
+  assert.equal(res.status, 400);
+  assert.equal(fakes.rows("user_consents").length, 0);
+});
+
+test("POST /api/consent: 3개 + ad true → user_consents 3행(앱 UA 는 ios) + setAdConsent(consent_screen)", async () => {
+  const { consent, fakes } = await load();
+  const res = await consent(post("/api/consent", { items: ALL, ad: true }, { "user-agent": APP_UA }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  const saved = fakes.rows("user_consents");
+  assert.deepEqual(saved.map((r) => r.item).sort(), [...ALL].sort());
+  assert.ok(saved.every((r) => r.action === "granted" && r.platform === "ios" && r.screen === "consent_gate" && r.user_id === fakes.USER_ID));
+  assert.equal(fakes.state.rpcs.length, 1);
+  assert.equal(fakes.state.rpcs[0].args.p_source, "consent_screen");
+  assert.equal(fakes.state.rpcs[0].args.p_grant, true);
+});
+
+test("POST /api/consent: 웹(앱 UA 없음)은 platform web, ad false 면 광고 호출 없음", async () => {
+  const { consent, fakes } = await load();
+  await consent(post("/api/consent", { items: ALL, ad: false }, { "user-agent": "Mozilla/5.0 Chrome" }));
+  assert.ok(fakes.rows("user_consents").every((r) => r.platform === "web"));
+  assert.equal(fakes.state.rpcs.length, 0);
+});
+
+test("POST /api/consent: 이미 광고 동의 중이면 setAdConsent 호출 안 함", async () => {
+  const { consent, fakes } = await load();
+  fakes.rows("ad_consents").push({ user_id: fakes.USER_ID, status: "granted", first_granted_at: "x", granted_at: "x" });
+  const res = await consent(post("/api/consent", { items: ALL, ad: true }));
+  assert.equal(res.status, 200);
+  assert.equal(fakes.state.rpcs.length, 0);
+});
+
+test("POST /api/consent: 광고 저장이 실패해도 필수 동의 저장은 200", async () => {
+  const { consent, fakes } = await load();
+  fakes.state.rpcError = { message: "rpc down" };
+  const res = await consent(post("/api/consent", { items: ALL, ad: true }));
+  assert.equal(res.status, 200);
+  assert.equal(fakes.rows("user_consents").length, 3);
+  assert.ok(fakes.state.logs.some((l) => l.level === "error"));
+});
+
+test("POST /api/consent: 다른 출처 요청은 403", async () => {
+  const { consent, fakes } = await load();
+  const res = await consent(post("/api/consent", { items: ALL, ad: false }, { origin: "https://evil.example" }));
+  assert.equal(res.status, 403);
+  assert.equal(fakes.rows("user_consents").length, 0);
+});
+
+test("POST /api/consent/refuse: messages 삭제 + question null + sensitive refused 기록, 두 번째 호출도 다시 삭제", async () => {
+  const { refuse, fakes } = await load();
+  seedConversations(fakes);
+  const res = await refuse(post("/api/consent/refuse", {}));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.deepEqual(fakes.rows("messages").map((m) => m.id), [4]);
+  assert.deepEqual(fakes.rows("readings").map((r) => r.question), [null, null, "남의 고민"]);
+  assert.equal(fakes.rows("readings").length, 3);
+  const c = fakes.rows("user_consents");
+  assert.equal(c.length, 1);
+  assert.deepEqual([c[0].item, c[0].action], ["sensitive", "refused"]);
+  assert.equal(fakes.rows("consent_cleanups")[0].kind, "refused");
+
+  // 다시 동의했다 새 대화를 만들고 또 거부해도 지워진다
+  fakes.rows("readings").push({ id: "r4", user_id: fakes.USER_ID, question: "새 고민" });
+  fakes.rows("messages").push({ id: 5, reading_id: "r4" });
+  await refuse(post("/api/consent/refuse", {}));
+  assert.deepEqual(fakes.rows("messages").map((m) => m.id), [4]);
+  assert.equal(fakes.rows("readings").find((r) => r.id === "r4")!.question, null);
+  assert.equal(fakes.rows("user_consents").length, 2);
+});
+
+test("deleteConversations(bulk): 두 번째 호출은 {deleted:false}", async () => {
+  const { deleteConversations, fakes } = await load();
+  seedConversations(fakes);
+  const db = fakes.getServiceSupabase() as never;
+  assert.deepEqual(await deleteConversations(db, fakes.USER_ID, "bulk"), { deleted: true });
+  assert.equal(fakes.rows("consent_cleanups")[0].kind, "bulk");
+  fakes.rows("readings").push({ id: "r9", user_id: fakes.USER_ID, question: "나중 고민" });
+  assert.deepEqual(await deleteConversations(db, fakes.USER_ID, "bulk"), { deleted: false });
+  assert.equal(fakes.rows("readings").find((r) => r.id === "r9")!.question, "나중 고민");
+});
+
+test("deleteConversations: 대화가 많아도(1500건) 전부 지운다", async () => {
+  const { deleteConversations, fakes } = await load();
+  for (let i = 0; i < 1500; i++) {
+    fakes.rows("readings").push({ id: `m${i}`, user_id: fakes.USER_ID, question: "q" });
+    fakes.rows("messages").push({ id: i, reading_id: `m${i}` });
+  }
+  await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
+  assert.equal(fakes.rows("messages").length, 0);
+});
+
+test("비로그인 → 두 POST 모두 401, 기록·삭제 없음", async () => {
+  const { consent, refuse, fakes } = await load();
+  seedConversations(fakes);
+  fakes.state.sessionUserId = null;
+  assert.equal((await consent(post("/api/consent", { items: ALL, ad: true }))).status, 401);
+  assert.equal((await refuse(post("/api/consent/refuse", {}))).status, 401);
+  assert.equal(fakes.rows("user_consents").length, 0);
+  assert.equal(fakes.rows("messages").length, 4);
+});
