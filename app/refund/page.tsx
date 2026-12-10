@@ -24,7 +24,7 @@ export default function RefundPage() {
         시행일: {SHIM_DATE}
       </p>
       <p className="text-12 text-eye-purple text-center mb-6 px-4 py-2.5 rounded-2xl bg-cream/50 border border-lilac-soft/60 leading-[1.6]">
-        12월 11일 개정 &mdash; 회원에게 유리한 변경(부분 환불·환불 기간·신청
+        {SHIM_DATE.replace("2026년 ", "")} 개정 &mdash; 회원에게 유리한 변경(부분 환불·환불 기간·신청
         방법)이라 바로 적용해요.
       </p>
 
@@ -60,8 +60,8 @@ export default function RefundPage() {
             <li><b>별의 유효기간</b>: 별에는 따로 유효기간을 두지 않습니다.
               유상 별의 환불 청구는 결제일부터 5년 안에 할 수 있습니다.</li>
             <li><b>회원 간 양도</b>: 충전된 별은 <b>회원 간 양도가 불가능</b>하며,
-              양도·매매·증여 등을 통해 이전된 별에 대한 환불은 처리되지
-              않습니다.</li>
+              양도·매매 등을 통해 이전된 별에 대한 환불은 처리되지
+              않습니다(회사가 제공하는 선물 기능으로 받은 유상 별은 제외).</li>
           </ol>
         </Article>
 
