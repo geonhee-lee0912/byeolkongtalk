@@ -27,7 +27,7 @@ test("환불정책: 개정 배너는 한 문자열로 렌더한다(공백 유실
 });
 
 test("이용약관: 별 유효기간·환급 문구", () => {
-  const s = read("app/terms/page.tsx");
+  const s = read("components/legal/TermsBody.tsx");
   for (const banned of ["자동 소멸", "1년 이내로 제한", "현금으로 환급되지"]) {
     assert.ok(!s.includes(banned), banned);
   }
