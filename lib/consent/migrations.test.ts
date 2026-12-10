@@ -1,0 +1,69 @@
+// 동의 게이트 마이그레이션 2개의 정적 검사 — SQL 은 여기서 실행하지 않으니, 빠뜨리면 사고인 줄(RLS·GRANT·REVOKE·CHECK 목록·보관 기간)을 글자로 잠근다.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (f: string) => readFileSync(new URL(`../../supabase/migrations/${f}`, import.meta.url), "utf8");
+const consents = read("20261211000000_user_consents.sql");
+const retention = read("20261211000100_consent_retention.sql");
+
+test("user_consents: RLS·service_role GRANT·시퀀스 GRANT·탈퇴 CASCADE", () => {
+  assert.match(consents, /create table public\.user_consents/i);
+  assert.match(consents, /alter table public\.user_consents enable row level security/i);
+  assert.match(consents, /grant select, insert, update, delete on public\.user_consents to service_role/i);
+  assert.match(consents, /grant usage, select, update on sequence public\.user_consents_id_seq to service_role/i);
+  assert.match(consents, /references public\.users\(id\) on delete cascade/i);
+  assert.match(consents, /\(user_id, item, created_at desc\)/i);
+});
+
+test("consent_cleanups: RLS·service_role GRANT·탈퇴 CASCADE(시퀀스 없음)", () => {
+  assert.match(consents, /create table public\.consent_cleanups/i);
+  assert.match(consents, /alter table public\.consent_cleanups enable row level security/i);
+  assert.match(consents, /grant select, insert, update, delete on public\.consent_cleanups to service_role/i);
+  assert.doesNotMatch(consents, /consent_cleanups_id_seq/);
+  assert.match(consents, /user_id uuid primary key references public\.users\(id\) on delete cascade/i);
+  assert.match(consents, /kind in \('refused','bulk'\)/);
+});
+
+test("user_consents 의 항목 CHECK 는 age14·terms·sensitive 만", () => {
+  const m = consents.match(/item text not null check \(item in \(([^)]*)\)\)/i);
+  assert.ok(m, "item CHECK 를 찾지 못함");
+  const items = m[1].split(",").map((s) => s.trim().replace(/'/g, ""));
+  assert.deepEqual(items, ["age14", "terms", "sensitive"]);
+});
+
+test("anon·authenticated 에는 권한을 주지 않는다", () => {
+  assert.doesNotMatch(consents, /to (anon|authenticated)/i);
+  assert.doesNotMatch(retention, /grant [^;]* to (anon|authenticated)/i);
+});
+
+test("'consent_screen' 은 CHECK 와 함수 허용 목록 둘 다에", () => {
+  const check = retention.match(/ad_consent_events_source_check[\s\S]*?\)\);/i);
+  assert.ok(check && check[0].includes("'consent_screen'"), "CHECK 에 없음");
+  const fn = retention.match(/function public\.push_set_ad_consent[\s\S]*?\n\$\$;/i);
+  assert.ok(fn && fn[0].includes("'consent_screen'"), "함수 허용 목록에 없음");
+});
+
+test("위기 기록 FK 는 탈퇴 CASCADE", () => {
+  assert.match(retention, /sensitive_alerts_user_id_fkey[\s\S]*?on delete cascade/i);
+});
+
+test("purge: 보너스·탈퇴 해시는 3년, 나머지 1년 기준은 그대로", () => {
+  assert.match(retention, /v_three_years_ago timestamptz := now\(\) - interval '3 years'/);
+  assert.match(retention, /interval '1 year'/);
+  assert.match(retention, /c\.claimed_at < v_three_years_ago/);
+  assert.match(retention, /w\.withdrawn_at >= v_three_years_ago/);
+  assert.match(retention, /w\.withdrawn_at < v_three_years_ago/);
+  assert.match(retention, /s\.created_at < v_year_ago/);
+});
+
+test("교체한 함수마다 REVOKE ALL 이 뒤따른다", () => {
+  for (const sql of [consents, retention]) {
+    const fns = [...sql.matchAll(/create or replace function (public\.\w+)\(/gi)].map((m) => m[1]);
+    for (const f of fns) {
+      assert.ok(new RegExp("revoke (all|execute) on function " + f.replace(".", "[.]") + "[(]", "i").test(sql), `${f} REVOKE 없음`);
+      assert.ok(new RegExp("grant execute on function " + f.replace(".", "[.]") + "[(][^)]*[)] to service_role", "i").test(sql), `${f} GRANT 없음`);
+    }
+  }
+  assert.equal([...retention.matchAll(/create or replace function/gi)].length, 2);
+});
