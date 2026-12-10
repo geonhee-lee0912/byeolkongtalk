@@ -15,3 +15,7 @@ test("환불정책: 필수 문구가 있다", () => {
     assert.ok(s.includes(must), must);
   }
 });
+test("환불정책: 선물받은 유상 별 예외는 제2조 3호와 양도 항목이 같은 문구를 쓴다", () => {
+  const s = read("app/refund/page.tsx").replace(/\s+/g, " ");
+  assert.equal(s.split("선물 기능으로 받은 유상 별").length - 1, 2);
+});
