@@ -1,0 +1,52 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONSENT_EFFECTIVE_AT, CONSENT_VERSIONS, REQUIRED_ITEMS, type ConsentItem } from "./versions";
+
+export type ConsentAction = "granted" | "refused";
+export type ConsentRecord = { item: ConsentItem; version: string; action: ConsentAction; created_at?: string };
+
+/** 항목별 가장 최근 기록이 현재 버전 granted 가 아니면 미동의. 입력 순서에 의존하지 않는다(created_at 우선, 없으면 배열 뒤쪽이 최신). */
+export function computeMissing(records: ConsentRecord[], now: Date): ConsentItem[] {
+  if (now.getTime() < CONSENT_EFFECTIVE_AT.getTime()) return [];
+  const latest = new Map<ConsentItem, { rec: ConsentRecord; t: number; idx: number }>();
+  records.forEach((rec, idx) => {
+    const parsed = rec.created_at ? Date.parse(rec.created_at) : NaN;
+    const t = Number.isNaN(parsed) ? -Infinity : parsed;
+    const cur = latest.get(rec.item);
+    if (!cur || t > cur.t || (t === cur.t && idx > cur.idx)) latest.set(rec.item, { rec, t, idx });
+  });
+  return REQUIRED_ITEMS.filter((item) => {
+    const rec = latest.get(item)?.rec;
+    return !(rec && rec.action === "granted" && rec.version === CONSENT_VERSIONS[item]);
+  });
+}
+
+// DB 오류는 던진다 — 실패 시 열어줄지 막을지는 호출자가 정한다(게이트 API 는 오류를 "동의함"으로 답하면 안 된다).
+export async function getMissingConsents(db: SupabaseClient, userId: string, now: Date = new Date()): Promise<ConsentItem[]> {
+  const { data, error } = await db
+    .from("user_consents")
+    .select("item, version, action, created_at")
+    .eq("user_id", userId)
+    .in("item", [...REQUIRED_ITEMS]);
+  if (error) throw new Error(`user_consents 조회 실패: ${error.message}`);
+  return computeMissing((data ?? []) as ConsentRecord[], now);
+}
+
+export async function recordConsents(
+  db: SupabaseClient,
+  userId: string,
+  items: ConsentItem[],
+  action: ConsentAction,
+  ctx: { screen: string; platform: "web" | "ios" | "android" },
+): Promise<void> {
+  if (items.length === 0) return;
+  const rows = items.map((item) => ({
+    user_id: userId,
+    item,
+    version: CONSENT_VERSIONS[item],
+    action,
+    screen: ctx.screen,
+    platform: ctx.platform,
+  }));
+  const { error } = await db.from("user_consents").insert(rows);
+  if (error) throw new Error(`user_consents 기록 실패: ${error.message}`);
+}
