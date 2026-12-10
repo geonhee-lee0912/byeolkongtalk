@@ -437,7 +437,7 @@ function ShopContent() {
               <p className="mt-3 text-12 text-text-light text-center leading-relaxed break-keep">{storeLine}</p>
             )}
 
-            {/* 안내 카피 — 반말 세 줄 · 12(디자인 다듬기 상점 ⑦ N1, 운영자 11-21). 이용 기간(1년)·환불 정책 링크는 고지라 꼭 둔다 */}
+            {/* 안내 카피 — 반말 세 줄 · 12(디자인 다듬기 상점 ⑦ N1, 운영자 11-21). 결제 전 철회·환불 안내(설계 D16)·환불 정책 링크는 고지라 꼭 둔다 */}
             <div className="card mt-5">
               <p className="text-13 font-bold text-eye-purple mb-2">
                 결제 안내
@@ -456,8 +456,8 @@ function ShopContent() {
                 </li>
                 <li>· 결제하고 7일 안이면 안 쓴 별은 수수료 없이 결제 취소할 수 있어</li>
                 <li>· 상담·운세에 쓴 별은 취소가 안 돼</li>
-                <li>· 환불하면 그 결제로 받은 보너스 별도 같은 비율만큼 돌려받아</li>
-                <li>· 7일이 지나도 안 쓴 별은 환불돼</li>
+                <li>· 환불하면 그 결제로 받은 보너스 별도 환불한 비율만큼 회수돼</li>
+                <li>· 7일이 지나도 안 쓴 유료 별은 수수료 없이 환불돼</li>
                 <li className="app-only">· 앱 결제는 App Store·Google Play에서 환불 신청해</li>
               </ul>
             </div>

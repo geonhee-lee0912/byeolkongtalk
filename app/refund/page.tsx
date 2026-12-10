@@ -24,8 +24,7 @@ export default function RefundPage() {
         시행일: {SHIM_DATE}
       </p>
       <p className="text-12 text-eye-purple text-center mb-6 px-4 py-2.5 rounded-2xl bg-cream/50 border border-lilac-soft/60 leading-[1.6]">
-        {SHIM_DATE.replace("2026년 ", "")} 개정 &mdash; 회원에게 유리한 변경(부분 환불·환불 기간·신청
-        방법)이라 바로 적용해요.
+        {`${SHIM_DATE.replace(/^\d{4}년 /, "")} 개정 — 변경(부분 환불·환불 기간·신청 방법·보너스 회수 기준)이라 바로 적용해요.`}
       </p>
 
       <div className="text-13 text-eye-purple leading-relaxed space-y-6">
