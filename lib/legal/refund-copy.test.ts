@@ -19,3 +19,12 @@ test("환불정책: 선물받은 유상 별 예외는 제2조 3호와 양도 항
   const s = read("app/refund/page.tsx").replace(/\s+/g, " ");
   assert.equal(s.split("선물 기능으로 받은 유상 별").length - 1, 2);
 });
+
+test("상점·충전 시트: 결제 전 철회 안내", () => {
+  const shop = read("app/shop/page.tsx");
+  assert.ok(!shop.includes("최대 1년 동안 쓸 수 있어"));
+  for (const f of ["app/shop/page.tsx", "components/upsell/RechargeSheet.tsx"]) {
+    const s = read(f);
+    for (const must of ["7일 안", "수수료 없이", "쓴 별", "보너스", "/refund"]) assert.ok(s.includes(must), `${f}: ${must}`);
+  }
+});

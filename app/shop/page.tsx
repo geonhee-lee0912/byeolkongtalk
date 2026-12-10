@@ -454,7 +454,11 @@ function ShopContent() {
                   </Link>
                   을 따라
                 </li>
-                <li>· 충전한 별은 최대 1년 동안 쓸 수 있어</li>
+                <li>· 결제하고 7일 안이면 안 쓴 별은 수수료 없이 결제 취소할 수 있어</li>
+                <li>· 상담·운세에 쓴 별은 취소가 안 돼</li>
+                <li>· 환불하면 그 결제로 받은 보너스 별도 같은 비율만큼 돌려받아</li>
+                <li>· 7일이 지나도 안 쓴 별은 환불돼</li>
+                <li className="app-only">· 앱 결제는 App Store·Google Play에서 환불 신청해</li>
               </ul>
             </div>
           </>

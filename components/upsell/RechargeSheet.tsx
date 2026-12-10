@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import Sheet from "@/components/common/Sheet";
 import { STAR_PACKAGES, type StarPackage } from "@/lib/constants";
 import {
@@ -346,6 +347,20 @@ export default function RechargeSheet({
         {storeLine && (
           <p className="text-12 text-text-light text-center px-5 mt-2 mb-1 break-keep">{storeLine}</p>
         )}
+
+        {/* 결제 전 철회·환불 안내 — 상점과 같은 문장(반말·12) */}
+        <ul className="px-5 mt-2 space-y-0.5 text-12 text-text-light leading-snug break-keep">
+          <li>· 결제하고 7일 안이면 안 쓴 별은 수수료 없이 결제 취소할 수 있어</li>
+          <li>· 상담·운세에 쓴 별은 취소가 안 돼</li>
+          <li>· 환불하면 그 결제로 받은 보너스 별도 같은 비율만큼 돌려받아</li>
+          <li>
+            · 7일이 지나도 안 쓴 별은 환불돼 ·{" "}
+            <Link href="/refund" className="underline underline-offset-2">
+              환불 정책
+            </Link>
+          </li>
+          <li className="app-only">· 앱 결제는 App Store·Google Play에서 환불 신청해</li>
+        </ul>
 
         {/* CTA */}
         <div className="px-5 pb-6 pt-3">
