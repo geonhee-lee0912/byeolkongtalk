@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { relationshipClosedResponse } from "@/lib/relationship/closed";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { purchaseSlot, getSlotInfo } from "@/lib/relationship/slots";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ export async function POST() {
   const { userId } = await getSession();
   if (!userId)
     return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   const res = await purchaseSlot(userId);
   if (!res.success) {

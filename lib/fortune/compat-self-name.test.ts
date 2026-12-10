@@ -23,6 +23,8 @@ type RegisterHooks = (hooks: {
 const registerHooks = (nodeModule as unknown as { registerHooks?: RegisterHooks }).registerHooks;
 
 const FAKES_URL = new URL("./compat-self-name.fakes.ts", import.meta.url).href;
+// 동의 게이트는 이 테스트의 관심사가 아니다 — 통과 스텁으로 바꾼다(게이트는 lib/consent/require.test.ts 가 본다)
+const CONSENT_STUB_URL = new URL("../consent/require.passthrough.ts", import.meta.url).href;
 const FAKED = [
   "supabase",
   "session",
@@ -45,6 +47,7 @@ function load() {
           return { url: FAKES_URL, shortCircuit: true };
         }
         const r = nextResolve(specifier, context);
+        if (r.url.endsWith("/lib/consent/require.ts")) return { ...r, url: CONSENT_STUB_URL };
         return FAKED.some((suffix) => r.url.endsWith(suffix)) ? { ...r, url: FAKES_URL } : r;
       },
     });

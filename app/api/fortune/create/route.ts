@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { getServiceSupabase } from "@/lib/supabase";
 import { spendStars, chargeStars, getStarBalance } from "@/lib/stars";
 import { findRecentDuplicateReading } from "@/lib/reading-dedupe";
@@ -165,6 +166,8 @@ export async function POST(req: NextRequest) {
       { status: 401 }
     );
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   // Rate limit: Claude API 비용 보호 — 세션 분당 10건 + IP 분당 20건
   maybeSweepExpired();

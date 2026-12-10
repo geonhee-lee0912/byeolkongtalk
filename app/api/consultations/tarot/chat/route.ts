@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { buildTarotSystemMessage, streamChat, computeWrapMode, computeTurnSignals } from "@/lib/claude";
 import { CHAT_MODEL } from "@/lib/claude/model-registry";
 import { effectiveWrapThresholds } from "@/lib/tarot/thresholds";
@@ -55,6 +56,8 @@ export async function POST(request: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Login required" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   // Rate limit: Claude API 비용 보호 — 세션당 분당 20건 + IP당 분당 60건
   maybeSweepExpired();

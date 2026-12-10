@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { spendStars, getStarBalance } from "@/lib/stars";
 import { SAJU_READING_COST } from "@/lib/saju/constants";
 import { calcTemporalLuck, baseDateForKst } from "@/lib/saju/calc";
@@ -148,6 +149,8 @@ export async function POST(request: NextRequest) {
       { status: 401 }
     );
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   let body: ReadingPostBody;
   try {

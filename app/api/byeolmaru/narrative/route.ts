@@ -2,6 +2,7 @@
 // 서버 권위: 클라가 보낸 사주·날짜는 받지 않는다. 프로필에서 계산한다(byeolmaru/calendar 와 동일 패턴).
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getEntitlement } from "@/lib/byeolmaru/entitlement";
 import { calcSaju, calcTemporalLuck, baseDateForKst } from "@/lib/saju/calc";
@@ -26,6 +27,8 @@ export async function GET() {
   if (!userId) {
     return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   try {
     // 프로필→사주→오늘 셀 계산 — app/api/byeolmaru/calendar/route.ts 와 동일(byte-identical) 패턴.

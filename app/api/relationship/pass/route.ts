@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { relationshipClosedResponse } from "@/lib/relationship/closed";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { purchasePass } from "@/lib/relationship/passes";
 import { PASS_PLAN_BY_KIND, type PassKind } from "@/lib/relationship/types";
 
@@ -14,6 +15,8 @@ export async function POST(request: NextRequest) {
   if (closed) return closed;
   const { userId } = await getSession();
   if (!userId) return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
   const body = await request.json().catch(() => null) as { relationshipId?: string; kind?: PassKind } | null;
   if (!body?.relationshipId || !body.kind || !(body.kind in PASS_PLAN_BY_KIND))
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });

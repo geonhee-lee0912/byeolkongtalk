@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { spendStars, getStarBalance } from "@/lib/stars";
 import { logError, logWarn } from "@/lib/logger";
 import { continuationPrice, fullCostFor, type ContinuationMode } from "@/lib/continuation";
@@ -33,6 +34,8 @@ export async function POST(request: NextRequest) {
       { status: 401 }
     );
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   let body: ContinueBody;
   try {
