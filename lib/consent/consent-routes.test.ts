@@ -73,9 +73,9 @@ function seedUser(f: typeof Fakes, createdAt: string) {
 }
 function seedConversations(f: typeof Fakes) {
   f.rows("readings").push(
-    { id: "r1", user_id: f.USER_ID, question: "연애 고민" },
-    { id: "r2", user_id: f.USER_ID, question: "직장 고민" },
-    { id: "r3", user_id: "someone-else", question: "남의 고민" },
+    { id: "r1", user_id: f.USER_ID, question: "연애 고민", next_reco: { question: "그 사람 마음", hook: "훅" } },
+    { id: "r2", user_id: f.USER_ID, question: "직장 고민", next_reco: null },
+    { id: "r3", user_id: "someone-else", question: "남의 고민", next_reco: { question: "남의 추천", hook: "남의 훅" } },
   );
   f.rows("messages").push(
     { id: 1, reading_id: "r1" },
@@ -265,6 +265,7 @@ test("POST /api/consent/refuse: messages 삭제 + question null + sensitive refu
   assert.deepEqual(await res.json(), { ok: true });
   assert.deepEqual(fakes.rows("messages").map((m) => m.id), [4]);
   assert.deepEqual(fakes.rows("readings").map((r) => r.question), [null, null, "남의 고민"]);
+  assert.deepEqual(fakes.rows("readings").map((r) => r.next_reco), [null, null, { question: "남의 추천", hook: "남의 훅" }]);
   assert.equal(fakes.rows("readings").length, 3);
   const c = fakes.rows("user_consents");
   assert.equal(c.length, 1);

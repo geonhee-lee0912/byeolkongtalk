@@ -95,8 +95,9 @@ export async function deleteConversations(
     const chunk = ids.slice(i, i + CHUNK);
     const { error } = await db.from("messages").delete().in("reading_id", chunk);
     if (error) throw new Error(`messages 삭제 실패: ${error.message}`);
-    const { error: qErr } = await db.from("readings").update({ question: null }).in("id", chunk);
-    if (qErr) throw new Error(`readings.question 비우기 실패: ${qErr.message}`);
+    // 원래 질문과, 대화에서 뽑아 둔 다음 추천(next_reco 의 질문·훅)도 비운다 — 둘 다 대화에서 나온 고민 내용이다
+    const { error: qErr } = await db.from("readings").update({ question: null, next_reco: null }).in("id", chunk);
+    if (qErr) throw new Error(`readings.question·next_reco 비우기 실패: ${qErr.message}`);
   }
 
   // 우리 사이 대화에서 뽑은 요약·처방·체크인·스킬 요약 — 대화를 지우면 같이 비운다.
