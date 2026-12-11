@@ -33,6 +33,13 @@ export function grantedAnyVersion(records: ConsentRecord[]): boolean {
   return REQUIRED_ITEMS.every((item) => latest.get(item)?.action === "granted");
 }
 
+/** 민감정보 항목의 가장 최근 기록이 거부(refused)면 그 시각, 아니면 null — 버전은 보지 않는다.
+ *  '회원이 직접 끈 상태'만 가린다. 약관 버전을 올려 다시 동의가 필요한 회원(최근 기록이 옛 버전 granted)은 null 이다 */
+export function sensitiveRefusedAt(records: ConsentRecord[]): string | null {
+  const rec = latestByItem(records).get("sensitive");
+  return rec?.action === "refused" ? (rec.created_at ?? "") : null;
+}
+
 /** 가입 동의를 마친 적이 있다 — 필수 항목마다 동의(granted) 기록이 하나라도 있으면(버전·그 뒤 철회 무관).
  *  신규 회원 자동 탈퇴와 '가입 취소' 판정 전용: 가입 때 동의하고 나중에 마이 > 동의 관리에서 끈 회원은
  *  가입을 마친 회원이다 — 계정·별은 남긴다(민감정보 동의서 5). */

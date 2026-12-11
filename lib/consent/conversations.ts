@@ -4,6 +4,7 @@
 // 우리 사이 스레드·연습(relationship / relationship_sim)도 readings + messages 라 같이 지워진다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FORTUNE_SENTINEL_PREFIX } from "@/lib/fortune/types";
+import { getConsentRecords, sensitiveRefusedAt } from "./gate";
 
 const PAGE = 1000; // Supabase Max rows 상한
 const CHUNK = 100; // .in() 한 번에 넣을 id 수 — uuid 가 URL 에 들어간다(lib/push/store.ts 와 같은 이유)
@@ -126,4 +127,45 @@ export async function deleteConversations(
     .upsert({ user_id: userId, kind, done_at: new Date().toISOString() });
   if (cErr) throw new Error(`consent_cleanups 기록 실패: ${cErr.message}`);
   return { deleted: true };
+}
+
+/** 상담 한 턴을 다 저장한 뒤 부른다 — 이 턴이 도는 사이(다른 탭·마이) 회원이 민감정보 동의를 껐으면 방금 저장한 것까지 다시 지운다.
+ *  철회는 거부 기록을 먼저 남기고 대화를 지운다. 그래서 저장(대화·위기 기록)을 다 끝낸 뒤 확인하면 어떤 순서로 엇갈려도 남지 않는다:
+ *  확인이 거부 기록보다 늦으면 여기서 지우고, 이르면 저장이 철회의 삭제보다 앞이라 철회가 지운다.
+ *  지웠으면 true. 오류는 던진다 — 답은 이미 나갔으니 호출자가 기록만 한다. 남은 대화는 정리 크론 (c)가
+ *  '끈 회원에게 남은 대화'(conversationRemains)로 찾아 다시 지운다 */
+export async function purgeIfRefusedAfterSave(db: SupabaseClient, userId: string): Promise<boolean> {
+  if (sensitiveRefusedAt(await getConsentRecords(db, userId)) === null) return false;
+  await deleteConversations(db, userId, "refused");
+  return true;
+}
+
+/** 지울 상담 대화(운세 리포트 아닌 readings 의 messages)나 위기 기록이 하나라도 남아 있나.
+ *  동의를 끈 회원은 상담을 못 하니(requireConsent) 남은 것은 전부 지웠어야 할 것이다 — 정리 크론 (c)가 쓴다.
+ *  시각으로 거르지 않는다: 삭제 도중(메시지 삭제 뒤·정리 기록 전) 저장된 것은 정리 시각보다 앞선다. 오류는 던진다 */
+export async function conversationRemains(db: SupabaseClient, userId: string): Promise<boolean> {
+  const { data: alerts, error: aErr } = await db.from("sensitive_alerts").select("id").eq("user_id", userId).range(0, 0);
+  if (aErr) throw new Error(`sensitive_alerts 조회 실패: ${aErr.message}`);
+  if ((alerts ?? []).length > 0) return true;
+  const ids = await consultationReadingIds(db, userId);
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const { data, error } = await db
+      .from("messages")
+      .select("id")
+      .in("reading_id", ids.slice(i, i + CHUNK))
+      .range(0, 0);
+    if (error) throw new Error(`messages 조회 실패: ${error.message}`);
+    if ((data ?? []).length > 0) return true;
+  }
+  return false;
+}
+
+/** 동의를 끈 상태인데 철회 삭제가 끝나지 않았나 — 거부 뒤로 정리 기록이 없거나, 지울 상담 대화·위기 기록이 남았다.
+ *  다시 동의하기 전에 확인한다(app/api/consent): 다시 동의하면 정리 크론 (c)가 이 회원을 건너뛰기 때문이다. 오류는 던진다 */
+export async function refusalDeletePending(db: SupabaseClient, userId: string): Promise<boolean> {
+  const refusedAt = sensitiveRefusedAt(await getConsentRecords(db, userId));
+  if (refusedAt === null) return false;
+  const done = await conversationsClearedAt(db, userId);
+  if (done === null || Date.parse(done) < Date.parse(refusedAt)) return true;
+  return conversationRemains(db, userId);
 }

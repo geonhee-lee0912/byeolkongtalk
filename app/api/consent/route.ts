@@ -4,6 +4,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
 import { logError } from "@/lib/logger";
 import { recordConsents } from "@/lib/consent/gate";
+import { deleteConversations, refusalDeletePending } from "@/lib/consent/conversations";
 import { REQUIRED_ITEMS, type ConsentItem } from "@/lib/consent/versions";
 import { isSameOriginRequest } from "@/lib/consent/csrf";
 import { parseAppUserAgent } from "@/lib/app-bridge/protocol";
@@ -39,6 +40,9 @@ export async function POST(request: NextRequest) {
   const db = getServiceSupabase();
   const platform = parseAppUserAgent(request.headers.get("user-agent"))?.platform ?? "web";
   try {
+    // 동의를 끈 뒤 대화 삭제가 아직 안 끝났으면(삭제 실패 → '곧 지울게') 다시 동의하기 전에 마저 지운다.
+    // 끈 동안엔 상담을 못 하니 남은 것은 전부 철회 때 지울 것이다. 못 지우면 동의도 저장하지 않는다(동의하면 크론이 건너뛴다)
+    if (await refusalDeletePending(db, userId)) await deleteConversations(db, userId, "refused");
     await recordConsents(db, userId, [...REQUIRED_ITEMS], "granted", { screen: "consent_gate", platform });
   } catch (err) {
     await logError(err, { route: ROUTE, userId });

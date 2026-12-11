@@ -2,7 +2,10 @@
 // (a) 시행 뒤 가입·가입 동의를 마친 적 없음·결제 이력 없음·가입 7일 지남 → 계정 삭제(withdrawUser)
 //     동의한 뒤 마이 > 동의 관리에서 끈 회원은 가입을 마친 회원이라 지우지 않는다(대화는 끌 때 이미 지웠다)
 // (b) 시행 3개월 뒤부터, 시행 전 가입·필수 미동의·정리 기록 없음 → 대화 삭제(deleteConversations "bulk") 한 번
-// 🔴 되돌릴 수 없다 — enabled(env CONSENT_CLEANUP_ENABLED === "1")일 때만 지우고, 꺼져 있으면 건수만 센다.
+// (c) 회원이 동의를 껐는데(거부 기록) 대화 삭제가 실패한 채 남은 경우, 또는 마지막 정리 뒤로 대화가 또 저장된 경우
+//     (진행 중이던 답의 저장 뒤 재확인이 실패 — 끈 회원에게 남은 상담 대화·위기 기록이 있으면) → 대화 삭제(deleteConversations "refused")를 다시 한다.
+//     회원이 직접 요청한 삭제라 스위치와 상관없이 지운다(거부 라우트도 스위치 없이 바로 지운다). (a)(b)보다 먼저 돈다
+// 🔴 되돌릴 수 없다 — (a)(b)는 enabled(env CONSENT_CLEANUP_ENABLED === "1")일 때만 지우고, 꺼져 있으면 건수만 센다.
 // 크론 60초 한도 — 한 번에 (a) 50명·(b) 200명, 요청 시작부터 잰 시간 예산을 넘기면 사람 사이에서 멈춘다(남은 건 다음 날).
 // 지우기 바로 전에 그 회원의 동의 기록을 다시 읽는다(페이지를 읽은 뒤 동의했을 수 있다).
 // 조회 오류(회원·동의·정리 기록·결제)는 던진다 — 확인 못 한 회원을 지우지 않는다.
@@ -10,7 +13,8 @@
 // 동의 판정은 버전을 보지 않는다(grantedAnyVersion) — 약관 버전을 올려도 어제 동의한 회원은 지우지 않는다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { WithdrawResult } from "@/lib/auth/withdraw-user";
-import { completedSignupConsent, grantedAnyVersion, type ConsentRecord } from "./gate";
+import { completedSignupConsent, grantedAnyVersion, sensitiveRefusedAt, type ConsentRecord } from "./gate";
+import { conversationRemains } from "./conversations";
 import { BULK_CLEANUP_AT, CONSENT_EFFECTIVE_AT, NEW_MEMBER_GRACE_DAYS, REQUIRED_ITEMS } from "./versions";
 
 export type CleanupDeps = {
@@ -18,7 +22,7 @@ export type CleanupDeps = {
   enabled: boolean;
   /** 실패({ok:false})는 withdrawUser 가 이미 로그를 남긴다 — 여기선 세기만 한다 */
   withdrawUser: (userId: string) => Promise<WithdrawResult>;
-  deleteConversations: (db: SupabaseClient, userId: string, kind: "bulk") => Promise<{ deleted: boolean }>;
+  deleteConversations: (db: SupabaseClient, userId: string, kind: "refused" | "bulk") => Promise<{ deleted: boolean }>;
   hasPaymentHistory: (db: SupabaseClient, userId: string) => Promise<boolean>;
   /** ms — 시간 예산 계산용 */
   clock: () => number;
@@ -37,6 +41,9 @@ export type CleanupResult = {
   /** 이번에 본 대상 수(꺼져 있을 땐 지울 뻔한 수) */
   withdrawCandidates: number;
   bulkCandidates: number;
+  /** (c) 거부 뒤 남은 대화를 다시 지운 회원 수 · 그 삭제가 또 실패한 수 */
+  refusalRetried: number;
+  refusalRetryFailed: number;
   /** 상한·시간 예산·연속 실패에 걸려 다 못 봤다 — 다음 날 이어서 한다 */
   stoppedEarly: boolean;
 };
@@ -46,6 +53,7 @@ const LOOKBACK_DAYS = 30; // (a) 유예 뒤 이만큼 지난 가입은 더 보�
 const WITHDRAW_CAP = 50;
 const BULK_CAP = 200;
 const BUDGET_MS = 40_000;
+const REFUSAL_LOOKBACK_DAYS = 30; // (c) 이만큼 지난 거부는 더 보지 않는다(매일 도니 그 안에 끝난다)
 const MAX_FAILURE_STREAK = 5;
 const PAGE = 1000; // Supabase Max rows 상한 — 넘게 달라고 해도 조용히 잘린다
 const CHUNK = 100; // .in() 한 번에 넣을 id 수 — uuid 가 URL 에 들어간다(lib/push/store.ts 와 같은 이유)
@@ -105,6 +113,52 @@ async function neverCompletedSignup(db: SupabaseClient, ids: string[]): Promise<
   return ids.filter((id) => !completedSignupConsent(byUser.get(id) ?? []));
 }
 
+/** 최근 REFUSAL_LOOKBACK_DAYS 안에 민감정보 거부 기록을 남긴 회원(중복 없이). id 로 이어 읽는다 */
+async function recentRefusers(db: SupabaseClient, since: string): Promise<string[]> {
+  const ids = new Set<string>();
+  for (let last = 0; ; ) {
+    const { data, error } = await db
+      .from("user_consents")
+      .select("id, user_id")
+      .eq("item", "sensitive")
+      .eq("action", "refused")
+      .gte("created_at", since)
+      .gt("id", last)
+      .order("id")
+      .range(0, PAGE - 1);
+    if (error) throw new Error(`user_consents 거부 기록 조회 실패: ${error.message}`);
+    const rows = (data ?? []) as { id: number; user_id: string }[];
+    for (const r of rows) ids.add(r.user_id);
+    if (rows.length < PAGE) return [...ids];
+    last = rows[rows.length - 1].id;
+  }
+}
+
+/** ids 의 마지막 대화 정리 시각(consent_cleanups.done_at) */
+async function cleanedAt(db: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  const at = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const { data, error } = await db
+      .from("consent_cleanups")
+      .select("user_id, done_at")
+      .in("user_id", ids.slice(i, i + CHUNK))
+      .range(0, PAGE - 1); // user_id 가 키라 한 묶음이 1000행을 넘지 않는다
+    if (error) throw new Error(`consent_cleanups 조회 실패: ${error.message}`);
+    for (const r of (data ?? []) as { user_id: string; done_at: string }[]) at.set(r.user_id, r.done_at);
+  }
+  return at;
+}
+
+/** 지금도 동의를 끈 상태인데(민감정보 가장 최근 기록이 거부) 지울 것이 남은 회원인가:
+ *  그 거부 뒤로 대화를 지운 적이 없거나(삭제 실패), 지울 상담 대화·위기 기록이 아직 있다(진행 중이던 답의 저장 뒤 재확인 실패 등) */
+async function refusedPending(db: SupabaseClient, id: string): Promise<boolean> {
+  const refusedAt = sensitiveRefusedAt((await consentRecords(db, [id])).get(id) ?? []);
+  if (refusedAt === null) return false;
+  const done = (await cleanedAt(db, [id])).get(id);
+  if (done === undefined || Date.parse(done) < Date.parse(refusedAt)) return true;
+  return conversationRemains(db, id);
+}
+
 /** 대화 정리 기록(refused·bulk 무엇이든)이 이미 있는 회원 */
 async function alreadyCleaned(db: SupabaseClient, ids: string[]): Promise<Set<string>> {
   const done = new Set<string>();
@@ -136,9 +190,37 @@ export async function cleanupUnconsented(deps: CleanupDeps, now: Date): Promise<
     clearFailed: 0,
     withdrawCandidates: 0,
     bulkCandidates: 0,
+    refusalRetried: 0,
+    refusalRetryFailed: 0,
     stoppedEarly: false,
   };
   if (now.getTime() < CONSENT_EFFECTIVE_AT.getTime()) return r;
+
+  // (c) 거부했는데 삭제가 실패한 채 남은 회원 — 스위치와 상관없이 다시 지운다
+  const refusers = await recentRefusers(db, new Date(now.getTime() - REFUSAL_LOOKBACK_DAYS * DAY_MS).toISOString());
+  // 한 명씩 본다(최근 거부 회원은 적다) — 확인 조회에도 시간이 드니 확인 앞뒤로 시간 예산을 본다
+  for (const id of refusers) {
+    if (outOfTime() || halted()) {
+      r.stoppedEarly = true;
+      break;
+    }
+    if (!(await refusedPending(db, id))) continue;
+    if (outOfTime()) {
+      r.stoppedEarly = true;
+      break;
+    }
+    // 지우기 바로 전에 다시 본다 — 확인 조회 도중 다시 동의하고 새 상담을 시작했으면 그 상담을 지우면 안 된다
+    if (sensitiveRefusedAt((await consentRecords(db, [id])).get(id) ?? []) === null) continue;
+    try {
+      await deps.deleteConversations(db, id, "refused");
+      r.refusalRetried++;
+      streak = 0;
+    } catch (err) {
+      await deps.logError(err, { userId: id, extra: { severity: "CONSENT_REFUSAL_RETRY_FAILED" } });
+      r.refusalRetryFailed++;
+      streak++;
+    }
+  }
 
   // (a) 신규 미동의 — 가입 [max(시행, 지금−유예−30일), 지금−유예]
   const hi = now.getTime() - NEW_MEMBER_GRACE_DAYS * DAY_MS;
