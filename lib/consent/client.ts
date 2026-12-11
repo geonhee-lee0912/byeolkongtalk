@@ -25,7 +25,7 @@ export function refusalPrimaryAction(ctx: { isNewMember: boolean; hasPayments: b
 
 /** 1:1 문의 새 글 — 분류 '환불·결제'에 환불 요청 문장을 미리 채워 연다(받는 쪽은 app/mypage/support/new) */
 export function supportPrefillUrl(): string {
-  return `/mypage/support/new?category=refund&body=${encodeURIComponent("약관 동의 거부에 따른 남은 유료 별 환불 요청")}`;
+  return `/mypage/support/new?category=refund&title=${encodeURIComponent("환불 요청")}&body=${encodeURIComponent("약관 동의 거부에 따른 남은 유료 별 환불 요청")}`;
 }
 
 export function isConsentRequiredBody(status: number, body: unknown): boolean {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   INQUIRY_CATEGORIES,
@@ -10,15 +10,27 @@ import {
   INQUIRY_BODY_MIN,
   INQUIRY_BODY_MAX,
 } from "@/lib/inquiries";
+import { parseSupportPrefill } from "@/lib/inquiries-prefill";
 import ButtonDots from "@/components/common/ButtonDots";
 
 const CATEGORY_ENTRIES = Object.entries(INQUIRY_CATEGORIES) as [InquiryCategory, string][];
 
 export default function SupportNewPage() {
+  return (
+    <Suspense fallback={null}>
+      <SupportNewForm />
+    </Suspense>
+  );
+}
+
+function SupportNewForm() {
   const router = useRouter();
-  const [category, setCategory] = useState<InquiryCategory>("usage");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const prefill = useSearchParams();
+  // 주소의 미리 채움은 처음 한 번만 — 이후 입력은 건드리지 않는다
+  const [initial] = useState(() => parseSupportPrefill(prefill));
+  const [category, setCategory] = useState<InquiryCategory>(initial.category);
+  const [title, setTitle] = useState(initial.title);
+  const [body, setBody] = useState(initial.body);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

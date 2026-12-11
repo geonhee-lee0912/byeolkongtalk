@@ -32,7 +32,7 @@ test("거부 시트 첫 버튼: 결제 이력 → 환불, 신규 → 가입 취�
 test("환불 문의 미리 채움 주소", () => {
   assert.equal(
     supportPrefillUrl(),
-    `/mypage/support/new?category=refund&body=${encodeURIComponent("약관 동의 거부에 따른 남은 유료 별 환불 요청")}`,
+    `/mypage/support/new?category=refund&title=${encodeURIComponent("환불 요청")}&body=${encodeURIComponent("약관 동의 거부에 따른 남은 유료 별 환불 요청")}`,
   );
 });
 
