@@ -199,6 +199,8 @@ export default function ContinuationModal({ readingId, onClose }: Props) {
             <h2 className="font-display text-17 text-eye-purple">이 고민, 이어가볼까?</h2>
           </div>
 
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
+
           {loading ? (
             <p className="text-text-light text-14 py-10 text-center">잠시만…</p>
           ) : !parent ? (

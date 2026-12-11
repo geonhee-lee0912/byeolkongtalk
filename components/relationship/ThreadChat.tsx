@@ -509,6 +509,7 @@ export default function ThreadChat({
     <div className={`flex flex-col ${className}`}>
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
         <div className="max-w-md mx-auto px-5 py-4">
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
           {showStarter && (
             <div className="flex flex-col items-center text-center py-10 px-4 animate-fade-in">
               <span className="text-28 mb-2" aria-hidden>
