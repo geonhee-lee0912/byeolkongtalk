@@ -77,3 +77,24 @@ test("meta_capi_optouts: RLS·REVOKE·service_role GRANT·탈퇴 CASCADE, anon·
   assert.match(optouts, /user_id uuid primary key references public\.users\(id\) on delete cascade/i);
   assert.doesNotMatch(optouts, /grant [^;]* to (anon|authenticated)/i);
 });
+
+test("purge_star_maps: 앞 정의에 star_maps 칸만 더했다(반환 키·본문 동일·REVOKE/GRANT)", () => {
+  const next = read("20261211000300_purge_star_maps.sql");
+  const body = (sql: string) => sql.slice(sql.indexOf("create or replace function public.purge_expired_records"));
+  const prev = body(retention);
+  const cur = body(next);
+  const keys = (sql: string) => [...sql.matchAll(/^\s+'(\w+)', /gm)].map((m) => m[1]);
+  const prevKeys = keys(prev);
+  assert.ok(prevKeys.length >= 11);
+  assert.deepEqual(keys(cur), [...prevKeys, "star_maps"]);
+  // 새 변수 줄·새 블록·새 반환 키를 빼면 앞 정의와 글자 그대로 같다
+  const stripped = cur
+    .replace("  v_star_maps bigint;\n", "")
+    .replace(/  -- 인연 별자리:[\s\S]*?select count\(\*\) into v_star_maps from expired;\n\n/, "")
+    .replace("    'admin_action_ids', v_admin_actions,\n    'star_maps', v_star_maps\n", "    'admin_action_ids', v_admin_actions\n");
+  assert.equal(stripped, prev);
+  assert.match(next, /revoke execute on function public\.purge_expired_records\(boolean\) from public, anon, authenticated/);
+  assert.match(next, /grant execute on function public\.purge_expired_records\(boolean\) to service_role/);
+  assert.match(next, /delete from public\.star_maps m using expired e where v_execute and m\.id = e\.id/);
+  assert.match(next, /< v_year_ago/);
+});
