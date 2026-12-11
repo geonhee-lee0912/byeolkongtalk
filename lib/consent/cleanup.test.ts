@@ -658,3 +658,23 @@ test("(c) 확인 조회에도 시간 예산을 본다 — 넘으면 다음 회�
   assert.deepEqual(w.cleared.map((c) => c.id), [first]);
   assert.equal(r.stoppedEarly, true);
 });
+
+test("(c) 확인 조회 도중 다시 동의했으면(새 상담 시작) 지우지 않는다", async () => {
+  const w = world();
+  const id = addUser(w, OLD);
+  grant(w, id);
+  refuseAt(w, id, ago(NOW_A, 3));
+  w.tables.consent_cleanups.push({ user_id: id, kind: "refused", done_at: ago(NOW_A, 2) });
+  w.tables.readings = [{ id: "new", user_id: id, emotion_tag: null }];
+  w.onRead = (table) => {
+    // 남은 대화를 보는 사이 다시 동의하고 새 상담 메시지를 저장했다
+    if (table === "sensitive_alerts" && !w.tables.messages) {
+      refuseAt(w, id, ago(NOW_A, 0.5), "granted");
+      w.tables.messages = [{ id: 1, reading_id: "new", created_at: ago(NOW_A, 0.4) }];
+    }
+  };
+  const r = await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.deepEqual(w.cleared, []);
+  assert.equal(r.refusalRetried, 0);
+});
+

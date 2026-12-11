@@ -209,6 +209,8 @@ export async function cleanupUnconsented(deps: CleanupDeps, now: Date): Promise<
       r.stoppedEarly = true;
       break;
     }
+    // 지우기 바로 전에 다시 본다 — 확인 조회 도중 다시 동의하고 새 상담을 시작했으면 그 상담을 지우면 안 된다
+    if (sensitiveRefusedAt((await consentRecords(db, [id])).get(id) ?? []) === null) continue;
     try {
       await deps.deleteConversations(db, id, "refused");
       r.refusalRetried++;
