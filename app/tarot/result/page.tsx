@@ -26,7 +26,9 @@ import { tarotPrice } from "@/lib/tarot/pricing";
 import Icon from "@/components/common/Icon";
 import Sheet from "@/components/common/Sheet";
 import OverlayCloseButton from "@/components/common/OverlayCloseButton";
+import ShareClosedScreen from "@/components/common/ShareClosedScreen";
 import { replayMessages } from "@/lib/tarot/replay";
+import { closedResultView, type ClosedResultView } from "@/lib/consult-share-closed";
 
 export default function TarotResultPage() {
   return (
@@ -71,7 +73,7 @@ function TarotResultInner() {
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   // 남(비로그인·비소유자)이 연 결과 — 상담 결과 공유를 닫았다(운영자 12-11). 이미 나간 링크도 고민·대화·카드를 보이지 않는다
-  const [closed, setClosed] = useState(false);
+  const [closed, setClosed] = useState<ClosedResultView | null>(null);
 
   // 결과 페이지에서 뒤로가기 → 진행 중이던 대화창으로는 돌아갈 수 없으니 내 고민톡으로 보낸다.
   useEffect(() => {
@@ -91,9 +93,10 @@ function TarotResultInner() {
     void (async () => {
       try {
         const r = await fetch(`/api/readings/${id}`, { cache: "no-store" });
-        // 비로그인 또는 비소유자(공유 링크) — 공개 조회 없이 '공유가 끝난 결과' 안내만
-        if (r.status === 401 || r.status === 403) {
-          setClosed(true);
+        // 비로그인 또는 비소유자(공유 링크) — 공개 조회 없이 '공유가 끝난 결과' 안내만(비로그인은 로그인 길까지)
+        const closedView = closedResultView(r.status, `/tarot/result?id=${id}`);
+        if (closedView) {
+          setClosed(closedView);
           return;
         }
         if (!r.ok) {
@@ -111,16 +114,7 @@ function TarotResultInner() {
     })();
   }, [id]);
 
-  if (closed) {
-    return (
-      <main className="flex flex-1 flex-col items-center justify-center px-5 text-center">
-        <p className="text-14 text-text-light mb-4">공유가 끝난 결과야</p>
-        <Link href="/" className="btn btn-primary btn-md">
-          별콩톡 시작하기
-        </Link>
-      </main>
-    );
-  }
+  if (closed) return <ShareClosedScreen loginHref={closed.loginHref} />;
 
   if (error) {
     return (
