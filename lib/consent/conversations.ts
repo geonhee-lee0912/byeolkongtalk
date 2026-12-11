@@ -132,17 +132,35 @@ export async function deleteConversations(
 /** 상담 한 턴을 다 저장한 뒤 부른다 — 이 턴이 도는 사이(다른 탭·마이) 회원이 민감정보 동의를 껐으면 방금 저장한 것까지 다시 지운다.
  *  철회는 거부 기록을 먼저 남기고 대화를 지운다. 그래서 저장(대화·위기 기록)을 다 끝낸 뒤 확인하면 어떤 순서로 엇갈려도 남지 않는다:
  *  확인이 거부 기록보다 늦으면 여기서 지우고, 이르면 저장이 철회의 삭제보다 앞이라 철회가 지운다.
- *  지웠으면 true. 오류는 던진다 — 답은 이미 나갔으니 호출자가 기록만 한다 */
+ *  지웠으면 true. 오류는 던진다 — 답은 이미 나갔으니 호출자가 기록만 한다. 남은 대화는 정리 크론 (c)가
+ *  '마지막 정리 뒤로 저장된 대화'(conversationSavedSince)로 찾아 다시 지운다 */
 export async function purgeIfRefusedAfterSave(db: SupabaseClient, userId: string): Promise<boolean> {
-  try {
-    if (sensitiveRefusedAt(await getConsentRecords(db, userId)) === null) return false;
-    await deleteConversations(db, userId, "refused");
-  } catch (err) {
-    // 동의 재조회든 삭제든 실패하면 정리 기록을 지워 '거부 뒤 정리 안 됨'으로 되돌린다 — 매일 정리 크론 (c)가
-    // 지금도 끈 회원이면 다시 지운다(동의 중인 회원은 (c)가 건드리지 않는다). 그대로 두면 정리 시각이 거부보다 뒤라
-    // 크론이 이 회원을 건너뛰어 방금 저장한 대화가 남는다
-    await db.from("consent_cleanups").delete().eq("user_id", userId);
-    throw err;
-  }
+  if (sensitiveRefusedAt(await getConsentRecords(db, userId)) === null) return false;
+  await deleteConversations(db, userId, "refused");
   return true;
+}
+
+/** 마지막 정리(since) 뒤로 저장된 상담 대화·위기 기록이 있나 — 정리 크론 (c)가 '저장 뒤 재확인이 실패해 남은 대화'를 찾는 데 쓴다.
+ *  정리 기록(consent_cleanups)은 건드리지 않는다 — 그 시각이 지운 상담 표시의 기준이다. 오류는 던진다 */
+export async function conversationSavedSince(db: SupabaseClient, userId: string, since: string): Promise<boolean> {
+  const { data: alerts, error: aErr } = await db
+    .from("sensitive_alerts")
+    .select("id")
+    .eq("user_id", userId)
+    .gt("created_at", since)
+    .range(0, 0);
+  if (aErr) throw new Error(`sensitive_alerts 조회 실패: ${aErr.message}`);
+  if ((alerts ?? []).length > 0) return true;
+  const ids = await consultationReadingIds(db, userId);
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const { data, error } = await db
+      .from("messages")
+      .select("id")
+      .in("reading_id", ids.slice(i, i + CHUNK))
+      .gt("created_at", since)
+      .range(0, 0);
+    if (error) throw new Error(`messages 조회 실패: ${error.message}`);
+    if ((data ?? []).length > 0) return true;
+  }
+  return false;
 }
