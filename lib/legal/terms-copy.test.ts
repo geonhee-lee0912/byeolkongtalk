@@ -76,7 +76,8 @@ test("철회·별자리: 동의 관리에서 끄기, 별자리 1년 파기·만 
   const p = read(PRIVACY);
   assert.ok(p.includes("마이 &gt; 동의 관리에서 언제든 끌 수 있고"));
   assert.ok(p.includes("이용약관 동의의 철회는 회원 탈퇴로 합니다"));
-  assert.ok(p.includes("마지막으로 별이 더해진 날부터 1년이 지나면"));
+  assert.ok(p.includes("마지막으로 별이 더해지거나 별자리가 회원 계정에 연결된 날부터 1년이 지나면"));
+  assert.ok(p.includes("회원이 만든 별자리 포함"));
   assert.ok(p.includes("만 14세 미만의 생년월일은 받지 않습니다"));
   assert.ok(read(SENSITIVE).includes("마이 &gt; 동의 관리에서 언제든 동의를 끌 수 있으며"));
   // 화면과 문서가 같은 곳을 가리킨다
