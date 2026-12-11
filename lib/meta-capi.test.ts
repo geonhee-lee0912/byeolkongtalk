@@ -19,6 +19,14 @@ const req = (path: string, headers: Record<string, string> = {}) =>
   new Request(`https://byeolkongtalk.com${path}`, { headers: { "user-agent": BROWSER_UA, ...headers } });
 const flush = () => new Promise((r) => setTimeout(r, 20));
 
+test("user_data 에 회원 번호 해시(external_id)를 넣지 않는다", async () => {
+  const { buildCapiUserData } = await load();
+  const ud = buildCapiUserData({ fbp: "a", clientIp: "1.1.1.1" });
+  assert.equal("external_id" in ud, false);
+  assert.equal(ud.fbp, "a");
+  assert.equal(ud.client_ip_address, "1.1.1.1");
+});
+
 test("브라우저 요청은 앱이 아니다", async () => {
   const { capiSignalsFromRequest } = await load();
   assert.equal(capiSignalsFromRequest(req("/api/profiles")).fromApp, false);
