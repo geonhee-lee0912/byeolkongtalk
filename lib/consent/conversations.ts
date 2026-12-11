@@ -140,14 +140,30 @@ export async function purgeIfRefusedAfterSave(db: SupabaseClient, userId: string
   return true;
 }
 
-/** 지울 상담 대화(운세 리포트 아닌 readings 의 messages)나 위기 기록이 하나라도 남아 있나.
+/** 지울 상담 대화(운세 리포트 아닌 readings 의 messages·question·next_reco)나 위기 기록이 하나라도 남아 있나.
  *  동의를 끈 회원은 상담을 못 하니(requireConsent) 남은 것은 전부 지웠어야 할 것이다 — 정리 크론 (c)가 쓴다.
+ *  question 도 본다: 상담을 여는 라우트(타로 시작·이어 보기)는 동의 확인 직후 철회가 끼면 대화 없이 고민 글만 남긴다.
  *  시각으로 거르지 않는다: 삭제 도중(메시지 삭제 뒤·정리 기록 전) 저장된 것은 정리 시각보다 앞선다. 오류는 던진다 */
 export async function conversationRemains(db: SupabaseClient, userId: string): Promise<boolean> {
   const { data: alerts, error: aErr } = await db.from("sensitive_alerts").select("id").eq("user_id", userId).range(0, 0);
   if (aErr) throw new Error(`sensitive_alerts 조회 실패: ${aErr.message}`);
   if ((alerts ?? []).length > 0) return true;
-  const ids = await consultationReadingIds(db, userId);
+  const ids: string[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from("readings")
+      .select("id, emotion_tag, question, next_reco")
+      .eq("user_id", userId)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`readings 조회 실패: ${error.message}`);
+    const rows = (data ?? []) as { id: string; emotion_tag: string | null; question: string | null; next_reco: unknown }[];
+    for (const r of rows.filter(isConsultationReading)) {
+      if (r.question != null || r.next_reco != null) return true;
+      ids.push(r.id);
+    }
+    if (rows.length < PAGE) break;
+  }
   for (let i = 0; i < ids.length; i += CHUNK) {
     const { data, error } = await db
       .from("messages")

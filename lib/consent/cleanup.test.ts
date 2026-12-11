@@ -638,6 +638,27 @@ test("(c) 정리가 거부보다 뒤여도 상담 대화나 위기 기록이 남
   assert.equal(r.refusalRetried, 2);
 });
 
+test("(c) 대화 없이 고민 글(question·next_reco)만 남은 상담도 다시 지운다 — 운세 리포트의 질문은 대상 아님", async () => {
+  const w = world();
+  const viaQuestion = addUser(w, OLD);
+  const viaReco = addUser(w, OLD);
+  const clean = addUser(w, OLD);
+  for (const id of [viaQuestion, viaReco, clean]) {
+    grant(w, id);
+    refuseAt(w, id, ago(NOW_A, 3));
+    w.tables.consent_cleanups.push({ user_id: id, kind: "refused", done_at: ago(NOW_A, 2) });
+  }
+  w.tables.readings = [
+    { id: "rq", user_id: viaQuestion, emotion_tag: null, question: "고민 글", next_reco: null }, // 동의 확인 직후 철회가 낀 상담 시작
+    { id: "rr", user_id: viaReco, emotion_tag: null, question: null, next_reco: { question: "다음 고민" } },
+    { id: "rc", user_id: clean, emotion_tag: null, question: null, next_reco: null },
+    { id: "rf", user_id: clean, emotion_tag: "fortune:saju_full", question: "운세 리포트", next_reco: null },
+  ];
+  const r = await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.deepEqual(w.cleared.map((c) => c.id).sort(), [viaQuestion, viaReco].sort());
+  assert.equal(r.refusalRetried, 2);
+});
+
 test("(c) 확인 조회에도 시간 예산을 본다 — 넘으면 다음 회원을 지우지 않고 멈춘다", async () => {
   const w = world();
   const first = addUser(w, OLD);
