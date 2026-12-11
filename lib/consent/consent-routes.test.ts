@@ -238,6 +238,25 @@ test("POST /api/consent/refuse: 다른 출처 요청은 403, 기록·삭제 없�
   assert.equal(fakes.rows("consent_cleanups").length, 0);
 });
 
+test("POST /api/consent/refuse: 본문 screen 이 mypage 면 기록 screen 도 mypage", async () => {
+  const { refuse, fakes } = await load();
+  assert.equal((await refuse(post("/api/consent/refuse", { screen: "mypage" }))).status, 200);
+  assert.equal(fakes.rows("user_consents")[0].screen, "mypage");
+});
+
+test("POST /api/consent/refuse: 본문 없음·모르는 값·깨진 본문은 consent_gate", async () => {
+  const { refuse, fakes } = await load();
+  assert.equal((await refuse(post("/api/consent/refuse"))).status, 200);
+  assert.equal((await refuse(post("/api/consent/refuse", { screen: "evil" }))).status, 200);
+  const broken = new NextRequest(`${BASE}/api/consent/refuse`, {
+    method: "POST",
+    headers: { origin: BASE, "content-type": "application/json" },
+    body: "{not json",
+  });
+  assert.equal((await refuse(broken)).status, 200);
+  assert.deepEqual(fakes.rows("user_consents").map((r) => r.screen), ["consent_gate", "consent_gate", "consent_gate"]);
+});
+
 test("POST /api/consent/refuse: messages 삭제 + question null + sensitive refused 기록, 두 번째 호출도 다시 삭제", async () => {
   const { refuse, fakes } = await load();
   seedConversations(fakes);
