@@ -152,11 +152,11 @@ export default function ByeoljariGuestPage() {
               </button>
               <p className="text-11 text-text-light text-center leading-relaxed">
                 만 14세 이상만 참여할 수 있어. 생년월일은 별자리 계산에만 쓰이고
-                다른 사람에게 보이지 않아. 내 별을 놓으면{" "}
+                다른 사람에게 보이지 않아. 입력한 정보를 어떻게 처리하는지는{" "}
                 <Link href="/privacy" className="underline">
                   개인정보처리방침
                 </Link>
-                에 동의한 것으로 간주돼.
+                에서 볼 수 있어.
               </p>
             </div>
           )}
