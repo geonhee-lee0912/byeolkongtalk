@@ -1,3 +1,5 @@
+import { kstDate } from "@/lib/admin-time";
+
 // 게스트 입력 양력 생년월일/시각 검증 — regex 형식 + 실제 캘린더 유효성.
 // calcSaju 는 out-of-range 에 throw 하지 않고 잘못된 사주를 반환하므로,
 // 무효 입력은 반드시 저장 전에 걸러야 한다(오답·DATE 컬럼 거부로 인한 500 방지).
@@ -24,7 +26,7 @@ export function isValidBirthTime(s: string): boolean {
 
 // 만 14세 이상인가 — 한국(Asia/Seoul) 날짜 기준 오늘. 생일 당일에 그 나이가 된 것으로 본다(월·일 문자열 비교라 2/29생도 같은 규칙).
 export function isAtLeast14(birthDate: string, now: Date): boolean {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const today = kstDate(now.toISOString());
   const [ty, tm, td] = today.split("-");
   const [by, bm, bd] = birthDate.split("-");
   let age = Number(ty) - Number(by);

@@ -101,12 +101,7 @@ export default function ByeoljariGuestPage() {
           {showJoin && (
             // 칸마다 굵은 이름(디자인 다듬기 인연 별자리 ⑨ J2, 운영자 11-21) — 예전엔 이름·생일 칸에 이름이 없고 관계 질문만 작은 회색이었다
             <div ref={joinRef} className="card mt-4 flex flex-col gap-4 scroll-mt-20">
-              {/* 주인이 다른 사람 별을 대신 넣을 때만 */}
-              {state.graph.viewerIsOwner && (
-                <p className="text-12 leading-relaxed text-text-light">
-                  다른 사람 별을 대신 넣을 땐 그 사람에게 알리고 넣어 줘. 생년월일은 계산에만 쓰고 다른 사람에게 보이지 않아.
-                </p>
-              )}
+              <p className="text-12 leading-relaxed text-text-light">내 별만 놓아 줘. 다른 사람 별은 그 사람이 직접 놓게 해 줘.</p>
               <div>
                 <p className="mb-1.5 text-13 font-bold text-eye-purple">이름</p>
                 <input
