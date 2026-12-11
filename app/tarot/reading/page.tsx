@@ -1035,6 +1035,8 @@ function TarotReadingInner() {
             />
           )}
 
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
+
           {/* 카드 영역 (다크 배경 + 별 파티클) — 맨 위에 고민 한 줄(접기/펼치기, 디폴트 접힘).
               고민은 따로 떠 있던 연보라 상자였는데 11-09 버튼 모양이 씌워져 글이 넘쳤다 → 밤 판 안으로 합침(디자인 다듬기 ② 운영자 C안 11-13) */}
           <CardSpreadView

@@ -581,6 +581,7 @@ function ReadingInner() {
               onClose={() => setSafety(null)}
             />
           )}
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
           {messages.map((m, i) => {
             const attachedProducts = m.role === "assistant"
               ? (Object.entries(recoAttach) as [RecoProduct, number][])

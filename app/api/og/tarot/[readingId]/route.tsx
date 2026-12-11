@@ -331,6 +331,9 @@ export async function GET(
           <span style={{ fontSize: brandSize, color: "rgba(255,255,255,0.6)" }}>
             byeolkongtalk.com
           </span>
+          <span style={{ fontSize: brandSize, color: "rgba(255,255,255,0.45)" }}>
+            AI 생성
+          </span>
         </div>
       </div>
     ),

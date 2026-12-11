@@ -245,7 +245,7 @@ export async function GET(
           }}
         >
           <span>일간 {saju.dayStem} · {saju.dayElement}</span>
-          <span>byeolkongtalk.com</span>
+          <span>AI 생성 · byeolkongtalk.com</span>
         </div>
       </div>
     ),
