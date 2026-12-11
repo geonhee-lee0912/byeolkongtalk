@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateProfile, profileRowToSaju } from "./profile-input.ts";
+import { validateProfile, profileRowToSaju, withEffectiveRelation } from "./profile-input.ts";
 
 // 음력 1996-01-29 본인 — 1996 정월은 29일이라 이 날이 마지막 날.
 const BASE = {
@@ -155,4 +155,12 @@ test("under_14 — 기존 저장 행 읽기(profileRowToSaju)는 나이를 보�
   });
   assert.equal(r.error, null);
   assert.ok(r.saju);
+});
+
+test("withEffectiveRelation — 대표 행은 body.relationType 이 friend 여도 self 로 검증된다", () => {
+  const body = { ...BASE, relationType: "friend", isLunarInput: false, birthDate: "2015-05-05" };
+  assert.equal(validateProfile(body, { now: NOW }) && "error" in validateProfile(body, { now: NOW }), false, "그대로면 통과(구멍)");
+  const eff = validateProfile(withEffectiveRelation(body, true), { now: NOW });
+  assert.deepEqual("error" in eff ? eff.error : null, "under_14");
+  assert.equal(withEffectiveRelation(body, false), body, "대표 아니면 그대로");
 });

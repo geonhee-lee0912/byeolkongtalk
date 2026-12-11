@@ -36,6 +36,13 @@ function koreanAgeKst(y: number, m: number, d: number, now: Date): number {
   return ty - y - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 }
 
+// PATCH /api/profiles/[id] — 대표(is_primary) 행은 저장 시 relation_type 이 self 로 고정되므로, 검증도 self 로 해야 한다
+// (안 그러면 relationType:"friend" 로 보낸 직접 호출이 만 14세 확인을 피한다).
+export function withEffectiveRelation(body: unknown, isPrimary: boolean): unknown {
+  if (!isPrimary || !body || typeof body !== "object") return body;
+  return { ...(body as Record<string, unknown>), relationType: "self" };
+}
+
 // 상담/운세 입력 프로필 검증.
 // opts.optionalBirth=true 면 생일(및 부속 필드)이 없어도 통과(P2 우리 사이 프로필). 기본(falsy)은 기존 strict 동작 그대로.
 // opts.now(테스트용 시계 주입) — relationType === "self" 이고 생일이 오늘(KST) 기준 만 14세 미만이면 under_14.
