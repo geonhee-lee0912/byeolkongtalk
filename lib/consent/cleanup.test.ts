@@ -441,6 +441,38 @@ test("옛 버전으로 전부 동의한 회원은 지우지 않는다(정리는 
   assert.equal(r.withdrawCandidates + r.bulkCandidates, 0);
 });
 
+test("가입 때 동의하고 나중에 마이에서 민감정보 동의를 끈 신규 회원은 탈퇴시키지 않는다", async () => {
+  const w = world();
+  const id = addUser(w, ago(NOW_A, 8));
+  grant(w, id);
+  w.tables.user_consents.push({
+    id: w.tables.user_consents.length + 1,
+    user_id: id,
+    item: "sensitive",
+    version: CONSENT_VERSIONS.sensitive,
+    action: "refused",
+    created_at: ago(NOW_A, 1),
+  });
+  const r = await cleanupUnconsented(deps(w), NOW_A);
+  assert.deepEqual(w.withdrawn, []);
+  assert.equal(r.withdrawCandidates, 0);
+});
+
+test("가입 동의 없이 거부만 한 신규 회원은 7일 뒤 탈퇴시킨다", async () => {
+  const w = world();
+  const id = addUser(w, ago(NOW_A, 8));
+  w.tables.user_consents.push({
+    id: w.tables.user_consents.length + 1,
+    user_id: id,
+    item: "sensitive",
+    version: CONSENT_VERSIONS.sensitive,
+    action: "refused",
+    created_at: ago(NOW_A, 8),
+  });
+  await cleanupUnconsented(deps(w), NOW_A);
+  assert.deepEqual(w.withdrawn, [id]);
+});
+
 test("옛 버전 동의 뒤 최신 기록이 거부면 미동의로 본다", async () => {
   const w = world();
   const id = addUser(w, OLD);

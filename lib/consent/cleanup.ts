@@ -1,5 +1,6 @@
 // 미동의 회원 정리 — 보유 기간 파기 크론(app/api/cron/retention-purge)이 하루 한 번 부른다.
-// (a) 시행 뒤 가입·필수 미동의·결제 이력 없음·가입 7일 지남 → 계정 삭제(withdrawUser)
+// (a) 시행 뒤 가입·가입 동의를 마친 적 없음·결제 이력 없음·가입 7일 지남 → 계정 삭제(withdrawUser)
+//     동의한 뒤 마이 > 동의 관리에서 끈 회원은 가입을 마친 회원이라 지우지 않는다(대화는 끌 때 이미 지웠다)
 // (b) 시행 3개월 뒤부터, 시행 전 가입·필수 미동의·정리 기록 없음 → 대화 삭제(deleteConversations "bulk") 한 번
 // 🔴 되돌릴 수 없다 — enabled(env CONSENT_CLEANUP_ENABLED === "1")일 때만 지우고, 꺼져 있으면 건수만 센다.
 // 크론 60초 한도 — 한 번에 (a) 50명·(b) 200명, 요청 시작부터 잰 시간 예산을 넘기면 사람 사이에서 멈춘다(남은 건 다음 날).
@@ -9,7 +10,7 @@
 // 동의 판정은 버전을 보지 않는다(grantedAnyVersion) — 약관 버전을 올려도 어제 동의한 회원은 지우지 않는다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { WithdrawResult } from "@/lib/auth/withdraw-user";
-import { grantedAnyVersion, type ConsentRecord } from "./gate";
+import { completedSignupConsent, grantedAnyVersion, type ConsentRecord } from "./gate";
 import { BULK_CLEANUP_AT, CONSENT_EFFECTIVE_AT, NEW_MEMBER_GRACE_DAYS, REQUIRED_ITEMS } from "./versions";
 
 export type CleanupDeps = {
@@ -98,6 +99,12 @@ async function unconsented(db: SupabaseClient, ids: string[]): Promise<string[]>
   return ids.filter((id) => !grantedAnyVersion(byUser.get(id) ?? []));
 }
 
+/** ids 중 가입 동의를 마친 적이 없는 회원 — (a) 계정 삭제 대상. 동의한 뒤 끈 회원은 빠진다(대화만 지워졌고 계정은 남긴다) */
+async function neverCompletedSignup(db: SupabaseClient, ids: string[]): Promise<string[]> {
+  const byUser = await consentRecords(db, ids);
+  return ids.filter((id) => !completedSignupConsent(byUser.get(id) ?? []));
+}
+
 /** 대화 정리 기록(refused·bulk 무엇이든)이 이미 있는 회원 */
 async function alreadyCleaned(db: SupabaseClient, ids: string[]): Promise<Set<string>> {
   const done = new Set<string>();
@@ -118,6 +125,7 @@ export async function cleanupUnconsented(deps: CleanupDeps, now: Date): Promise<
   const outOfTime = () => deps.clock() - deps.startedAt >= BUDGET_MS;
   // 지우기 직전 재확인 — 조회 오류는 던진다
   const stillUnconsented = async (id: string) => (await unconsented(db, [id])).length > 0;
+  const stillNeverCompleted = async (id: string) => (await neverCompletedSignup(db, [id])).length > 0;
   let streak = 0; // 연속 삭제 실패 수
   const halted = () => streak >= MAX_FAILURE_STREAK;
   const r: CleanupResult = {
@@ -145,13 +153,13 @@ export async function cleanupUnconsented(deps: CleanupDeps, now: Date): Promise<
       const page = await userPage(db, range, cursor);
       if (page.length === 0) break;
       cursor = page[page.length - 1];
-      for (const id of await unconsented(db, page)) {
+      for (const id of await neverCompletedSignup(db, page)) {
         if (outOfTime() || halted() || (enabled && r.withdrawn + r.withdrawFailed >= WITHDRAW_CAP)) {
           r.stoppedEarly = true;
           break scanA;
         }
         if (await deps.hasPaymentHistory(db, id)) continue;
-        if (enabled && !(await stillUnconsented(id))) continue;
+        if (enabled && !(await stillNeverCompleted(id))) continue;
         r.withdrawCandidates++;
         if (!enabled) continue;
         let ok = false;

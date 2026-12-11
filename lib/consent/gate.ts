@@ -33,6 +33,13 @@ export function grantedAnyVersion(records: ConsentRecord[]): boolean {
   return REQUIRED_ITEMS.every((item) => latest.get(item)?.action === "granted");
 }
 
+/** 가입 동의를 마친 적이 있다 — 필수 항목마다 동의(granted) 기록이 하나라도 있으면(버전·그 뒤 철회 무관).
+ *  신규 회원 자동 탈퇴와 '가입 취소' 판정 전용: 가입 때 동의하고 나중에 마이 > 동의 관리에서 끈 회원은
+ *  가입을 마친 회원이다 — 계정·별은 남긴다(민감정보 동의서 5). */
+export function completedSignupConsent(records: ConsentRecord[]): boolean {
+  return REQUIRED_ITEMS.every((item) => records.some((r) => r.item === item && r.action === "granted"));
+}
+
 /** 회원의 필수 항목 동의 기록 전부. DB 오류는 던진다 */
 export async function getConsentRecords(db: SupabaseClient, userId: string): Promise<ConsentRecord[]> {
   const { data, error } = await db

@@ -117,6 +117,16 @@ test("me: 시행 뒤 가입이어도 옛 버전에 동의한 적 있으면 신�
   assert.equal(body.consentContext.isNewMember, false);
 });
 
+test("me: 시행 뒤 가입 + 동의를 마친 뒤 민감정보만 끈 회원은 신규 회원이 아니다('가입 취소'가 주 버튼이 되지 않게)", async () => {
+  const { me, fakes } = await load();
+  seedUser(fakes, "2026-12-12T00:00:00Z");
+  for (const item of ALL) {
+    fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: "x", action: "granted", created_at: "2026-12-12T00:01:00Z" });
+  }
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-13T00:00:00Z" });
+  assert.equal((await (await me()).json()).consentContext.isNewMember, false);
+});
+
 test("me: 시행 뒤 가입 + 거부 기록만 있으면 여전히 신규 회원", async () => {
   const { me, fakes } = await load();
   seedUser(fakes, "2026-12-12T00:00:00Z");
