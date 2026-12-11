@@ -5,6 +5,7 @@ import { BYEOLMARU_SUBSCRIPTION, TRIAL_DAYS } from "@/lib/byeolmaru/constants";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { purchaseRequest, type PurchaseResponse } from "@/lib/tarot/purchase-request";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 import StarConfirmModal from "@/components/common/StarConfirmModal";
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { BAIT, BAIT_SLOTS } from "@/lib/byeolmaru/bait";
@@ -200,6 +201,11 @@ export function useByeolmaruSubscribe(
       setOffer(null);
       // 시간 초과만 재시도를 권하지 않는다 — 첫 요청이 서버에서 아직 안 끝났을 수 있다(LOST_RESPONSE_NOTICE 주석). 연결 끊김은 그대로
       await syncEntitlement(lost === "timeout" ? SUBSCRIBE_TIMEOUT_NOTICE : LOST_RESPONSE_NOTICE);
+      return;
+    }
+    if (handleConsentRequiredData(r.status, r.data)) {
+      // 동의 화면이 뜬다(차감 없음) — 확인창만 닫는다
+      setOffer(null);
       return;
     }
     if (r.status === 402) {

@@ -24,6 +24,7 @@ import {
 import { getCard } from "@/lib/tarot/cards";
 import type { DrawnCard } from "@/lib/tarot/spreads";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 export interface ThreadChatMsg {
   role: "user" | "assistant";
@@ -479,6 +480,7 @@ export default function ThreadChat({
         body: JSON.stringify({ relationshipId }),
       });
       const data = await res.json().catch(() => ({}));
+      if (handleConsentRequiredData(res.status, data)) return;
       if (res.status === 402) {
         if (data?.error === "INSUFFICIENT_STARS") {
           router.push("/shop");

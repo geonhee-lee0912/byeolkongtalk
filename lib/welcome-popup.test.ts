@@ -7,7 +7,7 @@ import { WELCOME_BONUS_STARS } from "./constants.ts";
 // welcome=1 은 "새 회원"이지 "별을 받았다"가 아니다: 탈퇴 뒤 같은 수단으로 재가입하면
 // 새 회원이지만 웰컴 별은 막힌다(bonus_claims). 그 사람에게 "도착"이라 말하지 않게 실제 잔액으로 가른다.
 
-const base = { login: "success", welcome: "1", pathname: "/", balance: WELCOME_BONUS_STARS };
+const base = { login: "success", welcome: "1", pathname: "/", balance: WELCOME_BONUS_STARS, consentPending: false };
 
 test("가입 직후 + 웰컴 별이 들어온 잔액 → 띄운다", () => {
   assert.equal(shouldShowWelcomePopup(base), true);
@@ -32,4 +32,9 @@ test("잔액을 못 읽었으면(null) 안 띄운다 — 틀린 '도착'보다 �
 
 test("/start 는 자기 팝업을 쓴다 → 여기선 안 띄운다(두 번 뜨지 않게)", () => {
   assert.equal(shouldShowWelcomePopup({ ...base, pathname: "/start" }), false);
+});
+
+test("동의 화면이 떠 있는 동안(consentPending) → 안 띄운다. 동의를 마치면 그때 띄운다", () => {
+  assert.equal(shouldShowWelcomePopup({ ...base, consentPending: true }), false);
+  assert.equal(shouldShowWelcomePopup({ ...base, consentPending: false }), true);
 });

@@ -27,6 +27,7 @@ import { getCard } from "@/lib/tarot/cards";
 import { parseReopenHeader, stripEndFromLastAssistant, type ReopenOptions } from "@/lib/tarot/reopen";
 import { clarifierSyntheticMessage } from "@/lib/tarot/clarifier-message";
 import { purchaseRequest } from "@/lib/tarot/purchase-request";
+import { handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
 import {
   END_MARKER_REGEX,
   parseIntoBubbles,
@@ -276,6 +277,12 @@ function TarotReadingInner() {
           sessionStorage.removeItem("byeolkong:continuation");
         }
         if (!r.ok) {
+          if (await handleConsentRequired(r)) {
+            // 동의 화면이 뜬다(별은 안 빠졌다) — 동의 뒤 화면을 다시 읽으면 이 판을 그대로 시작하게 뽑은 카드·이어가기 표시를 되살린다
+            sessionStorage.setItem(TAROT_DRAW_KEY, raw);
+            if (contRaw) sessionStorage.setItem("byeolkong:continuation", contRaw);
+            return;
+          }
           const data = await r.json().catch(() => ({}));
           if (data?.code === "LOGIN_REQUIRED") {
             router.push("/login?next=/tarot");
@@ -569,6 +576,11 @@ function TarotReadingInner() {
         }),
       });
       if (!r.ok || !r.body) {
+        if (await handleConsentRequired(r)) {
+          stopTyping();
+          setIsStreaming(false);
+          return;
+        }
         const data = await r.json().catch(() => ({}));
         setError(chatErrorKr(data?.error));
         stopTyping();
@@ -855,6 +867,10 @@ function TarotReadingInner() {
         return;
       }
       if (!ok) {
+        if (handleConsentRequiredData(status, data)) {
+          setExtendState("idle");
+          return;
+        }
         const code = data.error;
         setError(
           code === "extend_limit_reached"

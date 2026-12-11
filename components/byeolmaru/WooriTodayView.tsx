@@ -17,6 +17,7 @@ import PairReportView from "./PairReportView";
 import { isPairReport, type PairReport } from "@/lib/byeolmaru/pair-report";
 import { PAIR_PAID_CHARS, PAIR_PAID_SECTIONS } from "@/lib/byeolmaru/paywall-sections";
 import { useByeolmaruSubscribe } from "./useByeolmaruSubscribe";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 type State =
   | { kind: "loading" }
@@ -248,7 +249,7 @@ export default function WooriTodayView({
         if (subject !== "me") qs.set("subject", subject);
         if (initialDate) qs.set("date", initialDate);
         const res = await fetch(`/api/byeolmaru/pair-narrative?${qs}`, { cache: "no-store" });
-        if (!res.ok) { if (!cancelled) setPairNarrative(null); return; }
+        if (!res.ok) { if (await handleConsentRequired(res)) return; if (!cancelled) setPairNarrative(null); return; }
         const j = await res.json();
         // 🔴 배포 롤아웃 창에선 **새 번들이 구 API 를 만날 수** 있다(스큐). 구 API 는 narrative 를
         //    **문자열**로 돌려주므로 그대로 넣으면 PairReportView 가 report.blocks 에서 터져

@@ -19,6 +19,7 @@ import ExtendChip, { type ExtendChipState } from "@/components/upsell/ExtendChip
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { EXTEND_COST } from "@/lib/upsell";
+import { handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
 import Icon from "@/components/common/Icon";
 
 interface Message {
@@ -338,6 +339,10 @@ function ReadingInner() {
         }),
       });
       if (!r.ok || !r.body) {
+        if (await handleConsentRequired(r)) {
+          setIsStreaming(false);
+          return;
+        }
         const data = await r.json().catch(() => ({}));
         setError(chatErrorKr(data?.error));
         setIsStreaming(false);
@@ -467,6 +472,10 @@ function ReadingInner() {
         return;
       }
       if (!res.ok) {
+        if (handleConsentRequiredData(res.status, data)) {
+          setExtendState("idle");
+          return;
+        }
         const msg = (data as {error?:string}).error === "extend_limit_reached"
           ? "이미 연장했어. 더 연장은 안 돼"
           : "연장이 안 됐어. 잠시 후 다시 시도해줄래?";

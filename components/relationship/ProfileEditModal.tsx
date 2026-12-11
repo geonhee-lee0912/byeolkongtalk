@@ -14,6 +14,7 @@ import {
   type RelationshipStatus,
 } from "@/lib/relationship/types";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 const STATUS_OPTIONS: RelationshipStatus[] = [
   "crush",
@@ -123,6 +124,7 @@ export default function ProfileEditModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label: trimmedLabel, status, partnerProfile }),
       });
+      if (await handleConsentRequired(res)) return null;
       if (res.status === 402) {
         const data = (await res.json().catch(() => ({}))) as {
           code?: string;

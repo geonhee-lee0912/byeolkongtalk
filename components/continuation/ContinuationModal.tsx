@@ -10,6 +10,7 @@ import type { SpreadType } from "@/lib/tarot/spreads";
 import { fetchWallet } from "@/lib/wallet";
 import Icon from "@/components/common/Icon";
 import EmphasisText from "@/components/common/EmphasisText";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 const MIN_LEN = 10;
 const MAX_LEN = 200;
@@ -150,6 +151,10 @@ export default function ContinuationModal({ readingId, onClose }: Props) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (handleConsentRequiredData(res.status, data)) {
+          setSubmitting(false);
+          return;
+        }
         if (data?.code === "INSUFFICIENT_STARS") {
           router.push("/shop");
           return;

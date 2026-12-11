@@ -7,8 +7,11 @@ export function shouldShowWelcomePopup(p: {
   welcome: string | null;
   pathname: string;
   balance: number | null;
+  /** 동의 화면을 띄워야 하는 동안 — 동의를 마친 뒤에 띄운다(설계 §6-2) */
+  consentPending: boolean;
 }): boolean {
   if (p.login !== "success" || p.welcome !== "1") return false;
+  if (p.consentPending) return false;
   if (p.pathname === "/start") return false; // /start 는 자기 팝업(app/start/page.tsx)
   return typeof p.balance === "number" && p.balance >= WELCOME_BONUS_STARS;
 }
