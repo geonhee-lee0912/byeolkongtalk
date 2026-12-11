@@ -50,6 +50,8 @@ const NO_CLEANUP = {
   clearFailed: 0,
   withdrawCandidates: 0,
   bulkCandidates: 0,
+  refusalRetried: 0,
+  refusalRetryFailed: 0,
   stoppedEarly: false,
 };
 const withCleanup = (purge: object, consentCleanup: object = NO_CLEANUP) => ({ ...purge, consentCleanup });

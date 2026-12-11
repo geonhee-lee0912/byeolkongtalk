@@ -135,6 +135,13 @@ export async function deleteConversations(
  *  지웠으면 true. 오류는 던진다 — 답은 이미 나갔으니 호출자가 기록만 한다 */
 export async function purgeIfRefusedAfterSave(db: SupabaseClient, userId: string): Promise<boolean> {
   if (sensitiveRefusedAt(await getConsentRecords(db, userId)) === null) return false;
-  await deleteConversations(db, userId, "refused");
+  try {
+    await deleteConversations(db, userId, "refused");
+  } catch (err) {
+    // 정리 기록을 지워 '거부 뒤 정리 안 됨'으로 되돌린다 — 매일 정리 크론 (c)가 다시 지운다.
+    // 그대로 두면 정리 시각이 거부보다 뒤라 크론이 이 회원을 건너뛴다(방금 저장한 대화가 남는다)
+    await db.from("consent_cleanups").delete().eq("user_id", userId);
+    throw err;
+  }
   return true;
 }

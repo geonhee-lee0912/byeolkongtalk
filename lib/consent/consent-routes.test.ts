@@ -531,3 +531,13 @@ test("purgeIfRefusedAfterSave: 껐다가 다시 동의했으면, 또 버전만 �
   assert.equal(fakes.rows("messages").length, before);
 });
 
+test("purgeIfRefusedAfterSave: 다시 지우기가 실패하면 정리 기록을 지워 크론이 다시 하게 하고 던진다", async () => {
+  const { purgeIfRefusedAfterSave, fakes } = await load();
+  seedConversations(fakes);
+  fakes.rows("consent_cleanups").push({ user_id: fakes.USER_ID, kind: "refused", done_at: "2026-12-13T00:00:01Z" });
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-13T00:00:00Z" });
+  fakes.state.tableErrors["messages:delete"] = { message: "boom" };
+  await assert.rejects(purgeIfRefusedAfterSave(fakes.getServiceSupabase() as never, fakes.USER_ID), /messages 삭제 실패: boom/);
+  assert.equal(fakes.rows("consent_cleanups").length, 0);
+});
+
