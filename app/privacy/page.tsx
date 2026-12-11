@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import PrivacyBody from "@/components/legal/PrivacyBody";
+import Link from "next/link";
 
 export default function PrivacyPage() {
   const router = useRouter();
@@ -20,6 +21,11 @@ export default function PrivacyPage() {
         개인정보처리방침
       </h1>
       <PrivacyBody />
+      <p className="text-center mt-6">
+        <Link href="/privacy/history" className="text-11 text-text-light hover:text-accent underline">
+          판별로 보기
+        </Link>
+      </p>
     </div>
   );
 }

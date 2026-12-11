@@ -9,8 +9,8 @@ export type ConsentContext = { isNewMember: boolean; hasPayments: boolean; adCon
 // 동의 화면을 띄우지 않는 화면(설계 §6-2) — 문서·탈퇴·로그아웃(/mypage 자체)·문의·운영자·로그인. 그 밖은 다 막는다.
 // 마이의 다른 하위 화면(결제 내역 등)은 막는다 — 탈퇴·로그아웃은 /mypage 에 있다. /mypage/legal 은 앱에서 문서로 가는 유일한 길이라 연다.
 // 알림 설정·알림의 수신거부 화면은 연다 — 광고 수신 동의 철회는 동의 화면에 막히면 안 된다(정보통신망법 제50조).
-const EXEMPT_EXACT = ["/terms", "/privacy", "/refund", "/mypage", "/mypage/legal", "/mypage/consent", "/mypage/notifications", "/push/unsubscribe", "/login"];
-const EXEMPT_PREFIX = ["/mypage/support", "/admin", "/api"];
+const EXEMPT_EXACT = ["/refund", "/mypage", "/mypage/legal", "/mypage/consent", "/mypage/notifications", "/push/unsubscribe", "/login"];
+const EXEMPT_PREFIX = ["/terms", "/privacy", "/mypage/support", "/admin", "/api"];
 
 export function isGateExemptPath(pathname: string): boolean {
   if (EXEMPT_EXACT.includes(pathname)) return true;

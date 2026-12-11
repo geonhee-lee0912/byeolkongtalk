@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import TermsBody from "@/components/legal/TermsBody";
+import Link from "next/link";
 
 export default function TermsPage() {
   const router = useRouter();
@@ -20,6 +21,11 @@ export default function TermsPage() {
         이용약관
       </h1>
       <TermsBody />
+      <p className="text-center mt-6">
+        <Link href="/terms/history" className="text-11 text-text-light hover:text-accent underline">
+          판별로 보기
+        </Link>
+      </p>
     </div>
   );
 }
