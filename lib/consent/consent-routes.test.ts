@@ -239,6 +239,35 @@ test("deleteConversations(bulk): 두 번째 호출은 {deleted:false}", async ()
   assert.equal(fakes.rows("readings").find((r) => r.id === "r9")!.question, "나중 고민");
 });
 
+test("deleteConversations: 상담만 지운다 — 산 운세 리포트는 남기고, 우리 사이·연습 대화는 지우고, 관계 요약·메모를 비운다", async () => {
+  const { deleteConversations, fakes } = await load();
+  fakes.rows("readings").push(
+    { id: "t1", user_id: fakes.USER_ID, consultation_type: "tarot", emotion_tag: "걔 속마음이 궁금해", question: "연애 고민" },
+    { id: "f1", user_id: fakes.USER_ID, consultation_type: "saju", emotion_tag: "fortune:saju_full", question: "평생 사주" },
+    { id: "rel", user_id: fakes.USER_ID, consultation_type: "relationship", emotion_tag: null, question: null },
+    { id: "sim", user_id: fakes.USER_ID, consultation_type: "relationship_sim", emotion_tag: null, question: "첫 연락" },
+  );
+  fakes.rows("messages").push(
+    { id: 1, reading_id: "t1" },
+    { id: 2, reading_id: "f1" },
+    { id: 3, reading_id: "rel" },
+    { id: 4, reading_id: "sim" },
+  );
+  fakes.rows("relationships").push(
+    { id: "R1", user_id: fakes.USER_ID, rolling_summary: "지난 이야기", summarized_msg_count: 12, memo: { prescriptions: [{ text: "x" }] } },
+    { id: "R2", user_id: "someone-else", rolling_summary: "남의 이야기", summarized_msg_count: 3, memo: { a: 1 } },
+  );
+  await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
+  assert.deepEqual(fakes.rows("messages").map((m) => m.id), [2]);
+  assert.deepEqual(
+    fakes.rows("readings").map((r) => [r.id, r.question]),
+    [["t1", null], ["f1", "평생 사주"], ["rel", null], ["sim", null]],
+  );
+  const [mine, other] = fakes.rows("relationships");
+  assert.deepEqual([mine.rolling_summary, mine.summarized_msg_count, mine.memo], [null, 0, {}]);
+  assert.deepEqual([other.rolling_summary, other.summarized_msg_count, other.memo], ["남의 이야기", 3, { a: 1 }]);
+});
+
 test("deleteConversations: 대화가 많아도(1500건) 전부 지운다", async () => {
   const { deleteConversations, fakes } = await load();
   for (let i = 0; i < 1500; i++) {
