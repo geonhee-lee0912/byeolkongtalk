@@ -11,13 +11,13 @@ import {
 
 // 동의 화면을 띄우지 않는 화면(설계 §6-2 허용 목록). 그 밖은 다 막는다.
 test("허용 목록: 문서·탈퇴·문의·운영자·로그인은 게이트 밖", () => {
-  for (const p of ["/terms", "/privacy", "/refund", "/mypage", "/login", "/mypage/support", "/mypage/support/new", "/mypage/support/abc", "/admin", "/admin/users", "/api/consent"]) {
+  for (const p of ["/terms", "/privacy", "/refund", "/mypage", "/login", "/mypage/support", "/mypage/support/new", "/mypage/support/abc", "/mypage/legal", "/admin", "/admin/users", "/api/consent"]) {
     assert.equal(isGateExemptPath(p), true, p);
   }
 });
 
 test("그 밖은 다 막는다 — 마이 하위 화면·홈·상담·별마루·/start", () => {
-  for (const p of ["/tarot", "/", "/start", "/byeolmaru", "/mypage/payments", "/mypage/notifications", "/mypage/legal", "/termsx", "/administrator", "/supportx"]) {
+  for (const p of ["/tarot", "/", "/start", "/byeolmaru", "/mypage/payments", "/mypage/notifications", "/mypage/legalx", "/termsx", "/administrator", "/supportx"]) {
     assert.equal(isGateExemptPath(p), false, p);
   }
 });

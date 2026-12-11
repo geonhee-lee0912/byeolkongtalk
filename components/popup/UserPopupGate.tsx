@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Dialog from "@/components/common/Dialog";
 import PopupCard, { type PopupContent } from "./PopupCard";
+import { getConsentStatus, subscribeConsentStatus, type ConsentStatus } from "@/lib/consent/client";
 
 interface Popup extends PopupContent {
   id: string;
@@ -18,6 +19,8 @@ export default function UserPopupGate() {
   const [popup, setPopup] = useState<Popup | null>(null);
   const [mounted, setMounted] = useState(false);
   const [busy, setBusy] = useState(false);
+  // 동의 화면(같은 z)이 떠 있는 동안은 숨긴다 — 동의를 마치면 그때 보인다
+  const consentStatus = useSyncExternalStore<ConsentStatus>(subscribeConsentStatus, getConsentStatus, () => "unknown");
 
   useEffect(() => {
     setMounted(true);
@@ -35,7 +38,7 @@ export default function UserPopupGate() {
     };
   }, []);
 
-  if (!mounted || !popup) return null;
+  if (!mounted || !popup || consentStatus === "pending") return null;
 
   const ack = async () => {
     if (busy) return;

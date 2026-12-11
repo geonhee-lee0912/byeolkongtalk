@@ -102,12 +102,18 @@ export default function AuthBootstrap() {
   useEffect(() => {
     if (welcomeBalance === undefined || consentStatus === "unknown" || welcomeDecidedRef.current) return;
     const consentPending = consentStatus === "pending";
+    // 판정하는 순간의 로그인 — 동의를 기다리다 가입 취소·로그아웃·탈퇴하면 상태가 clear 로 바뀌어 여기로 다시 온다
+    let loggedIn = false;
+    try {
+      loggedIn = !!localStorage.getItem("byeolkong_user");
+    } catch {}
     const show = shouldShowWelcomePopup({
       login: "success",
       welcome: "1",
       pathname: welcomePathRef.current,
       balance: welcomeBalance,
       consentPending,
+      loggedIn,
     });
     if (!show && consentPending) return; // 동의를 마치면 다시 본다
     welcomeDecidedRef.current = true;
@@ -165,6 +171,7 @@ export default function AuthBootstrap() {
   };
 
   const signedOut = () => {
+    welcomeDecidedRef.current = true; // 지운 계정에 웰컴 팝업을 띄우지 않는다
     try {
       sessionStorage.removeItem(WELCOME_PENDING);
     } catch {}

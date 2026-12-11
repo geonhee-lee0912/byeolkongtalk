@@ -7,8 +7,8 @@ export const CONSENT_REQUIRED_EVENT = "byeolkong:consent-required";
 export type ConsentContext = { isNewMember: boolean; hasPayments: boolean; adConsented: boolean };
 
 // 동의 화면을 띄우지 않는 화면(설계 §6-2) — 문서·탈퇴·로그아웃(/mypage 자체)·문의·운영자·로그인. 그 밖은 다 막는다.
-// 마이의 다른 하위 화면(결제 내역·알림 설정 등)은 막는다 — 탈퇴·로그아웃은 /mypage 에 있다.
-const EXEMPT_EXACT = ["/terms", "/privacy", "/refund", "/mypage", "/login"];
+// 마이의 다른 하위 화면(결제 내역·알림 설정 등)은 막는다 — 탈퇴·로그아웃은 /mypage 에 있다. /mypage/legal 은 앱에서 문서로 가는 유일한 길이라 연다.
+const EXEMPT_EXACT = ["/terms", "/privacy", "/refund", "/mypage", "/mypage/legal", "/login"];
 const EXEMPT_PREFIX = ["/mypage/support", "/admin", "/api"];
 
 export function isGateExemptPath(pathname: string): boolean {
