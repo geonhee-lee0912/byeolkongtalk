@@ -4,9 +4,14 @@
 //    운영에서 켜는 것이 '첫 삭제' 승인이다(운영자가 건수를 보고 Vercel 에서).
 // Vercel 이 `Authorization: Bearer ${CRON_SECRET}` 를 붙여 부른다. 시크릿이 없으면 무조건 거부.
 // Vercel Cron 은 production 배포에서만 돈다 — dev 는 손으로 호출한다.
+// 파기 뒤 미동의 회원 정리(lib/consent/cleanup.ts)도 돈다 — env CONSENT_CLEANUP_ENABLED 가 정확히 "1" 일 때만 지우고, 그 밖엔 세기만 한다.
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { logError, logInfo, logWarn } from "@/lib/logger";
+import { cleanupUnconsented, type CleanupResult } from "@/lib/consent/cleanup";
+import { deleteConversations } from "@/lib/consent/conversations";
+import { hasPaymentHistory } from "@/lib/consent/payments";
+import { defaultWithdrawDeps, withdrawUser } from "@/lib/auth/withdraw-user";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +32,8 @@ export async function GET(req: NextRequest) {
   // 빈칸·대문자가 섞이면 켠 줄 알고 매일 세기만 한다(/api/health 는 '있다'로 보인다)
   if (mode && mode !== "on") await logWarn('RETENTION_PURGE is set but not "on" — count only', { route: ROUTE });
 
-  const { data, error } = await getServiceSupabase().rpc("purge_expired_records", {
+  const db = getServiceSupabase();
+  const { data, error } = await db.rpc("purge_expired_records", {
     p_execute: mode === "on",
   });
   if (error) {
@@ -40,5 +46,28 @@ export async function GET(req: NextRequest) {
   if (r.executed && Object.values(r).some((n) => typeof n === "number" && n > 0)) {
     await logInfo("retention purge done", { route: ROUTE, extra: r });
   }
-  return NextResponse.json(r);
+
+  let consentCleanup: CleanupResult;
+  try {
+    const withdrawDeps = defaultWithdrawDeps();
+    consentCleanup = await cleanupUnconsented(
+      {
+        db,
+        enabled: process.env.CONSENT_CLEANUP_ENABLED === "1",
+        withdrawUser: (userId) => withdrawUser(userId, withdrawDeps, { route: "cron/retention-purge" }),
+        deleteConversations,
+        hasPaymentHistory,
+        clock: Date.now,
+      },
+      new Date(),
+    );
+  } catch (err) {
+    await logError(err, { route: ROUTE });
+    return NextResponse.json({ error: "consent_cleanup_failed", ...r }, { status: 500 });
+  }
+  // 정리 기록(건수만) — 지운 것이 있는 날만
+  if (consentCleanup.withdrawn + consentCleanup.conversationsCleared > 0) {
+    await logInfo("consent cleanup done", { route: ROUTE, extra: consentCleanup });
+  }
+  return NextResponse.json({ ...r, consentCleanup });
 }
