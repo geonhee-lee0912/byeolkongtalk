@@ -53,7 +53,8 @@ export default function SelfSajuEditModal({
     if (!res.ok) {
       // 🔴 예전엔 실패해도 아무 말이 없었다 — 마이페이지에선 버텼지만 생일 벽(광고 착지)에선
       //    "눌렀는데 안 된다"가 곧 이탈이다. 문구(401·409 분기 포함)는 NewPersonModal 과 같은 원천이다.
-      setErr(profileSaveErrorMessage(res.status));
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      setErr(profileSaveErrorMessage(res.status, body.error));
       setSaving(false);
       return;
     }
