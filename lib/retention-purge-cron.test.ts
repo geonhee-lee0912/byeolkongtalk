@@ -47,6 +47,7 @@ const NO_CLEANUP = {
   withdrawn: 0,
   withdrawFailed: 0,
   conversationsCleared: 0,
+  clearFailed: 0,
   withdrawCandidates: 0,
   bulkCandidates: 0,
   stoppedEarly: false,
@@ -163,11 +164,14 @@ test('CONSENT_CLEANUP_ENABLED="1" 이면 정리가 실제로 돈다(executed)', 
 });
 
 for (const value of ["on", "true", " 1"]) {
-  test(`CONSENT_CLEANUP_ENABLED=${JSON.stringify(value)} 이면 세기만`, async (t) => {
+  test(`CONSENT_CLEANUP_ENABLED=${JSON.stringify(value)} 이면 세기만 + warn`, async (t) => {
     t.mock.timers.enable({ apis: ["Date"], now: AFTER_BULK });
     const env = { CRON_SECRET: SECRET, RETENTION_PURGE: "on", CONSENT_CLEANUP_ENABLED: value };
     const r = await run(env, AUTH, { data: counts(true, 0), error: null });
     assert.equal(r.body.consentCleanup.executed, false);
+    // 켠 줄 알고 안 도는 것이다 — RETENTION_PURGE 와 같이 warn
+    assert.deepEqual(r.state.logs.map((l) => l.level), ["warn"]);
+    assert.match(String(r.state.logs[0].what), /CONSENT_CLEANUP_ENABLED/);
   });
 }
 

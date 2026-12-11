@@ -23,6 +23,7 @@ const ROUTE = "/api/cron/retention-purge";
 type PurgeResult = { executed: boolean } & Record<string, number | boolean>;
 
 export async function GET(req: NextRequest) {
+  const startedAt = Date.now(); // 미동의 정리의 시간 예산은 요청 시작부터 잰다(maxDuration 60초)
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -47,17 +48,23 @@ export async function GET(req: NextRequest) {
     await logInfo("retention purge done", { route: ROUTE, extra: r });
   }
 
+  const cleanupFlag = process.env.CONSENT_CLEANUP_ENABLED;
+  if (cleanupFlag && cleanupFlag !== "1") {
+    await logWarn('CONSENT_CLEANUP_ENABLED is set but not "1" — count only', { route: ROUTE });
+  }
   let consentCleanup: CleanupResult;
   try {
     const withdrawDeps = defaultWithdrawDeps();
     consentCleanup = await cleanupUnconsented(
       {
         db,
-        enabled: process.env.CONSENT_CLEANUP_ENABLED === "1",
-        withdrawUser: (userId) => withdrawUser(userId, withdrawDeps, { route: "cron/retention-purge" }),
+        enabled: cleanupFlag === "1",
+        withdrawUser: (userId) => withdrawUser(userId, withdrawDeps, { route: ROUTE }),
         deleteConversations,
         hasPaymentHistory,
         clock: Date.now,
+        startedAt,
+        logError: (err, ctx) => logError(err, { route: ROUTE, ...ctx }),
       },
       new Date(),
     );

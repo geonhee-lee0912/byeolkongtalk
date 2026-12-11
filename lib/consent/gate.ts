@@ -4,9 +4,8 @@ import { CONSENT_EFFECTIVE_AT, CONSENT_VERSIONS, REQUIRED_ITEMS, type ConsentIte
 export type ConsentAction = "granted" | "refused";
 export type ConsentRecord = { item: ConsentItem; version: string; action: ConsentAction; created_at?: string };
 
-/** 항목별 가장 최근 기록이 현재 버전 granted 가 아니면 미동의. 입력 순서에 의존하지 않는다(created_at 우선, 없으면 배열 뒤쪽이 최신). */
-export function computeMissing(records: ConsentRecord[], now: Date): ConsentItem[] {
-  if (now.getTime() < CONSENT_EFFECTIVE_AT.getTime()) return [];
+/** 항목별 가장 최근 기록. 입력 순서에 의존하지 않는다(created_at 우선, 없으면 배열 뒤쪽이 최신). */
+function latestByItem(records: ConsentRecord[]): Map<ConsentItem, ConsentRecord> {
   const latest = new Map<ConsentItem, { rec: ConsentRecord; t: number; idx: number }>();
   records.forEach((rec, idx) => {
     const parsed = rec.created_at ? Date.parse(rec.created_at) : NaN;
@@ -14,10 +13,24 @@ export function computeMissing(records: ConsentRecord[], now: Date): ConsentItem
     const cur = latest.get(rec.item);
     if (!cur || t > cur.t || (t === cur.t && idx > cur.idx)) latest.set(rec.item, { rec, t, idx });
   });
+  return new Map([...latest].map(([item, v]) => [item, v.rec]));
+}
+
+/** 항목별 가장 최근 기록이 현재 버전 granted 가 아니면 미동의. 입력 순서에 의존하지 않는다(created_at 우선, 없으면 배열 뒤쪽이 최신). */
+export function computeMissing(records: ConsentRecord[], now: Date): ConsentItem[] {
+  if (now.getTime() < CONSENT_EFFECTIVE_AT.getTime()) return [];
+  const latest = latestByItem(records);
   return REQUIRED_ITEMS.filter((item) => {
-    const rec = latest.get(item)?.rec;
+    const rec = latest.get(item);
     return !(rec && rec.action === "granted" && rec.version === CONSENT_VERSIONS[item]);
   });
+}
+
+/** 미동의 정리 크론 전용 — 버전은 보지 않는다. 필수 항목마다 가장 최근 기록이 granted 면(옛 버전이어도) 동의한 회원.
+ *  약관 버전을 올린 다음 날 어제 동의한 회원을 지우지 않기 위해서다. 게이트·API 판정은 computeMissing 을 쓴다. */
+export function grantedAnyVersion(records: ConsentRecord[]): boolean {
+  const latest = latestByItem(records);
+  return REQUIRED_ITEMS.every((item) => latest.get(item)?.action === "granted");
 }
 
 // DB 오류는 던진다 — 실패 시 열어줄지 막을지는 호출자가 정한다(게이트 API 는 오류를 "동의함"으로 답하면 안 된다).

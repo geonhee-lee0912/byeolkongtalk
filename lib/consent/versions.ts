@@ -4,6 +4,8 @@ export type ConsentItem = "age14" | "terms" | "sensitive";
 export const REQUIRED_ITEMS: readonly ConsentItem[] = ["age14", "terms", "sensitive"];
 
 // 임시값 — Task 11 에서 약관 개정 날짜로 확정한다.
+// 버전을 올리면 게이트(computeMissing)는 다시 동의를 받지만, 미동의 정리 크론(cleanup.ts)은 버전을 보지 않는다 —
+// 옛 버전이라도 항목별 최신 기록이 granted 면 동의한 회원으로 보고 지우지 않는다.
 export const CONSENT_VERSIONS: Record<ConsentItem, string> = {
   age14: "2026-12-11",
   terms: "2026-12-11",

@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const PAGE = 1000; // Supabase Max rows 상한
-const CHUNK = 500; // .in() 한 번에 넣을 id 수
+const CHUNK = 100; // .in() 한 번에 넣을 id 수 — uuid 가 URL 에 들어간다(lib/push/store.ts 와 같은 이유)
 
 async function readingIds(db: SupabaseClient, userId: string): Promise<string[]> {
   const ids: string[] = [];
