@@ -24,6 +24,7 @@ import {
 import { getCard } from "@/lib/tarot/cards";
 import type { DrawnCard } from "@/lib/tarot/spreads";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 export interface ThreadChatMsg {
   role: "user" | "assistant";
@@ -479,6 +480,7 @@ export default function ThreadChat({
         body: JSON.stringify({ relationshipId }),
       });
       const data = await res.json().catch(() => ({}));
+      if (handleConsentRequiredData(res.status, data)) return;
       if (res.status === 402) {
         if (data?.error === "INSUFFICIENT_STARS") {
           router.push("/shop");
@@ -507,6 +509,7 @@ export default function ThreadChat({
     <div className={`flex flex-col ${className}`}>
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
         <div className="max-w-md mx-auto px-5 py-4">
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
           {showStarter && (
             <div className="flex flex-col items-center text-center py-10 px-4 animate-fade-in">
               <span className="text-28 mb-2" aria-hidden>

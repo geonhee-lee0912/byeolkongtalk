@@ -27,6 +27,8 @@ import { getCard } from "@/lib/tarot/cards";
 import { parseReopenHeader, stripEndFromLastAssistant, type ReopenOptions } from "@/lib/tarot/reopen";
 import { clarifierSyntheticMessage } from "@/lib/tarot/clarifier-message";
 import { purchaseRequest } from "@/lib/tarot/purchase-request";
+import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 import {
   END_MARKER_REGEX,
   parseIntoBubbles,
@@ -81,6 +83,8 @@ function TarotReadingInner() {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get("id");
   const [draw, setDraw] = useState<TarotDrawResult | null>(null);
+  // 동의 거부·정리로 대화를 지운 상담을 이어하기로 열었다 — 첫 풀이를 다시 부르지 않고 안내만
+  const [deleted, setDeleted] = useState(false);
   const [readingId, setReadingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [streamingBubbles, setStreamingBubbles] = useState<Bubble[]>([]);
@@ -178,6 +182,10 @@ function TarotReadingInner() {
           const r = await fetch(`/api/readings/${resumeId}`, {
             cache: "no-store",
           });
+          if (r.status === CONVERSATION_DELETED_STATUS) {
+            setDeleted(true);
+            return;
+          }
           if (!r.ok) {
             router.replace("/readings");
             return;
@@ -276,6 +284,12 @@ function TarotReadingInner() {
           sessionStorage.removeItem("byeolkong:continuation");
         }
         if (!r.ok) {
+          if (await handleConsentRequired(r)) {
+            // 동의 화면이 뜬다(별은 안 빠졌다) — 동의 뒤 화면을 다시 읽으면 이 판을 그대로 시작하게 뽑은 카드·이어가기 표시를 되살린다
+            sessionStorage.setItem(TAROT_DRAW_KEY, raw);
+            if (contRaw) sessionStorage.setItem("byeolkong:continuation", contRaw);
+            return;
+          }
           const data = await r.json().catch(() => ({}));
           if (data?.code === "LOGIN_REQUIRED") {
             router.push("/login?next=/tarot");
@@ -569,6 +583,11 @@ function TarotReadingInner() {
         }),
       });
       if (!r.ok || !r.body) {
+        if (await handleConsentRequired(r)) {
+          stopTyping();
+          setIsStreaming(false);
+          return;
+        }
         const data = await r.json().catch(() => ({}));
         setError(chatErrorKr(data?.error));
         stopTyping();
@@ -855,6 +874,10 @@ function TarotReadingInner() {
         return;
       }
       if (!ok) {
+        if (handleConsentRequiredData(status, data)) {
+          setExtendState("idle");
+          return;
+        }
         const code = data.error;
         setError(
           code === "extend_limit_reached"
@@ -992,6 +1015,8 @@ function TarotReadingInner() {
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   };
 
+  if (deleted) return <ConversationDeletedScreen />;
+
   if (!draw) {
     return (
       <main className="flex flex-1 items-center justify-center px-5">
@@ -1018,6 +1043,8 @@ function TarotReadingInner() {
               onClose={() => setSafety(null)}
             />
           )}
+
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
 
           {/* 카드 영역 (다크 배경 + 별 파티클) — 맨 위에 고민 한 줄(접기/펼치기, 디폴트 접힘).
               고민은 따로 떠 있던 연보라 상자였는데 11-09 버튼 모양이 씌워져 글이 넘쳤다 → 밤 판 안으로 합침(디자인 다듬기 ② 운영자 C안 11-13) */}

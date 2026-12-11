@@ -72,7 +72,13 @@ export default function ByeoljariGuestPage() {
         await load();
       } else if (data.reason === "full") {
         setJoinError("별자리 인원이 가득 찼어 (최대 20명)");
+      } else if (data.reason === "under_14") {
+        setJoinError("만 14세 이상만 참여할 수 있어");
+      } else {
+        setJoinError("잘 안 됐어. 잠시 후 다시 시도해 줘.");
       }
+    } catch {
+      setJoinError("잘 안 됐어. 잠시 후 다시 시도해 줘.");
     } finally {
       setBusy(false);
     }
@@ -95,6 +101,7 @@ export default function ByeoljariGuestPage() {
           {showJoin && (
             // 칸마다 굵은 이름(디자인 다듬기 인연 별자리 ⑨ J2, 운영자 11-21) — 예전엔 이름·생일 칸에 이름이 없고 관계 질문만 작은 회색이었다
             <div ref={joinRef} className="card mt-4 flex flex-col gap-4 scroll-mt-20">
+              <p className="text-12 leading-relaxed text-text-light">내 별만 놓아 줘. 다른 사람 별은 그 사람이 직접 놓게 해 줘.</p>
               <div>
                 <p className="mb-1.5 text-13 font-bold text-eye-purple">이름</p>
                 <input
@@ -152,11 +159,11 @@ export default function ByeoljariGuestPage() {
               </button>
               <p className="text-11 text-text-light text-center leading-relaxed">
                 만 14세 이상만 참여할 수 있어. 생년월일은 별자리 계산에만 쓰이고
-                다른 사람에게 보이지 않아. 내 별을 놓으면{" "}
+                다른 사람에게 보이지 않아. 입력한 정보를 어떻게 처리하는지는{" "}
                 <Link href="/privacy" className="underline">
                   개인정보처리방침
                 </Link>
-                에 동의한 것으로 간주돼.
+                에서 볼 수 있어.
               </p>
             </div>
           )}

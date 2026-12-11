@@ -6,6 +6,7 @@
 //    LLM 호출 전에 차단된다(원가 0) — 늘어나는 건 캐시 인덱스 조회 1회뿐이다.
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getEntitlement } from "@/lib/byeolmaru/entitlement";
 import { calcSaju, calcTemporalLuck, baseDateForKst } from "@/lib/saju/calc";
@@ -32,6 +33,8 @@ export async function GET(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   try {
     const todayKst = kstDate(new Date().toISOString());

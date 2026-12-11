@@ -16,6 +16,7 @@ import {
   type TarotFortuneType,
 } from "@/lib/fortune/types";
 import type { DrawnCard } from "@/lib/tarot/spreads";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 const ACCENT = "#7c5cff";
 
@@ -69,6 +70,7 @@ export default function TarotInput({ type }: { type: FortuneType }) {
     setSubmitting(false);
     if (!res || !res.ok) {
       inFlightRef.current = false;
+      if (res && handleConsentRequiredData(res.status, res.j)) return;
       if (res?.j?.code === "INSUFFICIENT_STARS") {
         setError("별이 부족해. 충전소에서 채우고 다시 올래?");
         setShowConfirm(true);

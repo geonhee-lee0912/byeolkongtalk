@@ -1,6 +1,5 @@
 // Meta Conversions API — 서버 발화 전환 이벤트 (iOS/쿠키 차단 대응).
 // Pixel(클라)은 PageView만, 전환(가입/생일 첫 입력/체험완료/충전 시트/구매)은 여기서만 보내 중복을 원천 차단.
-import { createHash } from "crypto";
 import { waitUntil } from "@vercel/functions";
 import { logError } from "./logger";
 import { getServiceSupabase } from "./supabase";
@@ -19,7 +18,7 @@ type CapiEventName =
 
 type CapiEventParams = {
   eventName: CapiEventName;
-  userId: string; // external_id 로 해시 전송
+  userId: string; // 요청 식별용(fbc 조회·로그). Meta 로는 보내지 않는다(external_id 금지)
   eventId: string; // 멱등/중복제거 키 (예: reg:{userId}, purchase:{paymentId})
   value?: number; // Purchase 원화 금액
   fbp?: string | null; // _fbp 쿠키
@@ -59,8 +58,48 @@ async function storedFbc(userId: string): Promise<string | null> {
   }
 }
 
+// 제외 표(meta_capi_optouts)에 있는 회원은 보내지 않는다(개인정보처리방침: 요청 시 서버 전송 중단).
+// 조회가 실패하면 보내지 않는다 — 제외 요청을 못 지키는 쪽이 전환 유실보다 크다(fail closed).
+async function isCapiOptedOut(userId: string): Promise<boolean> {
+  const { data, error } = await getServiceSupabase()
+    .from("meta_capi_optouts")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
+// 테스트용 주입 지점
+type CapiDeps = { isOptedOut: typeof isCapiOptedOut; logError: typeof logError };
+let deps: CapiDeps = { isOptedOut: isCapiOptedOut, logError };
+export function __setCapiDepsForTest(d: Partial<CapiDeps> | null): void {
+  deps = { isOptedOut: isCapiOptedOut, logError, ...(d ?? {}) };
+}
+
+/** Meta user_data — 회원 번호 해시(external_id)는 넣지 않는다 */
+export function buildCapiUserData(p: {
+  fbp?: string | null;
+  fbc?: string | null;
+  clientIp?: string;
+  userAgent?: string;
+}): Record<string, string> {
+  return {
+    ...(p.fbp ? { fbp: p.fbp } : {}),
+    ...(p.fbc ? { fbc: p.fbc } : {}),
+    ...(p.clientIp ? { client_ip_address: p.clientIp } : {}),
+    ...(p.userAgent ? { client_user_agent: p.userAgent } : {}),
+  };
+}
+
 async function deliverCapiEvent(params: CapiEventParams): Promise<void> {
   try {
+    try {
+      if (await deps.isOptedOut(params.userId)) return;
+    } catch (e) {
+      await deps.logError(e, { route: "lib/meta-capi", userId: params.userId, extra: { step: "optout_lookup" } });
+      return;
+    }
     const fbc = params.fbc ?? (await storedFbc(params.userId));
     const body = {
       data: [
@@ -70,15 +109,12 @@ async function deliverCapiEvent(params: CapiEventParams): Promise<void> {
           event_id: params.eventId,
           action_source: "website",
           event_source_url: params.sourceUrl ?? "https://byeolkongtalk.com",
-          user_data: {
-            external_id: [
-              createHash("sha256").update(params.userId).digest("hex"),
-            ],
-            ...(params.fbp ? { fbp: params.fbp } : {}),
-            ...(fbc ? { fbc } : {}),
-            ...(params.clientIp ? { client_ip_address: params.clientIp } : {}),
-            ...(params.userAgent ? { client_user_agent: params.userAgent } : {}),
-          },
+          user_data: buildCapiUserData({
+            fbp: params.fbp,
+            fbc,
+            clientIp: params.clientIp ?? undefined,
+            userAgent: params.userAgent ?? undefined,
+          }),
           ...(params.eventName === "Purchase"
             ? { custom_data: { currency: "KRW", value: params.value ?? 0 } }
             : {}),

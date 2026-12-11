@@ -19,6 +19,7 @@ import PaywallCut from "./PaywallCut";
 import TrialSubscribeNudge from "./TrialSubscribeNudge";
 import SubscribeOfferShown from "./SubscribeOfferShown";
 import { useByeolmaruSubscribe } from "./useByeolmaruSubscribe";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 interface CalendarResponse {
   today: string;
@@ -124,6 +125,8 @@ export default function SajuTodayView({
     void (async () => {
       try {
         const res = await fetch(`/api/byeolmaru/daily-report?date=${selected}`, { cache: "no-store" });
+        // 동의가 필요한 403 은 잠금(페이월)이 아니다 — 동의 화면이 뜨고 동의 뒤 화면을 다시 읽는다
+        if (await handleConsentRequired(res)) return;
         // 🔴 403 은 "오늘 + 캐시 미스 + 비자격"에서만 온다(daily-report 라우트 계약) — 캐시가
         //    없음이 **확정**된 유일한 신호다. reportLoading=false·report=null 만으로 잠금을
         //    단정하지 않는다 — 그러면 네트워크 blip 도 PaywallCut 으로 보인다(요구사항 2).

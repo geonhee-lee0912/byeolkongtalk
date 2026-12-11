@@ -7,6 +7,7 @@ import { CLARIFIER_COST } from "@/lib/upsell";
 import { purchaseRequest, type PurchaseResponse } from "@/lib/tarot/purchase-request";
 import type { DrawnCard } from "@/lib/tarot/spreads";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 /** 구매 실패 — 402(잔액 부족)는 onInsufficient 로 따로 가고 여기엔 오지 않는다 */
 export interface ClarifierFailure {
@@ -135,6 +136,10 @@ export default function ClarifierSheet({
         return;
       }
       if (!ok) {
+        if (handleConsentRequiredData(status, data)) {
+          setSubmitting(false);
+          return;
+        }
         const code = data.error;
         const msg =
           code === "clarifier_limit_reached"

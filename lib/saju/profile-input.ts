@@ -4,6 +4,7 @@
 import { calcSaju, canCalcSaju, type SajuInput, type SajuGender, type SajuResult } from "@/lib/saju/calc";
 import { isValidBirthDate, isValidBirthTime } from "@/lib/byeoljari/validate";
 import { MBTI_OPTIONS } from "@/lib/relationship/types";
+import { lunarToSolar } from "@/lib/saju/lunar-table";
 
 export const VALID_RELATIONS = ["self", "family", "friend", "partner", "other"] as const;
 export const VALID_GENDERS = ["male", "female", "other"] as const;
@@ -22,12 +23,34 @@ export interface ProfileInput {
   personality: string | null; // 자유서술 ≤500자 또는 null(미입력)
 }
 
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+// 만 나이(KST 오늘 기준) — 연 차이에서 생일 전이면 −1. 2/29 생은 평년엔 3/1 에 한 살 먹는다.
+function koreanAgeKst(y: number, m: number, d: number, now: Date): number {
+  const t = new Date(now.getTime() + KST_OFFSET_MS);
+  const ty = t.getUTCFullYear();
+  const tm = t.getUTCMonth() + 1;
+  const td = t.getUTCDate();
+  const leap = (ty % 4 === 0 && ty % 100 !== 0) || ty % 400 === 0;
+  const [bm, bd] = m === 2 && d === 29 && !leap ? [3, 1] : [m, d];
+  return ty - y - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+
+// PATCH /api/profiles/[id] — 대표(is_primary) 행은 저장 시 relation_type 이 self 로 고정되므로, 검증도 self 로 해야 한다
+// (안 그러면 relationType:"friend" 로 보낸 직접 호출이 만 14세 확인을 피한다).
+export function withEffectiveRelation(body: unknown, isPrimary: boolean): unknown {
+  if (!isPrimary || !body || typeof body !== "object") return body;
+  return { ...(body as Record<string, unknown>), relationType: "self" };
+}
+
 // 상담/운세 입력 프로필 검증.
 // opts.optionalBirth=true 면 생일(및 부속 필드)이 없어도 통과(P2 우리 사이 프로필). 기본(falsy)은 기존 strict 동작 그대로.
+// opts.now(테스트용 시계 주입) — relationType === "self" 이고 생일이 오늘(KST) 기준 만 14세 미만이면 under_14.
+//   읽기 경로(profileRowToSaju·GET)는 이 함수를 안 거치므로 이미 저장된 행은 영향 없다 — 새 저장·수정만 거부.
 // 생일이 있으면 두 모드 모두 저장 전에 DATE 저장 가능·시각 범위·calcSaju 계산 가능까지 본다(2026-10-02).
 export function validateProfile(
   p: unknown,
-  opts?: { optionalBirth?: boolean }
+  opts?: { optionalBirth?: boolean; now?: Date }
 ): ProfileInput | { error: string } {
   if (!p || typeof p !== "object") return { error: "profile_required" };
   const x = p as Record<string, unknown>;
@@ -141,6 +164,15 @@ export function validateProfile(
     });
     if (!canCalcSaju(input)) {
       return { error: isLunarInput ? "invalid_lunar_date" : "invalid_birth_date" };
+    }
+    // 만 14세 미만 본인 — 음력 입력은 양력으로 바꿔 본다(canCalcSaju 를 통과했으니 변환은 성공한다).
+    if (x.relationType === "self") {
+      const solar = isLunarInput
+        ? lunarToSolar(input.year, input.month, input.day, isLeapMonth)
+        : { year: input.year, month: input.month, day: input.day };
+      if (solar && koreanAgeKst(solar.year, solar.month, solar.day, opts?.now ?? new Date()) < 14) {
+        return { error: "under_14" };
+      }
     }
   }
 

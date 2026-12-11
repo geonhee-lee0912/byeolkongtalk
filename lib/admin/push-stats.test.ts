@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askTable, consentTable, label, MOMENT_LABEL, revisitSummary, sendsByDay, sendTotals } from "./push-stats.ts";
+import { askTable, consentTable, label, MOMENT_LABEL, revisitSummary, sendsByDay, sendTotals, SOURCE_LABEL } from "./push-stats.ts";
 
 test("묻는 순간별 허용률 — 문자열 숫자도 읽고, 순간 순서대로", () => {
   const t = askTable([
@@ -62,4 +62,8 @@ test("다시 볼 날 — 상태·보낸 비율", () => {
 test("라벨에 없는 키는 그대로", () => {
   assert.equal(label(MOMENT_LABEL, "first_reading_end"), "첫 상담 끝");
   assert.equal(label(MOMENT_LABEL, "new_moment"), "new_moment");
+});
+
+test("광고 동의 출처 — 동의 화면에서 받은 동의도 이름으로 보인다", () => {
+  assert.equal(label(SOURCE_LABEL, "consent_screen"), "동의 화면");
 });

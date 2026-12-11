@@ -11,6 +11,7 @@ import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { BIRTH_PROMPT_SURFACE } from "@/lib/analytics/birth-prompt-surface";
 import { FORTUNE_CONFIG } from "@/lib/fortune/types";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 type CompatKind = "compat" | "compat_social";
 
@@ -91,6 +92,11 @@ export default function CompatInput({ type }: { type: CompatKind }) {
         body: JSON.stringify({ type, profileA: pair.a, profileB: pair.b, force }),
       });
       if (!res.ok) {
+        if (await handleConsentRequired(res)) {
+          inFlightRef.current = false;
+          setGenerating(false);
+          return;
+        }
         const data = await res.json().catch(() => ({}));
         inFlightRef.current = false;
         if (data?.code === "INSUFFICIENT_STARS") {

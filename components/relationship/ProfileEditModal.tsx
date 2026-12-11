@@ -14,6 +14,7 @@ import {
   type RelationshipStatus,
 } from "@/lib/relationship/types";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 const STATUS_OPTIONS: RelationshipStatus[] = [
   "crush",
@@ -97,7 +98,12 @@ export default function ProfileEditModal({
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        setError("저장이 안 됐어. 잠시 후 다시 시도해줄래?");
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(
+          data.error === "under_14"
+            ? "만 14세 이상만 쓸 수 있어"
+            : "저장이 안 됐어. 잠시 후 다시 시도해줄래?"
+        );
         return false;
       }
       return true;
@@ -123,6 +129,7 @@ export default function ProfileEditModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label: trimmedLabel, status, partnerProfile }),
       });
+      if (await handleConsentRequired(res)) return null;
       if (res.status === 402) {
         const data = (await res.json().catch(() => ({}))) as {
           code?: string;

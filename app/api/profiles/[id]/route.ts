@@ -6,6 +6,7 @@ import { getSession } from "@/lib/session";
 import { calcSaju } from "@/lib/saju/calc";
 import {
   validateProfile,
+  withEffectiveRelation,
   profileRowToSajuInput,
 } from "@/lib/saju/profile-input";
 import { logError } from "@/lib/logger";
@@ -86,6 +87,14 @@ export async function PATCH(
     .maybeSingle();
   if (!owned) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  // 대표 행은 self 로 저장되므로 만 14세 확인도 self 기준으로 다시 본다(body.relationType 으로 피해 가지 못하게).
+  if (owned.is_primary) {
+    const again = validateProfile(withEffectiveRelation(body, true));
+    if ("error" in again) {
+      return NextResponse.json({ error: again.error }, { status: 400 });
+    }
   }
 
   // self/primary 행은 relation_type을 self로 고정 (지인으로 강등 방지)

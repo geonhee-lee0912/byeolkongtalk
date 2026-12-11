@@ -19,6 +19,8 @@ import ExtendChip, { type ExtendChipState } from "@/components/upsell/ExtendChip
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { EXTEND_COST } from "@/lib/upsell";
+import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 import Icon from "@/components/common/Icon";
 
 interface Message {
@@ -81,6 +83,8 @@ function ReadingInner() {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get("id");
   const [ctx, setCtx] = useState<CurrentReading | null>(null);
+  // 동의 거부·정리로 대화를 지운 상담을 이어하기로 열었다 — 첫 풀이를 다시 부르지 않고 안내만
+  const [deleted, setDeleted] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [streamingText, setStreamingText] = useState<string>("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -129,6 +133,10 @@ function ReadingInner() {
           const r = await fetch(`/api/readings/${resumeId}`, {
             cache: "no-store",
           });
+          if (r.status === CONVERSATION_DELETED_STATUS) {
+            setDeleted(true);
+            return;
+          }
           if (!r.ok) {
             router.replace("/readings");
             return;
@@ -338,6 +346,10 @@ function ReadingInner() {
         }),
       });
       if (!r.ok || !r.body) {
+        if (await handleConsentRequired(r)) {
+          setIsStreaming(false);
+          return;
+        }
         const data = await r.json().catch(() => ({}));
         setError(chatErrorKr(data?.error));
         setIsStreaming(false);
@@ -467,6 +479,10 @@ function ReadingInner() {
         return;
       }
       if (!res.ok) {
+        if (handleConsentRequiredData(res.status, data)) {
+          setExtendState("idle");
+          return;
+        }
         const msg = (data as {error?:string}).error === "extend_limit_reached"
           ? "이미 연장했어. 더 연장은 안 돼"
           : "연장이 안 됐어. 잠시 후 다시 시도해줄래?";
@@ -490,6 +506,8 @@ function ReadingInner() {
       { forceEnd: true }
     );
   };
+
+  if (deleted) return <ConversationDeletedScreen />;
 
   if (!ctx) {
     return (
@@ -572,6 +590,7 @@ function ReadingInner() {
               onClose={() => setSafety(null)}
             />
           )}
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
           {messages.map((m, i) => {
             const attachedProducts = m.role === "assistant"
               ? (Object.entries(recoAttach) as [RecoProduct, number][])

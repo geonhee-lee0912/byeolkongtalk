@@ -24,6 +24,7 @@
 //  범위 밖 미래·형식 오류는 400 date_out_of_range (daily-report 와 동일).
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getEntitlement } from "@/lib/byeolmaru/entitlement";
 import { getCardOn } from "@/lib/byeolmaru/daily-card";
@@ -60,6 +61,8 @@ export async function GET(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   const logCtx = { route: "/api/byeolmaru/card-narrative", userId };
   try {

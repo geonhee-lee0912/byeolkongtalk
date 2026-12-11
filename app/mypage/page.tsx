@@ -349,6 +349,15 @@ export default function MyPage() {
             </span>
             <span className="text-text-light"><Icon name="chev_r" size={16} /></span>
           </Link>
+          <Link href="/mypage/consent" className="flex items-center gap-3 p-3.5">
+            <span className="shrink-0 w-[30px] h-[30px] rounded-lg bg-lilac-soft flex items-center justify-center">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" className="text-accent" aria-hidden>
+                <path d="M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z" />
+              </svg>
+            </span>
+            <span className="flex-1 text-14 text-eye-purple font-medium">동의 관리</span>
+            <span className="text-text-light"><Icon name="chev_r" size={16} /></span>
+          </Link>
           {appReady && appSupportsPush() && (
             <Link href="/mypage/notifications" className="flex items-center gap-3 p-3.5">
               <span className="shrink-0 w-[30px] h-[30px] rounded-lg bg-lilac-soft flex items-center justify-center">

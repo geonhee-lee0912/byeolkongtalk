@@ -7,7 +7,7 @@
 // 유효 variant 없이 직접 진입하면 홈으로 (오가닉 유저는 이 페이지를 모르게).
 // 선택 → (비로그인) 카카오 로그인 → 웰컴 팝업 → 기존 흐름 핸드오프.
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { WELCOME_BONUS_STARS } from "@/lib/constants";
@@ -27,6 +27,7 @@ import {
 import WelcomeStarsModal from "@/components/start/WelcomeStarsModal";
 import AppleLoginButton from "@/components/auth/AppleLoginButton";
 import { safeInternalPath } from "@/lib/safe-internal-path";
+import { getConsentStatus, subscribeConsentStatus, type ConsentStatus } from "@/lib/consent/client";
 import { FortuneIcon } from "@/components/fortune/FortuneIcon";
 import Icon from "@/components/common/Icon";
 
@@ -139,6 +140,8 @@ function StartPageInner() {
   };
 
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  // 동의 화면(AuthBootstrap 이 덮는다)이 떠 있으면 웰컴 팝업은 동의를 마친 뒤에 — 판정 전(unknown)에도 기다린다
+  const consentStatus = useSyncExternalStore<ConsentStatus>(subscribeConsentStatus, getConsentStatus, () => "unknown");
   // 가입 유도 박스 노출 판정 — 로그인 유저에겐 "지금 가입하면" 이 어긋나니 숨김.
   // localStorage 는 AuthBootstrap 이 비동기로 sync 하므로 마운트 시점 값만 믿으면
   // 로그인 직후 복귀에서 오판한다 — login=success 는 즉시 로그인 취급 + sync 이벤트 구독.
@@ -348,7 +351,7 @@ function StartPageInner() {
           </button>
         </div>
       </div>
-      {welcomeOpen && <WelcomeStarsModal onStart={handleWelcomeClose} />}
+      {welcomeOpen && consentStatus === "clear" && <WelcomeStarsModal onStart={handleWelcomeClose} />}
     </main>
   );
 }

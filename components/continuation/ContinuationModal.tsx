@@ -10,6 +10,7 @@ import type { SpreadType } from "@/lib/tarot/spreads";
 import { fetchWallet } from "@/lib/wallet";
 import Icon from "@/components/common/Icon";
 import EmphasisText from "@/components/common/EmphasisText";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 const MIN_LEN = 10;
 const MAX_LEN = 200;
@@ -150,6 +151,10 @@ export default function ContinuationModal({ readingId, onClose }: Props) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (handleConsentRequiredData(res.status, data)) {
+          setSubmitting(false);
+          return;
+        }
         if (data?.code === "INSUFFICIENT_STARS") {
           router.push("/shop");
           return;
@@ -193,6 +198,8 @@ export default function ContinuationModal({ readingId, onClose }: Props) {
             <Image src="/byeolkong-main.png" alt="별콩이" width={32} height={32} />
             <h2 className="font-display text-17 text-eye-purple">이 고민, 이어가볼까?</h2>
           </div>
+
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
 
           {loading ? (
             <p className="text-text-light text-14 py-10 text-center">잠시만…</p>

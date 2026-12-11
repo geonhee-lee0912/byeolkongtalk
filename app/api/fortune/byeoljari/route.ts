@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
 import { generateShareId } from "@/lib/byeoljari/share-id";
-import { isValidBirthDate, isValidBirthTime } from "@/lib/byeoljari/validate";
+import { isAtLeast14, isValidBirthDate, isValidBirthTime } from "@/lib/byeoljari/validate";
 import { logError } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -84,6 +84,10 @@ export async function POST(req: NextRequest) {
   }
   if (!isValidBirthDate(birthDate)) {
     return NextResponse.json({ ok: false, reason: "birth" }, { status: 400 });
+  }
+  // 만 14세 미만 생일은 받지 않는다(보호자 동의 없이 아이 정보를 두지 않기 위해) — 대신 넣는 별도 같다
+  if (!isAtLeast14(birthDate, new Date())) {
+    return NextResponse.json({ ok: false, reason: "under_14" }, { status: 400 });
   }
   if (birthTime !== null && !isValidBirthTime(birthTime)) {
     return NextResponse.json({ ok: false, reason: "birth_time" }, { status: 400 });
