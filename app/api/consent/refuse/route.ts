@@ -35,10 +35,16 @@ export async function POST(request: NextRequest) {
   const platform = parseAppUserAgent(request.headers.get("user-agent"))?.platform ?? "web";
   try {
     await recordConsents(db, userId, ["sensitive"], "refused", { screen, platform });
-    await deleteConversations(db, userId, "refused");
   } catch (err) {
     await logError(err, { route: ROUTE, userId });
     return NextResponse.json({ error: "refuse_failed" }, { status: 500 });
+  }
+  // 거부는 기록됐다(동의는 꺼졌다). 삭제만 실패하면 매일 도는 정리 크론이 다시 지운다(cleanup.ts (c)) — 화면엔 '곧 지울게'
+  try {
+    await deleteConversations(db, userId, "refused");
+  } catch (err) {
+    await logError(err, { route: ROUTE, userId, extra: { step: "delete_after_refuse" } });
+    return NextResponse.json({ ok: true, deletePending: true });
   }
   return NextResponse.json({ ok: true });
 }

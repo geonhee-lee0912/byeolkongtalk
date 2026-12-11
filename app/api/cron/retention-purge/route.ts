@@ -5,6 +5,7 @@
 // Vercel 이 `Authorization: Bearer ${CRON_SECRET}` 를 붙여 부른다. 시크릿이 없으면 무조건 거부.
 // Vercel Cron 은 production 배포에서만 돈다 — dev 는 손으로 호출한다.
 // 파기 뒤 미동의 회원 정리(lib/consent/cleanup.ts)도 돈다 — env CONSENT_CLEANUP_ENABLED 가 정확히 "1" 일 때만 지우고, 그 밖엔 세기만 한다.
+//    단, 회원이 동의를 껐는데 대화 삭제가 실패한 채 남은 경우의 재삭제((c))는 스위치와 상관없이 한다.
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { logError, logInfo, logWarn } from "@/lib/logger";
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "consent_cleanup_failed", ...r }, { status: 500 });
   }
   // 정리 기록(건수만) — 지운 것이 있는 날만
-  if (consentCleanup.withdrawn + consentCleanup.conversationsCleared > 0) {
+  if (consentCleanup.withdrawn + consentCleanup.conversationsCleared + consentCleanup.refusalRetried > 0) {
     await logInfo("consent cleanup done", { route: ROUTE, extra: consentCleanup });
   }
   return NextResponse.json({ ...r, consentCleanup });

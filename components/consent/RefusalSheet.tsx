@@ -33,7 +33,8 @@ export default function RefusalSheet({
   const [confirm, setConfirm] = useState<"cancel_signup" | "refuse" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [refused, setRefused] = useState(false);
+  // 거부 결과 — deleted: 대화도 지움 · pending: 거부는 기록됐고 삭제는 크론이 다시 한다
+  const [refused, setRefused] = useState<"deleted" | "pending" | null>(null);
 
   async function cancelSignup() {
     if (busy) return;
@@ -69,7 +70,10 @@ export default function RefusalSheet({
     try {
       const r = await fetch("/api/consent/refuse", { method: "POST" }).catch(() => null);
       setConfirm(null);
-      if (r?.ok) setRefused(true);
+      if (r?.ok) {
+        const body = (await r.json().catch(() => null)) as { deletePending?: boolean } | null;
+        setRefused(body?.deletePending ? "pending" : "deleted");
+      }
       else setError(FAIL);
     } finally {
       setBusy(false);
@@ -98,7 +102,9 @@ export default function RefusalSheet({
 
         {refused && (
           <p className="mt-3 text-13 text-text-light text-center">
-            동의하지 않음으로 기록했어. 저장된 상담 대화는 지웠어
+            {refused === "pending"
+              ? "동의하지 않음으로 기록했어. 저장된 상담 대화는 곧 지울게"
+              : "동의하지 않음으로 기록했어. 저장된 상담 대화는 지웠어"}
           </p>
         )}
         {error && <p className="mt-3 text-12 text-text-light text-center">{error}</p>}

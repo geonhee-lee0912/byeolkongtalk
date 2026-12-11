@@ -20,7 +20,8 @@ export default function ConsentManagePage() {
   const [sensitiveOn, setSensitiveOn] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  // 끈 결과 — deleted: 대화도 지움 · pending: 거부는 기록됐고 삭제는 크론이 다시 한다
+  const [done, setDone] = useState<"deleted" | "pending" | null>(null);
   const [failed, setFailed] = useState(false);
 
   // 비로그인은 마이페이지처럼 로그인으로 보낸다
@@ -55,8 +56,9 @@ export default function ConsentManagePage() {
         body: JSON.stringify({ screen: "mypage" }),
       });
       if (!r.ok) throw new Error("refuse_failed");
+      const body = (await r.json().catch(() => null)) as { deletePending?: boolean } | null;
       setSensitiveOn(false);
-      setDone(true);
+      setDone(body?.deletePending ? "pending" : "deleted");
       setConfirming(false);
       // 동의 상태는 탭당 한 번만 읽는다(auth-sync) — 표식을 지우고 CONSENT_REQUIRED_EVENT 로 AuthBootstrap 이 /me 를 다시 읽어
       // 동의 필요 상태로 만든다. 이 화면(허용 목록)에선 동의 화면이 가려지고, [다시 동의하기]로 홈에 가면 뜬다
@@ -102,7 +104,11 @@ export default function ConsentManagePage() {
                 </button>
               )}
             </div>
-            {done && <p className="px-4 pb-3.5 text-12 text-eye-purple">동의를 껐어. 저장된 상담 대화는 지웠어</p>}
+            {done && (
+              <p className="px-4 pb-3.5 text-12 text-eye-purple">
+                {done === "pending" ? "동의를 껐어. 저장된 상담 대화는 곧 지울게" : "동의를 껐어. 저장된 상담 대화는 지웠어"}
+              </p>
+            )}
             <div className="px-4 py-3.5 border-t border-lilac-mid/20">
               <p className="text-14 font-bold">이용약관 동의</p>
               <p className="text-12 text-text-light mt-[3px] leading-normal">

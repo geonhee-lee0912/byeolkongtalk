@@ -19,6 +19,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
 import { requireConsent } from "@/lib/consent/require";
+import { purgeIfRefusedAfterSave } from "@/lib/consent/conversations";
 import { buildSystemMessage, streamChat, computeWrapMode, computeTurnSignals } from "@/lib/claude";
 import { CHAT_MODEL } from "@/lib/claude/model-registry";
 import { checkRateLimit, getClientIp, maybeSweepExpired } from "@/lib/ratelimit";
@@ -320,7 +321,8 @@ export async function POST(request: NextRequest) {
 
         // sensitive 후처리 (스트림 끝난 뒤 — 게이트에서 이미 확정된 매칭만 기록)
         if (sensitiveMatch) {
-          void recordSensitiveAlert({
+          // 기다린다 — 아래 철회 재확인보다 먼저 저장돼야 같이 지워진다(recordSensitiveAlert 는 오류를 삼킨다)
+          await recordSensitiveAlert({
             match: sensitiveMatch,
             userId,
             readingId: reading.id,
@@ -330,6 +332,13 @@ export async function POST(request: NextRequest) {
             .from("readings")
             .update({ has_sensitive: true })
             .eq("id", reading.id);
+        }
+
+        // 이 턴이 도는 사이 다른 탭·마이에서 민감정보 동의를 껐으면 방금 저장한 대화·위기 기록까지 지운다(저장을 다 끝낸 뒤에)
+        try {
+          await purgeIfRefusedAfterSave(supabase, userId);
+        } catch (purgeErr) {
+          await logError(purgeErr, ctxFromRequest(request, { route: "/api/consultations/saju/chat", userId, extra: { step: "consent_purge_after_save", readingId: reading.id } }));
         }
 
         controller.close();

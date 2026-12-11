@@ -4,6 +4,7 @@
 // 우리 사이 스레드·연습(relationship / relationship_sim)도 readings + messages 라 같이 지워진다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FORTUNE_SENTINEL_PREFIX } from "@/lib/fortune/types";
+import { getConsentRecords, sensitiveRefusedAt } from "./gate";
 
 const PAGE = 1000; // Supabase Max rows 상한
 const CHUNK = 100; // .in() 한 번에 넣을 id 수 — uuid 가 URL 에 들어간다(lib/push/store.ts 와 같은 이유)
@@ -126,4 +127,14 @@ export async function deleteConversations(
     .upsert({ user_id: userId, kind, done_at: new Date().toISOString() });
   if (cErr) throw new Error(`consent_cleanups 기록 실패: ${cErr.message}`);
   return { deleted: true };
+}
+
+/** 상담 한 턴을 다 저장한 뒤 부른다 — 이 턴이 도는 사이(다른 탭·마이) 회원이 민감정보 동의를 껐으면 방금 저장한 것까지 다시 지운다.
+ *  철회는 거부 기록을 먼저 남기고 대화를 지운다. 그래서 저장(대화·위기 기록)을 다 끝낸 뒤 확인하면 어떤 순서로 엇갈려도 남지 않는다:
+ *  확인이 거부 기록보다 늦으면 여기서 지우고, 이르면 저장이 철회의 삭제보다 앞이라 철회가 지운다.
+ *  지웠으면 true. 오류는 던진다 — 답은 이미 나갔으니 호출자가 기록만 한다 */
+export async function purgeIfRefusedAfterSave(db: SupabaseClient, userId: string): Promise<boolean> {
+  if (sensitiveRefusedAt(await getConsentRecords(db, userId)) === null) return false;
+  await deleteConversations(db, userId, "refused");
+  return true;
 }

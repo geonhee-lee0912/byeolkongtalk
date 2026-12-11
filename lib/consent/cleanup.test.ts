@@ -19,7 +19,7 @@ class Query implements PromiseLike<{ data: Row[]; error: null }> {
   constructor(
     private readonly tables: Record<string, Row[]>,
     private readonly table: string,
-    private readonly onRead: (table: string) => void,
+    private readonly onRead: (table: string, hits: number) => void,
     private readonly ranges: number[],
   ) {}
   select(): this {
@@ -75,7 +75,7 @@ class Query implements PromiseLike<{ data: Row[]; error: null }> {
     const k = (v: unknown) => (typeof v === "number" ? v : String(v));
     if (col) hit = [...hit].sort((x, y) => (k(x[col]) < k(y[col]) ? -1 : k(x[col]) > k(y[col]) ? 1 : 0));
     hit = hit.slice(this.from, this.to + 1).slice(0, MAX_ROWS);
-    this.onRead(this.table); // 읽은 뒤에 다른 요청이 끼어든 것처럼(동의·삭제) 표를 바꿀 수 있다
+    this.onRead(this.table, hit.length); // 읽은 뒤에 다른 요청이 끼어든 것처럼(동의·삭제) 표를 바꿀 수 있다
     return Promise.resolve({ data: hit, error: null as null }).then(f, r);
   }
 }
@@ -100,7 +100,7 @@ type World = {
   /** 이 회원들은 탈퇴·대화 삭제 호출이 던진다 */
   throwing: Set<string>;
   errors: { userId: string; severity: unknown }[];
-  onRead: (table: string) => void;
+  onRead: (table: string, hits: number) => void;
   /** user_consents 조회의 range 시작값들 */
   consentRanges: number[];
 };
@@ -156,7 +156,7 @@ function addUser(w: World, createdAt: string, opts: { consented?: boolean; paid?
 
 function deps(w: World, enabled = true): CleanupDeps {
   const db = {
-    from: (t: string) => new Query(w.tables, t, (table) => w.onRead(table), t === "user_consents" ? w.consentRanges : []),
+    from: (t: string) => new Query(w.tables, t, (table, hits) => w.onRead(table, hits), t === "user_consents" ? w.consentRanges : []),
   } as unknown as SupabaseClient;
   return {
     db,
@@ -181,7 +181,9 @@ function deps(w: World, enabled = true): CleanupDeps {
     deleteConversations: async (_db, id, kind) => {
       if (w.throwing.has(id)) throw new Error("canceling statement due to statement timeout");
       w.cleared.push({ id, kind });
-      w.tables.consent_cleanups.push({ user_id: id, kind });
+      // 실제처럼 user_id 키로 덮어쓴다. 정리 시각은 장면의 어느 기록보다 뒤
+      w.tables.consent_cleanups = w.tables.consent_cleanups.filter((c) => c.user_id !== id);
+      w.tables.consent_cleanups.push({ user_id: id, kind, done_at: "2100-01-01T00:00:00Z" });
       return { deleted: true };
     },
   };
@@ -346,6 +348,8 @@ test("스위치 꺼짐 → 건수만 세고 지우지 않는다", async () => {
     clearFailed: 0,
     withdrawCandidates: 1,
     bulkCandidates: 2,
+    refusalRetried: 0,
+    refusalRetryFailed: 0,
     stoppedEarly: false,
   });
 });
@@ -418,8 +422,9 @@ test("동의 기록은 id 로 이어 읽는다 — 읽는 사이 앞쪽 행이 �
     }
   }
   let first = true;
-  w.onRead = (table) => {
-    if (table !== "user_consents" || !first) return;
+  w.onRead = (table, hits) => {
+    // 동의 기록을 처음 실제로 읽은 쪽(1000행) 직후 — (c) 거부 재삭제의 조회는 30일 밖이라 0행이고 건너뛴다
+    if (table !== "user_consents" || !first || hits === 0) return;
     first = false;
     // 첫 쪽을 읽은 직전 — 다른 요청이 맨 앞 회원을 탈퇴시켜 그 기록 12행이 CASCADE 로 사라진다
     w.tables.user_consents = w.tables.user_consents.filter((c) => c.user_id !== ids[0]);
@@ -542,3 +547,70 @@ test("실패가 중간에 끊기면(성공 사이) 멈추지 않는다", async (
   assert.equal(r.clearFailed, 8);
   assert.equal(r.stoppedEarly, false);
 });
+
+// ── (c) 거부했는데 대화 삭제가 실패한 채 남은 회원 ─────────────
+function refuseAt(w: World, id: string, at: string, action: "refused" | "granted" = "refused") {
+  w.tables.user_consents.push({
+    id: w.tables.user_consents.length + 1,
+    user_id: id,
+    item: "sensitive",
+    version: CONSENT_VERSIONS.sensitive,
+    action,
+    created_at: at,
+  });
+}
+
+test("(c) 거부 뒤 정리 기록이 없으면 스위치가 꺼져 있어도 대화를 다시 지운다(refused)", async () => {
+  const w = world();
+  const id = addUser(w, OLD);
+  grant(w, id);
+  refuseAt(w, id, ago(NOW_A, 3));
+  const r = await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.deepEqual(w.cleared, [{ id, kind: "refused" }]);
+  assert.equal(r.refusalRetried, 1);
+  // 다음 날 다시 돌려도 이미 지웠으니 0
+  w.cleared = [];
+  const r2 = await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.deepEqual(w.cleared, []);
+  assert.equal(r2.refusalRetried, 0);
+});
+
+test("(c) 정리 기록이 거부보다 앞이면(예전 일괄 정리) 다시 지운다", async () => {
+  const w = world();
+  const id = addUser(w, OLD);
+  grant(w, id);
+  w.tables.consent_cleanups.push({ user_id: id, kind: "bulk", done_at: ago(NOW_A, 10) });
+  refuseAt(w, id, ago(NOW_A, 3));
+  await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.deepEqual(w.cleared, [{ id, kind: "refused" }]);
+});
+
+test("(c) 거부 뒤에 지운 회원, 다시 동의한 회원, 30일 넘은 거부는 건드리지 않는다", async () => {
+  const w = world();
+  const cleared = addUser(w, OLD);
+  grant(w, cleared);
+  refuseAt(w, cleared, ago(NOW_A, 3));
+  w.tables.consent_cleanups.push({ user_id: cleared, kind: "refused", done_at: ago(NOW_A, 2) });
+  const regranted = addUser(w, OLD);
+  grant(w, regranted);
+  refuseAt(w, regranted, ago(NOW_A, 3));
+  refuseAt(w, regranted, ago(NOW_A, 2), "granted");
+  const stale = addUser(w, OLD);
+  grant(w, stale);
+  refuseAt(w, stale, ago(NOW_A, 31));
+  const r = await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.deepEqual(w.cleared, []);
+  assert.equal(r.refusalRetried, 0);
+});
+
+test("(c) 다시 지우기가 던지면 실패로 세고 기록한다", async () => {
+  const w = world();
+  const id = addUser(w, OLD);
+  grant(w, id);
+  refuseAt(w, id, ago(NOW_A, 3));
+  w.throwing.add(id);
+  const r = await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.equal(r.refusalRetryFailed, 1);
+  assert.deepEqual(w.errors, [{ userId: id, severity: "CONSENT_REFUSAL_RETRY_FAILED" }]);
+});
+
