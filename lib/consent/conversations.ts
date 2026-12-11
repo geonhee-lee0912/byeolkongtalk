@@ -159,3 +159,13 @@ export async function conversationRemains(db: SupabaseClient, userId: string): P
   }
   return false;
 }
+
+/** 동의를 끈 상태인데 철회 삭제가 끝나지 않았나 — 거부 뒤로 정리 기록이 없거나, 지울 상담 대화·위기 기록이 남았다.
+ *  다시 동의하기 전에 확인한다(app/api/consent): 다시 동의하면 정리 크론 (c)가 이 회원을 건너뛰기 때문이다. 오류는 던진다 */
+export async function refusalDeletePending(db: SupabaseClient, userId: string): Promise<boolean> {
+  const refusedAt = sensitiveRefusedAt(await getConsentRecords(db, userId));
+  if (refusedAt === null) return false;
+  const done = await conversationsClearedAt(db, userId);
+  if (done === null || Date.parse(done) < Date.parse(refusedAt)) return true;
+  return conversationRemains(db, userId);
+}

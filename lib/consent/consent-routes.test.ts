@@ -549,3 +549,36 @@ test("purgeIfRefusedAfterSave: 동의 재조회가 실패하면 던지고, 정�
   assert.equal(fakes.rows("consent_cleanups")[0]?.done_at, "2026-12-13T00:00:01Z");
 });
 
+test("POST /api/consent: 끈 뒤 삭제가 안 끝난 회원이 다시 동의하면 먼저 마저 지우고 동의를 저장한다", async () => {
+  const { consent, fakes } = await load();
+  seedConversations(fakes);
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-11T00:00:00Z" });
+  const res = await consent(post("/api/consent", { items: ALL, ad: false }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(fakes.rows("messages").map((m) => m.id), [4]);
+  assert.equal(fakes.rows("consent_cleanups").length, 1);
+  assert.equal(fakes.rows("user_consents").at(-1)?.action, "granted");
+});
+
+test("POST /api/consent: 그 삭제가 실패하면 동의를 저장하지 않고 500", async () => {
+  const { consent, fakes } = await load();
+  seedConversations(fakes);
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-11T00:00:00Z" });
+  fakes.state.tableErrors["messages:delete"] = { message: "boom" };
+  const res = await consent(post("/api/consent", { items: ALL, ad: false }));
+  assert.equal(res.status, 500);
+  assert.equal(fakes.rows("user_consents").length, 1);
+});
+
+test("POST /api/consent: 철회 삭제를 이미 마친 회원이 다시 동의하면 지우지 않는다", async () => {
+  const { consent, fakes } = await load();
+  fakes.rows("readings").push({ id: "f1", user_id: fakes.USER_ID, emotion_tag: "fortune:saju_full", question: "평생 사주" });
+  fakes.rows("messages").push({ id: 9, reading_id: "f1", role: "assistant", content: "리포트" });
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-11T00:00:00Z" });
+  fakes.rows("consent_cleanups").push({ user_id: fakes.USER_ID, kind: "refused", done_at: "2026-12-11T00:00:01Z" });
+  const res = await consent(post("/api/consent", { items: ALL, ad: false }));
+  assert.equal(res.status, 200);
+  assert.equal(fakes.rows("messages").length, 1);
+  assert.equal(fakes.rows("consent_cleanups")[0].done_at, "2026-12-11T00:00:01Z");
+});
+
