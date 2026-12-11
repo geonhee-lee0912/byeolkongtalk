@@ -67,3 +67,13 @@ test("교체한 함수마다 REVOKE ALL 이 뒤따른다", () => {
   }
   assert.equal([...retention.matchAll(/create or replace function/gi)].length, 2);
 });
+
+test("meta_capi_optouts: RLS·REVOKE·service_role GRANT·탈퇴 CASCADE, anon·authenticated 권한 없음", () => {
+  const optouts = read("20261211000200_meta_capi_optouts.sql");
+  assert.match(optouts, /create table public\.meta_capi_optouts/i);
+  assert.match(optouts, /alter table public\.meta_capi_optouts enable row level security/i);
+  assert.match(optouts, /revoke all on public\.meta_capi_optouts from public, anon, authenticated/i);
+  assert.match(optouts, /grant select, insert, update, delete on public\.meta_capi_optouts to service_role/i);
+  assert.match(optouts, /user_id uuid primary key references public\.users\(id\) on delete cascade/i);
+  assert.doesNotMatch(optouts, /grant [^;]* to (anon|authenticated)/i);
+});

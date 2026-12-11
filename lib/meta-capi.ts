@@ -58,6 +58,25 @@ async function storedFbc(userId: string): Promise<string | null> {
   }
 }
 
+// 제외 표(meta_capi_optouts)에 있는 회원은 보내지 않는다(개인정보처리방침: 요청 시 서버 전송 중단).
+// 조회가 실패하면 보내지 않는다 — 제외 요청을 못 지키는 쪽이 전환 유실보다 크다(fail closed).
+async function isCapiOptedOut(userId: string): Promise<boolean> {
+  const { data, error } = await getServiceSupabase()
+    .from("meta_capi_optouts")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
+// 테스트용 주입 지점
+type CapiDeps = { isOptedOut: typeof isCapiOptedOut; logError: typeof logError };
+let deps: CapiDeps = { isOptedOut: isCapiOptedOut, logError };
+export function __setCapiDepsForTest(d: Partial<CapiDeps> | null): void {
+  deps = { isOptedOut: isCapiOptedOut, logError, ...(d ?? {}) };
+}
+
 /** Meta user_data — 회원 번호 해시(external_id)는 넣지 않는다 */
 export function buildCapiUserData(p: {
   fbp?: string | null;
@@ -75,6 +94,12 @@ export function buildCapiUserData(p: {
 
 async function deliverCapiEvent(params: CapiEventParams): Promise<void> {
   try {
+    try {
+      if (await deps.isOptedOut(params.userId)) return;
+    } catch (e) {
+      await deps.logError(e, { route: "lib/meta-capi", userId: params.userId, extra: { step: "optout_lookup" } });
+      return;
+    }
     const fbc = params.fbc ?? (await storedFbc(params.userId));
     const body = {
       data: [
