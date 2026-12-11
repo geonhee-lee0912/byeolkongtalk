@@ -32,6 +32,37 @@ async function consultationReadingIds(db: SupabaseClient, userId: string): Promi
   }
 }
 
+/** 이 회원 위기 알림(sensitive_alerts)의 어드민 검토 메모 사본(admin_actions.payload.note)을 비운다. 알림이 없으면 admin_actions 를 건드리지 않는다. 오류는 던진다 */
+async function clearReviewNoteCopies(db: SupabaseClient, userId: string): Promise<void> {
+  const alertIds: string[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from("sensitive_alerts")
+      .select("id")
+      .eq("user_id", userId)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`sensitive_alerts 조회 실패: ${error.message}`);
+    const rows = (data ?? []) as { id: string | number }[];
+    alertIds.push(...rows.map((r) => String(r.id)));
+    if (rows.length < PAGE) break;
+  }
+  for (let i = 0; i < alertIds.length; i += CHUNK) {
+    const { data, error } = await db
+      .from("admin_actions")
+      .select("id, payload")
+      .eq("action", "sensitive_review")
+      .in("target_id", alertIds.slice(i, i + CHUNK));
+    if (error) throw new Error(`admin_actions 조회 실패: ${error.message}`);
+    for (const row of (data ?? []) as { id: string | number; payload: Record<string, unknown> | null }[]) {
+      if (!row.payload || !("note" in row.payload)) continue;
+      const { note: _note, ...rest } = row.payload;
+      const { error: uErr } = await db.from("admin_actions").update({ payload: rest }).eq("id", row.id);
+      if (uErr) throw new Error(`admin_actions 메모 비우기 실패: ${uErr.message}`);
+    }
+  }
+}
+
 /** 마지막으로 대화를 지운 시각(consent_cleanups.done_at) — 없으면 null. 오류는 던진다 */
 export async function conversationsClearedAt(db: SupabaseClient, userId: string): Promise<string | null> {
   const { data, error } = await db.from("consent_cleanups").select("done_at").eq("user_id", userId).maybeSingle();
@@ -81,6 +112,9 @@ export async function deleteConversations(
       .eq("id", rel.id);
     if (rErr) throw new Error(`relationships 요약 비우기 실패: ${rErr.message}`);
   }
+
+  // 어드민 검토 메모는 admin_actions(sensitive_review, target_id = 알림 id)에도 복사돼 있다 — 알림을 지우기 전에 그 사본의 note 를 비운다
+  await clearReviewNoteCopies(db, userId);
 
   // 위기 기록(sensitive_alerts)은 전부 상담 대화의 발췌(message_text)다 — 운세 리포트는 기록을 만들지 않는다. 대화와 같이 지운다
   const { error: aErr } = await db.from("sensitive_alerts").delete().eq("user_id", userId);

@@ -11,7 +11,7 @@ export const USER_ID = "2f1c7a3e-1b2c-4d5e-8f90-1234567890ab";
 type State = {
   sessionUserId: string | null;
   tables: Record<string, Row[]>;
-  /** 표 이름 → 그 표의 모든 호출이 낼 오류 */
+  /** 표 이름 → 그 표의 모든 호출이 낼 오류. "표:select" 처럼 동작을 붙이면 그 동작만 */
   tableErrors: Record<string, DbError | undefined>;
   rpcError: DbError | null;
   ops: string[];
@@ -118,7 +118,7 @@ class Query implements PromiseLike<Result> {
   private run(): Result {
     const { table, op } = this;
     state.ops.push(`${op}:${table}`);
-    const err = state.tableErrors[table];
+    const err = state.tableErrors[`${table}:${op}`] ?? state.tableErrors[table];
     if (err) return { data: null, error: err };
     const t = rows(table);
     const match = (r: Row) => this.preds.every((p) => p(r));

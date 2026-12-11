@@ -359,11 +359,50 @@ test("deleteConversations(bulk): 이미 정리한 회원이면 위기 기록도 
 
 test("deleteConversations: sensitive_alerts 삭제 오류면 던지고 consent_cleanups 를 쓰지 않는다", async () => {
   const { deleteConversations, fakes } = await load();
-  fakes.state.tableErrors.sensitive_alerts = { message: "boom" };
+  fakes.state.tableErrors["sensitive_alerts:delete"] = { message: "boom" };
   await assert.rejects(
     deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused"),
     /sensitive_alerts 삭제 실패: boom/,
   );
+  assert.equal(fakes.rows("consent_cleanups").length, 0);
+});
+
+test("deleteConversations: 위기 알림의 어드민 검토 메모 사본은 note 만 비우고 actionTaken 은 남긴다 — 남의 알림 사본은 그대로", async () => {
+  const { deleteConversations, fakes } = await load();
+  fakes.rows("sensitive_alerts").push(
+    { id: 1, user_id: fakes.USER_ID, reading_id: null, message_text: "발췌" },
+    { id: 2, user_id: "someone-else", reading_id: null, message_text: "남의 발췌" },
+  );
+  fakes.rows("admin_actions").push(
+    { id: "a1", action: "sensitive_review", target_id: "1", payload: { actionTaken: "contacted", note: "개인 메모" } },
+    { id: "a2", action: "sensitive_review", target_id: "1", payload: { actionTaken: "none" } },
+    { id: "a3", action: "sensitive_review", target_id: "2", payload: { actionTaken: "contacted", note: "남의 메모" } },
+    { id: "a4", action: "other_action", target_id: "1", payload: { note: "다른 액션" } },
+  );
+  await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
+  const byId = Object.fromEntries(fakes.rows("admin_actions").map((r) => [r.id as string, r.payload]));
+  assert.deepEqual(byId.a1, { actionTaken: "contacted" });
+  assert.deepEqual(byId.a2, { actionTaken: "none" });
+  assert.deepEqual(byId.a3, { actionTaken: "contacted", note: "남의 메모" });
+  assert.deepEqual(byId.a4, { note: "다른 액션" });
+  assert.deepEqual(fakes.rows("sensitive_alerts").map((a) => a.id), [2]);
+});
+
+test("deleteConversations: 위기 알림이 없으면 admin_actions 를 건드리지 않는다", async () => {
+  const { deleteConversations, fakes } = await load();
+  await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
+  assert.ok(!fakes.state.ops.some((o) => o.endsWith(":admin_actions")));
+});
+
+test("deleteConversations: admin_actions 조회 오류면 던지고 알림을 지우지 않는다", async () => {
+  const { deleteConversations, fakes } = await load();
+  fakes.rows("sensitive_alerts").push({ id: 1, user_id: fakes.USER_ID, reading_id: null, message_text: "발췌" });
+  fakes.state.tableErrors["admin_actions:select"] = { message: "boom" };
+  await assert.rejects(
+    deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused"),
+    /admin_actions 조회 실패: boom/,
+  );
+  assert.equal(fakes.rows("sensitive_alerts").length, 1);
   assert.equal(fakes.rows("consent_cleanups").length, 0);
 });
 
