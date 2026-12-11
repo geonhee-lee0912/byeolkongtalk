@@ -287,7 +287,19 @@ test("deleteConversations: 상담만 지운다 — 산 운세 리포트는 남�
     { id: 4, reading_id: "sim" },
   );
   fakes.rows("relationships").push(
-    { id: "R1", user_id: fakes.USER_ID, rolling_summary: "지난 이야기", summarized_msg_count: 12, memo: { prescriptions: [{ text: "x" }] } },
+    {
+      id: "R1",
+      user_id: fakes.USER_ID,
+      rolling_summary: "지난 이야기",
+      summarized_msg_count: 12,
+      memo: {
+        prescriptions: [{ text: "x", created_at: "t" }],
+        pending_checkin: { text: "y", created_at: "t" },
+        skill_log: [{ skill: "s", reading_id: "r", summary: "z", created_at: "t" }],
+        skill_grace: { key: "card", remaining: 3 },
+        active_skill: { key: "judge", started_at: "t", assistant_turns: 1 },
+      },
+    },
     { id: "R2", user_id: "someone-else", rolling_summary: "남의 이야기", summarized_msg_count: 3, memo: { a: 1 } },
   );
   await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
@@ -297,7 +309,11 @@ test("deleteConversations: 상담만 지운다 — 산 운세 리포트는 남�
     [["t1", null], ["f1", "평생 사주"], ["rel", null], ["sim", null]],
   );
   const [mine, other] = fakes.rows("relationships");
-  assert.deepEqual([mine.rolling_summary, mine.summarized_msg_count, mine.memo], [null, 0, {}]);
+  // 산 남은 턴(skill_grace)·진행 중 스킬 상태(글 없음)는 두고, 대화에서 나온 처방·체크인·스킬 요약만 비운다
+  assert.deepEqual(
+    [mine.rolling_summary, mine.summarized_msg_count, mine.memo],
+    [null, 0, { skill_grace: { key: "card", remaining: 3 }, active_skill: { key: "judge", started_at: "t", assistant_turns: 1 } }],
+  );
   assert.deepEqual([other.rolling_summary, other.summarized_msg_count, other.memo], ["남의 이야기", 3, { a: 1 }]);
 });
 
