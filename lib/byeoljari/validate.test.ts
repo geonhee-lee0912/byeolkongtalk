@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isValidBirthDate, isValidBirthTime } from "./validate.ts";
+import { isAtLeast14, isValidBirthDate, isValidBirthTime } from "./validate.ts";
 
 test("isValidBirthDate — 유효한 양력 날짜", () => {
   assert.equal(isValidBirthDate("1990-05-15"), true);
@@ -38,4 +38,28 @@ test("isValidBirthTime — 무효", () => {
   assert.equal(isValidBirthTime("9:30"), false); // 자리수
   assert.equal(isValidBirthTime("abc"), false);
   assert.equal(isValidBirthTime(""), false);
+});
+
+// 기준 시각은 한국 날짜로 읽는다 — KST 2026-12-11 00:00 = UTC 2026-12-10 15:00
+const KST_1211 = new Date("2026-12-10T15:00:00Z");
+
+test("isAtLeast14 — 생일 당일부터 만 14세, 전날까지는 아직", () => {
+  assert.equal(isAtLeast14("2012-12-11", KST_1211), true); // 당일
+  assert.equal(isAtLeast14("2012-12-12", KST_1211), false); // 하루 모자람
+  assert.equal(isAtLeast14("2012-12-10", KST_1211), true);
+  assert.equal(isAtLeast14("2020-01-01", KST_1211), false);
+  assert.equal(isAtLeast14("1990-05-15", KST_1211), true);
+});
+
+test("isAtLeast14 — 오늘은 UTC 가 아니라 한국 날짜", () => {
+  // UTC 로는 12-10 이지만 한국은 이미 12-11 이다
+  assert.equal(isAtLeast14("2012-12-11", new Date("2026-12-10T15:00:00Z")), true);
+  // 한국 12-10 23:59 는 아직 12-10
+  assert.equal(isAtLeast14("2012-12-11", new Date("2026-12-10T14:59:00Z")), false);
+});
+
+test("isAtLeast14 — 2월 29일생은 평년엔 3월 1일에 찬다(월·일 단순 비교)", () => {
+  assert.equal(isAtLeast14("2012-02-29", new Date("2026-02-28T03:00:00Z")), false);
+  assert.equal(isAtLeast14("2012-02-29", new Date("2026-03-01T03:00:00Z")), true);
+  assert.equal(isAtLeast14("2012-02-29", new Date("2026-02-27T03:00:00Z")), false);
 });

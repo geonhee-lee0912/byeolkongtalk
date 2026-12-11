@@ -14,6 +14,7 @@ export default function ByeoljariCreatePage() {
   const [birth, setBirth] = useState("");
   const [namePublic, setNamePublic] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loggedIn, setLoggedIn] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -41,6 +42,7 @@ export default function ByeoljariCreatePage() {
 
   async function create() {
     setBusy(true);
+    setError(null);
     try {
       const res = await fetch("/api/fortune/byeoljari", {
         method: "POST",
@@ -51,7 +53,13 @@ export default function ByeoljariCreatePage() {
       if (data.ok && data.shareId) {
         if (data.memberId) localStorage.setItem(`byeoljari:me:${data.shareId}`, data.memberId);
         router.push(`/fortune/byeoljari/${data.shareId}`);
+      } else if (data.reason === "under_14") {
+        setError("만 14세 이상만 참여할 수 있어");
+      } else {
+        setError("잘 안 됐어. 잠시 후 다시 시도해 줘.");
       }
+    } catch {
+      setError("잘 안 됐어. 잠시 후 다시 시도해 줘.");
     } finally {
       setBusy(false);
     }
@@ -101,6 +109,7 @@ export default function ByeoljariCreatePage() {
           />
           별자리에 내 이름 보이기
         </label>
+        {error && <p className="text-12 text-red-500 text-center">{error}</p>}
         <button
           disabled={busy || !name || !birth}
           onClick={create}

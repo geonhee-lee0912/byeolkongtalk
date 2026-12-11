@@ -21,3 +21,13 @@ export function isValidBirthTime(s: string): boolean {
   const min = Number(m[2]);
   return h >= 0 && h <= 23 && min >= 0 && min <= 59;
 }
+
+// 만 14세 이상인가 — 한국(Asia/Seoul) 날짜 기준 오늘. 생일 당일에 그 나이가 된 것으로 본다(월·일 문자열 비교라 2/29생도 같은 규칙).
+export function isAtLeast14(birthDate: string, now: Date): boolean {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const [ty, tm, td] = today.split("-");
+  const [by, bm, bd] = birthDate.split("-");
+  let age = Number(ty) - Number(by);
+  if (`${tm}-${td}` < `${bm}-${bd}`) age -= 1;
+  return age >= 14;
+}
