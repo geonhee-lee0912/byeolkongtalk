@@ -582,3 +582,14 @@ test("POST /api/consent: 철회 삭제를 이미 마친 회원이 다시 동의�
   assert.equal(fakes.rows("consent_cleanups")[0].done_at, "2026-12-11T00:00:01Z");
 });
 
+test("POST /api/consent: 삭제 뒤 대화 없이 고민 글만 남은 상담(동의 확인 직후 철회가 낀 시작)이 있으면 먼저 비우고 동의를 저장한다", async () => {
+  const { consent, fakes } = await load();
+  fakes.rows("readings").push({ id: "t1", user_id: fakes.USER_ID, emotion_tag: null, question: "고민 글" });
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-11T00:00:00Z" });
+  fakes.rows("consent_cleanups").push({ user_id: fakes.USER_ID, kind: "refused", done_at: "2026-12-11T00:00:01Z" });
+  const res = await consent(post("/api/consent", { items: ALL, ad: false }));
+  assert.equal(res.status, 200);
+  assert.equal(fakes.rows("readings")[0].question, null);
+  assert.notEqual(fakes.rows("consent_cleanups")[0].done_at, "2026-12-11T00:00:01Z");
+});
+
