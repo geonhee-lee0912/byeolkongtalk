@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Icon from "@/components/common/Icon";
 
 /** 판 목록 겉모양 — dates 는 최근 순 */
 export default function LegalHistoryList({ title, basePath, dates }: { title: string; basePath: string; dates: string[] }) {
@@ -22,7 +23,7 @@ export default function LegalHistoryList({ title, basePath, dates }: { title: st
           <li key={d}>
             <Link href={`${basePath}/history/${d}`} className="flex items-center justify-between py-3 text-14 text-text hover:text-accent">
               <span>{d} 시행</span>
-              <span aria-hidden className="text-text-light">›</span>
+              <span aria-hidden className="text-text-light"><Icon name="chev_r" size={14} /></span>
             </Link>
           </li>
         ))}

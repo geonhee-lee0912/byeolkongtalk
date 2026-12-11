@@ -38,7 +38,7 @@ export default function LegalHistoryView({
           <p className="text-12 text-text-light mt-1">
             지난 판이야.{" "}
             <Link href={currentHref} className="text-accent underline">
-              지금 판 보기 →
+              지금 판 보기
             </Link>
           </p>
         )}
