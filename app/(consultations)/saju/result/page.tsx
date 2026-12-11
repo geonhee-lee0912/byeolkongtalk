@@ -7,7 +7,6 @@ import Image from "next/image";
 import SajuBoard from "@/components/saju/SajuBoard";
 import EmphasisText from "@/components/common/EmphasisText";
 import ChatBubble from "@/components/saju/ChatBubble";
-import ShareButtons from "@/components/saju/ShareButtons";
 import ResultUpsell from "@/components/upsell/ResultUpsell";
 import RevisitSheet from "@/components/push/RevisitSheet";
 import SurveyResultCard from "@/components/survey/SurveyResultCard";
@@ -121,7 +120,7 @@ function ResultPageInner() {
     (m) => m.role === "assistant" && m.content.includes("[END]")
   );
 
-  // 다시 볼 날(앱) — 타로 결과와 같은 자리: 한마디 카드 맨 아래, 한마디가 없으면 공유 아래 혼자(운영자 11-22).
+  // 다시 볼 날(앱) — 타로 결과와 같은 자리: 한마디 카드 맨 아래, 한마디가 없으면 다시보기 아래 혼자(운영자 11-22).
   // 이 화면은 소유자만 불러온다
   const revisit = (inline: boolean) => (
     <RevisitSheet readingId={reading.id} autoOpen={!reading.hasSensitive} inline={inline} />
@@ -228,18 +227,7 @@ function ResultPageInner() {
         </div>
       )}
 
-      {/* ② 공유 — 아래로 */}
-      <div className="w-full max-w-md mx-auto px-5 mt-4">
-        <ShareButtons
-          readingId={reading.id}
-          question={reading.question}
-          dayStem={saju.dayStem}
-          dayElement={saju.dayElement}
-          closingLine={closingLine}
-          hasSensitive={reading.hasSensitive}
-        />
-      </div>
-
+      {/* 공유는 닫았다 — 공유 글에 손님 고민이 실렸다(운영자 12-11) */}
       {!closingLine && revisit(false)}
 
       {/* ③ 무료 크로스셀 — 맨 아래 */}

@@ -128,9 +128,10 @@ test("큰 버튼은 부품 클래스를 쓴다", () => {
 });
 test("카카오·애플 버튼은 규정 색을 유지한다", () => {
   const kakao = BUTTONS().filter((b) => /FEE500/.test(b.cls));
-  // 5 — 타로 결과 공유(11-14, 8→7)·운세 결과 공유(11-16, 7→6)는 '공유하기' 하나 + 시트로 바뀌어 노란 바탕이 버튼이 아니라 시트 안 동그라미에 있다
+  // 4 — 타로 결과 공유(11-14, 8→7)·운세 결과 공유(11-16, 7→6)는 '공유하기' 하나 + 시트로 바뀌어 노란 바탕이 버튼이 아니라 시트 안 동그라미에 있다
   //   · 별마루 비로그인 첫 화면(11-21, 6→5)은 노란 '카카오로 시작하고 내 달력 받기' 대신 맨 위 '?' 칸 한 줄(로그인 화면에서 카카오·Apple 을 고른다)
-  assert.ok(kakao.length >= 5, `카카오 버튼이 사라졌다: ${kakao.length}`);
+  //   · 사주 상담 결과 카톡 공유(12-11, 5→4)는 상담 결과 공유를 닫으며 뺐다
+  assert.ok(kakao.length >= 4, `카카오 버튼이 사라졌다: ${kakao.length}`);
   assert.deepEqual(kakao.filter((b) => /\bbtn-(primary|secondary|text)\b/.test(b.cls)).map(at), []);
   assert.match(readFileSync("components/auth/AppleLoginButton.tsx", "utf8"), /bg-black/);
 });
@@ -189,7 +190,7 @@ test("별콩이 후광은 한 값이다(bg-gold/30 blur-lg)", () => {
 // 프롬프트·공유 문구·날짜 기호(✧◇△◈)는 제외. 줄 끝 주석(// …)은 화면 글자가 아니라 본다.
 const EMOJI_ALLOW = [
   "lib/claude.ts", "lib/byeolmaru/narrative-prompt.ts", "lib/fortune/prompt.ts", "lib/emotion-persona.ts", "lib/relationship/sim.ts", // 모델 지시문
-  "components/saju/ShareButtons.tsx", "components/tarot/TarotShareButtons.tsx", "lib/kakao-share.ts", // 카톡·복사 공유 문구
+  "lib/kakao-share.ts", // 카톡 공유 문구
   "lib/byeolmaru/day-label.ts", // 별마루 날짜 기호 정본
   "lib/push/templates.ts", // 앱 푸시 알림 문구(밖으로 나가는 글)
   "lib/analytics/route-labels.ts", // 어드민 분석 라벨

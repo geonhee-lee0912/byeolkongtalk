@@ -10,9 +10,12 @@ test("AI 고지: 타로·사주 채팅 화면 첫머리 한 줄", () => {
   }
 });
 
-test("AI 고지: AI가 쓴 한마디가 들어가는 공유 이미지에 'AI 생성' 표기", () => {
+// 타로·사주 상담 공유 이미지는 상담 결과 공유를 닫으며(12-11) AI가 쓴 한마디 없이 사이트 기본 그림만 낸다 — 'AI 생성' 표기가 쓸 데가 없다.
+// AI 글이 다시 들어가면 이 잠금을 'AI 생성' 표기 검사로 되돌릴 것
+test("AI 고지: 상담 공유 이미지에는 AI가 쓴 글이 없다(사이트 기본 그림)", () => {
   for (const f of ["app/api/og/tarot/[readingId]/route.tsx", "app/api/og/saju/[readingId]/route.tsx"]) {
-    assert.ok(read(f).includes("AI 생성"), f);
+    assert.ok(read(f).includes("return OpengraphImage();"), f);
+    assert.ok(!read(f).includes("messages"), f);
   }
 });
 

@@ -1,4 +1,5 @@
-// 계약: 공유 조회(/api/readings/[id]/public)는 공유 결과 화면이 있는 타로 상담·운세만(운영자 11-22 A) — 실제 라우트를 돌리고 DB 만 바꿔 끼운다.
+// 계약: 공유 조회(/api/readings/[id]/public)는 운세만 연다 — 실제 라우트를 돌리고 DB 만 바꿔 끼운다.
+// 타로 상담은 상담 결과 공유를 닫으며(운영자 12-11) 이미 나간 링크까지 닫았다. 운세도 고민 글(question)은 돌려주지 않는다.
 // 운세는 표식(fortune:)으로 가른다 — fortuneTypeFromTag 는 설정에서 빠진 옛 종류를 못 알아본다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -44,10 +45,8 @@ async function call(reading: Record<string, unknown>) {
   return { status: res.status, body: await res.json(), messageReads: fakes.state.messageReads };
 }
 
-test("타로 상담·운세(사주 운세·옛 종류 포함)는 공유로 열린다", async () => {
+test("운세(타로 운세·사주 운세·옛 종류 포함)는 공유로 열린다 — 고민 글은 빼고", async () => {
   const open: [string, Record<string, unknown>][] = [
-    ["타로 상담", { consultation_type: "tarot", emotion_tag: "걔 속마음이 궁금해" }],
-    ["태그 없는 타로 상담", { consultation_type: "tarot" }],
     ["타로 운세", { consultation_type: "tarot", emotion_tag: "fortune:tarot_love" }],
     ["사주 운세", { consultation_type: "saju", emotion_tag: "fortune:saju_full" }],
     ["설정에서 빠진 옛 운세", { consultation_type: "saju", emotion_tag: "fortune:retired_kind" }],
@@ -56,11 +55,15 @@ test("타로 상담·운세(사주 운세·옛 종류 포함)는 공유로 열�
     const r = await call(reading);
     assert.equal(r.status, 200, name);
     assert.equal(r.body.messages.length, 1, name);
+    assert.equal(r.body.reading.emotionTag, reading.emotion_tag, name);
+    assert.ok(!("question" in r.body.reading), name);
   }
 });
 
-test("공유 화면이 없는 종류는 404 — 대화를 읽지도 않는다", async () => {
+test("운세가 아니면 404 — 대화를 읽지도 않는다(타로 상담 포함)", async () => {
   const closed: [string, Record<string, unknown>][] = [
+    ["타로 상담", { consultation_type: "tarot", emotion_tag: "걔 속마음이 궁금해" }],
+    ["태그 없는 타로 상담", { consultation_type: "tarot" }],
     ["사주 상담", { consultation_type: "saju" }],
     ["태그 있는 사주 상담", { consultation_type: "saju", emotion_tag: "일·진로" }],
     ["관계", { consultation_type: "relationship" }],
@@ -77,4 +80,5 @@ test("공유 화면이 없는 종류는 404 — 대화를 읽지도 않는다", 
 
 test("민감 대화는 그대로 404", async () => {
   assert.equal((await call({ consultation_type: "tarot", has_sensitive: true })).status, 404);
+  assert.equal((await call({ consultation_type: "saju", emotion_tag: "fortune:saju_full", has_sensitive: true })).status, 404);
 });
