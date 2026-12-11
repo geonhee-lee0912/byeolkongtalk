@@ -17,6 +17,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   unsubscribe_line: "열린 화면의 철회 줄",
   reconfirm_popup: "2년 재확인 팝업",
   reconfirm_push: "2년 재확인 알림",
+  consent_screen: "동의 화면",
 };
 export const KIND_LABEL: Record<string, string> = {
   revisit: "다시 볼 날",

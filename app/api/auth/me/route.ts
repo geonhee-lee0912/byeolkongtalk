@@ -7,7 +7,7 @@ import { isAdminUserId } from "@/lib/admin";
 import { getUserIdentities, primaryIdentity } from "@/lib/auth/user-identity";
 import { httpsProfileImg } from "@/lib/auth/profile-img";
 import type { AuthProvider } from "@/lib/auth/identity-hash";
-import { getMissingConsents } from "@/lib/consent/gate";
+import { computeMissing, getConsentRecords, grantedAnyVersion } from "@/lib/consent/gate";
 import { CONSENT_EFFECTIVE_AT, type ConsentItem } from "@/lib/consent/versions";
 import { hasPaymentHistory } from "@/lib/consent/payments";
 import { getAdConsent } from "@/lib/push/store";
@@ -56,12 +56,15 @@ export async function GET() {
   let consentRequired: ConsentItem[] = [];
   let consentContext = { isNewMember: false, hasPayments: false, adConsented: false };
   try {
-    consentRequired = await getMissingConsents(supabase, row.id);
+    const records = await getConsentRecords(supabase, row.id);
+    consentRequired = computeMissing(records, new Date());
     if (consentRequired.length > 0) {
       const hasPayments = await hasPaymentHistory(supabase, row.id);
       const ad = await getAdConsent(row.id, supabase);
       consentContext = {
-        isNewMember: new Date(row.created_at as string).getTime() >= CONSENT_EFFECTIVE_AT.getTime(),
+        // 시행 뒤 가입 + 어느 버전에도 동의한 적 없음 — 약관 버전을 올린 뒤 몇 달 된 회원에게 '가입 취소'가 주 버튼이 되지 않게
+        isNewMember:
+          new Date(row.created_at as string).getTime() >= CONSENT_EFFECTIVE_AT.getTime() && !grantedAnyVersion(records),
         hasPayments,
         adConsented: ad?.status === "granted",
       };

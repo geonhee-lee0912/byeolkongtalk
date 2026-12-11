@@ -33,15 +33,20 @@ export function grantedAnyVersion(records: ConsentRecord[]): boolean {
   return REQUIRED_ITEMS.every((item) => latest.get(item)?.action === "granted");
 }
 
-// DB 오류는 던진다 — 실패 시 열어줄지 막을지는 호출자가 정한다(게이트 API 는 오류를 "동의함"으로 답하면 안 된다).
-export async function getMissingConsents(db: SupabaseClient, userId: string, now: Date = new Date()): Promise<ConsentItem[]> {
+/** 회원의 필수 항목 동의 기록 전부. DB 오류는 던진다 */
+export async function getConsentRecords(db: SupabaseClient, userId: string): Promise<ConsentRecord[]> {
   const { data, error } = await db
     .from("user_consents")
     .select("item, version, action, created_at")
     .eq("user_id", userId)
     .in("item", [...REQUIRED_ITEMS]);
   if (error) throw new Error(`user_consents 조회 실패: ${error.message}`);
-  return computeMissing((data ?? []) as ConsentRecord[], now);
+  return (data ?? []) as ConsentRecord[];
+}
+
+// DB 오류는 던진다 — 실패 시 열어줄지 막을지는 호출자가 정한다(게이트 API 는 오류를 "동의함"으로 답하면 안 된다).
+export async function getMissingConsents(db: SupabaseClient, userId: string, now: Date = new Date()): Promise<ConsentItem[]> {
+  return computeMissing(await getConsentRecords(db, userId), now);
 }
 
 export async function recordConsents(

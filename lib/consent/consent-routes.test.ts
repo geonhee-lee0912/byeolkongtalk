@@ -106,6 +106,24 @@ test("me: 시행 뒤 가입 + 완료 결제 + 광고 동의 중 → 맥락 true,
   assert.equal(body.consentContext.hasPayments, true);
 });
 
+test("me: 시행 뒤 가입이어도 옛 버전에 동의한 적 있으면 신규 회원이 아니다(버전을 올린 뒤 '가입 취소'가 주 버튼이 되지 않게)", async () => {
+  const { me, fakes } = await load();
+  seedUser(fakes, "2026-12-12T00:00:00Z");
+  for (const item of ALL) {
+    fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: "old", action: "granted", created_at: "2026-12-12T00:01:00Z" });
+  }
+  const body = await (await me()).json();
+  assert.deepEqual(body.consentRequired, ALL);
+  assert.equal(body.consentContext.isNewMember, false);
+});
+
+test("me: 시행 뒤 가입 + 거부 기록만 있으면 여전히 신규 회원", async () => {
+  const { me, fakes } = await load();
+  seedUser(fakes, "2026-12-12T00:00:00Z");
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-12T00:01:00Z" });
+  assert.equal((await (await me()).json()).consentContext.isNewMember, true);
+});
+
 test("hasPaymentHistory: refunded 만 → true, pending 만 → false, completed → true, DB 오류는 던짐", async () => {
   const { fakes } = await load();
   const { hasPaymentHistory } = await import("./payments.ts");
@@ -208,6 +226,16 @@ test("POST /api/consent: 다른 출처 요청은 403", async () => {
   const res = await consent(post("/api/consent", { items: ALL, ad: false }, { origin: "https://evil.example" }));
   assert.equal(res.status, 403);
   assert.equal(fakes.rows("user_consents").length, 0);
+});
+
+test("POST /api/consent/refuse: 다른 출처 요청은 403, 기록·삭제 없음", async () => {
+  const { refuse, fakes } = await load();
+  seedConversations(fakes);
+  const res = await refuse(post("/api/consent/refuse", {}, { origin: "https://evil.example" }));
+  assert.equal(res.status, 403);
+  assert.equal(fakes.rows("user_consents").length, 0);
+  assert.equal(fakes.rows("messages").length, 4);
+  assert.equal(fakes.rows("consent_cleanups").length, 0);
 });
 
 test("POST /api/consent/refuse: messages 삭제 + question null + sensitive refused 기록, 두 번째 호출도 다시 삭제", async () => {
