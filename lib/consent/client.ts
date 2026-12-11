@@ -16,6 +16,10 @@ export function isGateExemptPath(pathname: string): boolean {
   return EXEMPT_PREFIX.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/** 대화를 지운 상담을 열면 GET /api/readings/[id] 가 이 상태(본문 error "conversation_deleted")를 돌려준다 — 화면은 아래 문구만 */
+export const CONVERSATION_DELETED_STATUS = 410;
+export const CONVERSATION_DELETED_TEXT = "지운 대화야";
+
 /** 거부 시트의 첫 버튼 — 결제한 적이 있으면 환불 요청, 결제 없는 신규 회원은 가입 취소, 결제 없는 기존 회원은 돌아가기 */
 export function refusalPrimaryAction(ctx: { isNewMember: boolean; hasPayments: boolean }): "refund" | "cancel_signup" | "back" {
   if (ctx.hasPayments) return "refund";

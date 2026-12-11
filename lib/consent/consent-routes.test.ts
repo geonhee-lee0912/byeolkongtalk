@@ -28,6 +28,8 @@ type Loaded = {
   me: () => Promise<Response>;
   consent: Handler;
   refuse: Handler;
+  readingsList: () => Promise<Response>;
+  readingOne: (id: string) => Promise<Response>;
   deleteConversations: typeof import("./conversations.ts").deleteConversations;
 };
 let loaded: Promise<Loaded> | null = null;
@@ -43,8 +45,11 @@ function load(): Promise<Loaded> {
     const me = (await import("@/app/api/auth/me/route")).GET;
     const consent = (await import("@/app/api/consent/route")).POST;
     const refuse = (await import("@/app/api/consent/refuse/route")).POST;
+    const readingsList = (await import("@/app/api/readings/route")).GET;
+    const one = (await import("@/app/api/readings/[id]/route")).GET;
+    const readingOne = (id: string) => one(new Request(`${BASE}/api/readings/${id}`), { params: Promise.resolve({ id }) });
     const { deleteConversations } = await import("./conversations.ts");
-    return { fakes, me, consent, refuse, deleteConversations };
+    return { fakes, me, consent, refuse, readingsList, readingOne, deleteConversations };
   })();
   return loaded;
 }
@@ -276,6 +281,41 @@ test("deleteConversations: 대화가 많아도(1500건) 전부 지운다", async
   }
   await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
   assert.equal(fakes.rows("messages").length, 0);
+});
+
+// 지운 대화 — 동의 정리 기록(consent_cleanups.done_at) 전에 만든 상담 readings. 산 운세 리포트는 지우지 않으니 그대로 보인다.
+function seedForList(f: typeof Fakes) {
+  const before = "2026-12-01T00:00:00.000Z";
+  f.rows("readings").push(
+    { id: "t1", user_id: f.USER_ID, consultation_type: "tarot", emotion_tag: "걔 속마음이 궁금해", question: "연애 고민", created_at: before, profile_id: null },
+    { id: "f1", user_id: f.USER_ID, consultation_type: "saju", emotion_tag: "fortune:saju_full", question: "평생 사주", created_at: before, profile_id: null },
+  );
+  f.rows("messages").push(
+    { id: 1, reading_id: "t1", role: "assistant", content: "풀이[END]", created_at: before },
+    { id: 2, reading_id: "f1", role: "assistant", content: "{}", created_at: before },
+  );
+}
+
+test("지운 상담은 목록에서 빠진다 — 운세 리포트·정리 뒤 새 상담은 남는다", async () => {
+  const { readingsList, deleteConversations, fakes } = await load();
+  seedForList(fakes);
+  assert.deepEqual((await (await readingsList()).json()).readings.map((r: { id: string }) => r.id), ["t1", "f1"]);
+  await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
+  const later = new Date(Date.now() + 60_000).toISOString();
+  fakes.rows("readings").push({ id: "t2", user_id: fakes.USER_ID, consultation_type: "tarot", emotion_tag: "걔 속마음이 궁금해", question: "새 고민", created_at: later, profile_id: null });
+  const ids = (await (await readingsList()).json()).readings.map((r: { id: string }) => r.id);
+  assert.deepEqual(ids.sort(), ["f1", "t2"]);
+});
+
+test("GET /api/readings/[id]: 지운 상담은 410 conversation_deleted, 운세 리포트는 200", async () => {
+  const { readingOne, deleteConversations, fakes } = await load();
+  seedForList(fakes);
+  assert.equal((await readingOne("t1")).status, 200);
+  await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused");
+  const gone = await readingOne("t1");
+  assert.equal(gone.status, 410);
+  assert.deepEqual(await gone.json(), { error: "conversation_deleted" });
+  assert.equal((await readingOne("f1")).status, 200);
 });
 
 test("비로그인 → 두 POST 모두 401, 기록·삭제 없음", async () => {

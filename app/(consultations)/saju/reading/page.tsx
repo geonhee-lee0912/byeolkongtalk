@@ -19,7 +19,8 @@ import ExtendChip, { type ExtendChipState } from "@/components/upsell/ExtendChip
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { EXTEND_COST } from "@/lib/upsell";
-import { handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
+import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 import Icon from "@/components/common/Icon";
 
 interface Message {
@@ -82,6 +83,8 @@ function ReadingInner() {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get("id");
   const [ctx, setCtx] = useState<CurrentReading | null>(null);
+  // 동의 거부·정리로 대화를 지운 상담을 이어하기로 열었다 — 첫 풀이를 다시 부르지 않고 안내만
+  const [deleted, setDeleted] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [streamingText, setStreamingText] = useState<string>("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -130,6 +133,10 @@ function ReadingInner() {
           const r = await fetch(`/api/readings/${resumeId}`, {
             cache: "no-store",
           });
+          if (r.status === CONVERSATION_DELETED_STATUS) {
+            setDeleted(true);
+            return;
+          }
           if (!r.ok) {
             router.replace("/readings");
             return;
@@ -499,6 +506,8 @@ function ReadingInner() {
       { forceEnd: true }
     );
   };
+
+  if (deleted) return <ConversationDeletedScreen />;
 
   if (!ctx) {
     return (

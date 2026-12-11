@@ -27,7 +27,8 @@ import { getCard } from "@/lib/tarot/cards";
 import { parseReopenHeader, stripEndFromLastAssistant, type ReopenOptions } from "@/lib/tarot/reopen";
 import { clarifierSyntheticMessage } from "@/lib/tarot/clarifier-message";
 import { purchaseRequest } from "@/lib/tarot/purchase-request";
-import { handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
+import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 import {
   END_MARKER_REGEX,
   parseIntoBubbles,
@@ -82,6 +83,8 @@ function TarotReadingInner() {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get("id");
   const [draw, setDraw] = useState<TarotDrawResult | null>(null);
+  // 동의 거부·정리로 대화를 지운 상담을 이어하기로 열었다 — 첫 풀이를 다시 부르지 않고 안내만
+  const [deleted, setDeleted] = useState(false);
   const [readingId, setReadingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [streamingBubbles, setStreamingBubbles] = useState<Bubble[]>([]);
@@ -179,6 +182,10 @@ function TarotReadingInner() {
           const r = await fetch(`/api/readings/${resumeId}`, {
             cache: "no-store",
           });
+          if (r.status === CONVERSATION_DELETED_STATUS) {
+            setDeleted(true);
+            return;
+          }
           if (!r.ok) {
             router.replace("/readings");
             return;
@@ -1007,6 +1014,8 @@ function TarotReadingInner() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   };
+
+  if (deleted) return <ConversationDeletedScreen />;
 
   if (!draw) {
     return (

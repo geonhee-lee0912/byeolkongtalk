@@ -29,6 +29,8 @@ import OverlayCloseButton from "@/components/common/OverlayCloseButton";
 import ShareClosedScreen from "@/components/common/ShareClosedScreen";
 import { replayMessages } from "@/lib/tarot/replay";
 import { closedResultView, type ClosedResultView } from "@/lib/consult-share-closed";
+import { CONVERSATION_DELETED_STATUS } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 
 export default function TarotResultPage() {
   return (
@@ -47,7 +49,7 @@ interface MessageRow {
 interface FetchData {
   reading: {
     id: string;
-    question: string;
+    question: string | null; // 동의 거부·정리로 대화를 지운 상담은 null(그땐 API 가 410 — 여기까지 오지 않는다)
     consultationType: string;
     spreadType: SpreadType;
     emotionTag: string | null;
@@ -74,6 +76,7 @@ function TarotResultInner() {
   const [showHistory, setShowHistory] = useState(false);
   // 남(비로그인·비소유자)이 연 결과 — 상담 결과 공유를 닫았다(운영자 12-11). 이미 나간 링크도 고민·대화·카드를 보이지 않는다
   const [closed, setClosed] = useState<ClosedResultView | null>(null);
+  const [deleted, setDeleted] = useState(false);
 
   // 결과 페이지에서 뒤로가기 → 진행 중이던 대화창으로는 돌아갈 수 없으니 내 고민톡으로 보낸다.
   useEffect(() => {
@@ -99,6 +102,10 @@ function TarotResultInner() {
           setClosed(closedView);
           return;
         }
+        if (r.status === CONVERSATION_DELETED_STATUS) {
+          setDeleted(true);
+          return;
+        }
         if (!r.ok) {
           const d = await r.json().catch(() => ({}));
           setError(d?.error || "결과를 불러오지 못했어");
@@ -115,6 +122,7 @@ function TarotResultInner() {
   }, [id]);
 
   if (closed) return <ShareClosedScreen loginHref={closed.loginHref} />;
+  if (deleted) return <ConversationDeletedScreen />;
 
   if (error) {
     return (
@@ -190,7 +198,7 @@ function TarotResultInner() {
             return `${d.getMonth() + 1}월 ${d.getDate()}일 · ${spreadLabel}`;
           })()}
         </p>
-        <ConcernQuote text={reading.question} />
+        {reading.question && <ConcernQuote text={reading.question} />}
       </div>
 
       {/* 뽑은 카드 스프레드 */}
@@ -275,7 +283,7 @@ function TarotResultInner() {
             </OverlayCloseButton>
           </div>
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-            {replayMessages(data.messages, reading.question).map((m, i) => {
+            {replayMessages(data.messages, reading.question ?? "").map((m, i) => {
               if (m.role === "user") {
                 return <ChatBubble key={i} role="user" content={m.content} />;
               }

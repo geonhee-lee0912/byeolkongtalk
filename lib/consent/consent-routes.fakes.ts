@@ -1,5 +1,5 @@
 // consent-routes.test.ts 전용 가짜 — @/lib/supabase · @/lib/session · @/lib/logger 자리에 들어간다.
-// DB 는 메모리 표(state.tables). eq / in / range / order / limit 필터와 select·insert·upsert·update·delete 를 지원하고,
+// DB 는 메모리 표(state.tables). eq / neq / in / range / order / limit 필터와 select·insert·upsert·update·delete 를 지원하고,
 // 조회는 모든 칸을 돌려준다. 호출은 state.ops 에 "<동작>:<표>" 로 남는다.
 type Row = Record<string, unknown>;
 type DbError = { message: string };
@@ -78,11 +78,18 @@ class Query implements PromiseLike<Result> {
     this.preds.push((r) => r[c] === v);
     return this;
   }
+  neq(c: string, v: unknown): this {
+    this.preds.push((r) => r[c] !== v);
+    return this;
+  }
   in(c: string, vs: unknown[]): this {
     this.preds.push((r) => vs.includes(r[c]));
     return this;
   }
   order(): this {
+    return this;
+  }
+  limit(): this {
     return this;
   }
   range(a: number, b: number): this {

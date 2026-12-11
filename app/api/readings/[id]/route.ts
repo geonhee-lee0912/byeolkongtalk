@@ -5,6 +5,9 @@ import { NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
 import { tarotEndState, reopenOptions } from "@/lib/tarot/reopen";
+import { conversationsClearedAt, isConversationDeleted } from "@/lib/consent/conversations";
+import { CONVERSATION_DELETED_STATUS } from "@/lib/consent/client";
+import { logError } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +35,17 @@ export async function GET(
   }
   if (reading.user_id !== userId) {
     return NextResponse.json({ error: "not_authorized" }, { status: 403 });
+  }
+
+  // 동의 거부·정리로 대화를 지운 상담 — 화면은 '지운 대화' 안내만(고민·대화가 없어 결과·이어하기를 그릴 수 없다)
+  let clearedAt: string | null = null;
+  try {
+    clearedAt = await conversationsClearedAt(supabase, userId);
+  } catch (err) {
+    await logError(err, { route: "/api/readings/[id]", userId, extra: { step: "consent_cleanup_lookup" } });
+  }
+  if (isConversationDeleted(reading, clearedAt)) {
+    return NextResponse.json({ error: "conversation_deleted" }, { status: CONVERSATION_DELETED_STATUS });
   }
 
   const { data: messages } = await supabase

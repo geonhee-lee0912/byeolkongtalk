@@ -16,6 +16,8 @@ import type { SajuResult } from "@/lib/saju/calc";
 import Icon from "@/components/common/Icon";
 import ShareClosedScreen from "@/components/common/ShareClosedScreen";
 import { closedResultView, type ClosedResultView } from "@/lib/consult-share-closed";
+import { CONVERSATION_DELETED_STATUS } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 
 export default function ResultPage() {
   return (
@@ -52,6 +54,7 @@ function ResultPageInner() {
   const [showHistory, setShowHistory] = useState(false);
   // 남(비로그인·비소유자)이 연 결과 — 상담 결과 공유를 닫았다(운영자 12-11)
   const [closed, setClosed] = useState<ClosedResultView | null>(null);
+  const [deleted, setDeleted] = useState(false);
 
   // 결과 페이지에서 뒤로가기 → 진행 중이던 대화창으로는 돌아갈 수 없으니 내 고민톡으로 보낸다.
   useEffect(() => {
@@ -76,6 +79,10 @@ function ResultPageInner() {
           setClosed(closedView);
           return null;
         }
+        if (r.status === CONVERSATION_DELETED_STATUS) {
+          setDeleted(true);
+          return null;
+        }
         if (!r.ok) {
           const d = await r.json().catch(() => ({}));
           setError(d?.error || "결과를 불러오지 못했어");
@@ -94,6 +101,7 @@ function ResultPageInner() {
   }, [id]);
 
   if (closed) return <ShareClosedScreen loginHref={closed.loginHref} />;
+  if (deleted) return <ConversationDeletedScreen />;
 
   if (error) {
     return (

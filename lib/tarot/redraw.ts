@@ -9,11 +9,12 @@ import type { CrossCard } from "@/components/upsell/cross-cards";
 export const PICK_CONCERN_HREF = "/#emotion-grid";
 
 export function redrawTarget(
-  question: string,
+  question: string | null,
   emotionTag: string | null
 ): { href: string; pending: PendingConsultation | null } {
   const emotion = normalizeEmotionTag(emotionTag);
-  const concern = question.trim();
+  // 동의 거부·정리로 대화를 지운 상담은 고민이 null 이다
+  const concern = (question ?? "").trim();
   if (!emotion || !concern) return { href: PICK_CONCERN_HREF, pending: null };
   return { href: "/tarot", pending: { emotion, concern, type: "tarot" } };
 }
