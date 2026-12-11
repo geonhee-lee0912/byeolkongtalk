@@ -133,22 +133,18 @@ export async function deleteConversations(
  *  철회는 거부 기록을 먼저 남기고 대화를 지운다. 그래서 저장(대화·위기 기록)을 다 끝낸 뒤 확인하면 어떤 순서로 엇갈려도 남지 않는다:
  *  확인이 거부 기록보다 늦으면 여기서 지우고, 이르면 저장이 철회의 삭제보다 앞이라 철회가 지운다.
  *  지웠으면 true. 오류는 던진다 — 답은 이미 나갔으니 호출자가 기록만 한다. 남은 대화는 정리 크론 (c)가
- *  '마지막 정리 뒤로 저장된 대화'(conversationSavedSince)로 찾아 다시 지운다 */
+ *  '끈 회원에게 남은 대화'(conversationRemains)로 찾아 다시 지운다 */
 export async function purgeIfRefusedAfterSave(db: SupabaseClient, userId: string): Promise<boolean> {
   if (sensitiveRefusedAt(await getConsentRecords(db, userId)) === null) return false;
   await deleteConversations(db, userId, "refused");
   return true;
 }
 
-/** 마지막 정리(since) 뒤로 저장된 상담 대화·위기 기록이 있나 — 정리 크론 (c)가 '저장 뒤 재확인이 실패해 남은 대화'를 찾는 데 쓴다.
- *  정리 기록(consent_cleanups)은 건드리지 않는다 — 그 시각이 지운 상담 표시의 기준이다. 오류는 던진다 */
-export async function conversationSavedSince(db: SupabaseClient, userId: string, since: string): Promise<boolean> {
-  const { data: alerts, error: aErr } = await db
-    .from("sensitive_alerts")
-    .select("id")
-    .eq("user_id", userId)
-    .gt("created_at", since)
-    .range(0, 0);
+/** 지울 상담 대화(운세 리포트 아닌 readings 의 messages)나 위기 기록이 하나라도 남아 있나.
+ *  동의를 끈 회원은 상담을 못 하니(requireConsent) 남은 것은 전부 지웠어야 할 것이다 — 정리 크론 (c)가 쓴다.
+ *  시각으로 거르지 않는다: 삭제 도중(메시지 삭제 뒤·정리 기록 전) 저장된 것은 정리 시각보다 앞선다. 오류는 던진다 */
+export async function conversationRemains(db: SupabaseClient, userId: string): Promise<boolean> {
+  const { data: alerts, error: aErr } = await db.from("sensitive_alerts").select("id").eq("user_id", userId).range(0, 0);
   if (aErr) throw new Error(`sensitive_alerts 조회 실패: ${aErr.message}`);
   if ((alerts ?? []).length > 0) return true;
   const ids = await consultationReadingIds(db, userId);
@@ -157,7 +153,6 @@ export async function conversationSavedSince(db: SupabaseClient, userId: string,
       .from("messages")
       .select("id")
       .in("reading_id", ids.slice(i, i + CHUNK))
-      .gt("created_at", since)
       .range(0, 0);
     if (error) throw new Error(`messages 조회 실패: ${error.message}`);
     if ((data ?? []).length > 0) return true;

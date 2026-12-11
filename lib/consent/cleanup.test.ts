@@ -614,7 +614,7 @@ test("(c) 다시 지우기가 던지면 실패로 세고 기록한다", async ()
   assert.deepEqual(w.errors, [{ userId: id, severity: "CONSENT_REFUSAL_RETRY_FAILED" }]);
 });
 
-test("(c) 정리가 거부보다 뒤여도, 그 뒤로 상담 대화나 위기 기록이 또 저장됐으면 다시 지운다(저장 뒤 재확인 실패)", async () => {
+test("(c) 정리가 거부보다 뒤여도 상담 대화나 위기 기록이 남아 있으면 다시 지운다 — 시각은 안 본다(삭제 도중 저장된 것 포함)", async () => {
   const w = world();
   const viaMessage = addUser(w, OLD);
   const viaAlert = addUser(w, OLD);
@@ -626,12 +626,10 @@ test("(c) 정리가 거부보다 뒤여도, 그 뒤로 상담 대화나 위기 �
   }
   w.tables.readings = [
     { id: "rm", user_id: viaMessage, emotion_tag: null },
-    { id: "rc", user_id: clean, emotion_tag: null },
     { id: "rf", user_id: clean, emotion_tag: "fortune:saju_full" },
   ];
   w.tables.messages = [
-    { id: 1, reading_id: "rm", created_at: ago(NOW_A, 1) }, // 정리 뒤 저장
-    { id: 2, reading_id: "rc", created_at: ago(NOW_A, 5) }, // 정리 전(이미 지웠어야 할 것과 별개 — 시각만 본다)
+    { id: 1, reading_id: "rm", created_at: ago(NOW_A, 2.5) }, // 정리 시각보다 앞(삭제 도중 저장)
     { id: 3, reading_id: "rf", created_at: ago(NOW_A, 1) }, // 운세 리포트는 지울 대상이 아니다
   ];
   w.tables.sensitive_alerts = [{ id: 1, user_id: viaAlert, created_at: ago(NOW_A, 1) }];
@@ -640,3 +638,23 @@ test("(c) 정리가 거부보다 뒤여도, 그 뒤로 상담 대화나 위기 �
   assert.equal(r.refusalRetried, 2);
 });
 
+test("(c) 확인 조회에도 시간 예산을 본다 — 넘으면 다음 회원을 지우지 않고 멈춘다", async () => {
+  const w = world();
+  const first = addUser(w, OLD);
+  const second = addUser(w, OLD);
+  for (const id of [first, second]) {
+    grant(w, id);
+    refuseAt(w, id, ago(NOW_A, 3));
+    w.tables.consent_cleanups.push({ user_id: id, kind: "refused", done_at: ago(NOW_A, 2) });
+  }
+  w.tables.sensitive_alerts = [
+    { id: 1, user_id: first, created_at: ago(NOW_A, 1) },
+    { id: 2, user_id: second, created_at: ago(NOW_A, 1) },
+  ];
+  w.onRead = (table) => {
+    if (table === "sensitive_alerts") w.clock += 30_000; // 느린 DB
+  };
+  const r = await cleanupUnconsented(deps(w, false), NOW_A);
+  assert.deepEqual(w.cleared.map((c) => c.id), [first]);
+  assert.equal(r.stoppedEarly, true);
+});

@@ -3,7 +3,7 @@
 //     동의한 뒤 마이 > 동의 관리에서 끈 회원은 가입을 마친 회원이라 지우지 않는다(대화는 끌 때 이미 지웠다)
 // (b) 시행 3개월 뒤부터, 시행 전 가입·필수 미동의·정리 기록 없음 → 대화 삭제(deleteConversations "bulk") 한 번
 // (c) 회원이 동의를 껐는데(거부 기록) 대화 삭제가 실패한 채 남은 경우, 또는 마지막 정리 뒤로 대화가 또 저장된 경우
-//     (진행 중이던 답의 저장 뒤 재확인이 실패) → 대화 삭제(deleteConversations "refused")를 다시 한다.
+//     (진행 중이던 답의 저장 뒤 재확인이 실패 — 끈 회원에게 남은 상담 대화·위기 기록이 있으면) → 대화 삭제(deleteConversations "refused")를 다시 한다.
 //     회원이 직접 요청한 삭제라 스위치와 상관없이 지운다(거부 라우트도 스위치 없이 바로 지운다). (a)(b)보다 먼저 돈다
 // 🔴 되돌릴 수 없다 — (a)(b)는 enabled(env CONSENT_CLEANUP_ENABLED === "1")일 때만 지우고, 꺼져 있으면 건수만 센다.
 // 크론 60초 한도 — 한 번에 (a) 50명·(b) 200명, 요청 시작부터 잰 시간 예산을 넘기면 사람 사이에서 멈춘다(남은 건 다음 날).
@@ -14,7 +14,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { WithdrawResult } from "@/lib/auth/withdraw-user";
 import { completedSignupConsent, grantedAnyVersion, sensitiveRefusedAt, type ConsentRecord } from "./gate";
-import { conversationSavedSince } from "./conversations";
+import { conversationRemains } from "./conversations";
 import { BULK_CLEANUP_AT, CONSENT_EFFECTIVE_AT, NEW_MEMBER_GRACE_DAYS, REQUIRED_ITEMS } from "./versions";
 
 export type CleanupDeps = {
@@ -149,19 +149,14 @@ async function cleanedAt(db: SupabaseClient, ids: string[]): Promise<Map<string,
   return at;
 }
 
-/** ids 중 지금도 동의를 끈 상태인데(민감정보 가장 최근 기록이 거부) 지울 것이 남은 회원:
- *  그 거부 뒤로 대화를 지운 적이 없거나(삭제 실패), 마지막 정리 뒤로 상담 대화·위기 기록이 또 저장됐다(진행 중이던 답의 저장 뒤 재확인 실패) */
-async function refusedNotCleared(db: SupabaseClient, ids: string[]): Promise<string[]> {
-  const records = await consentRecords(db, ids);
-  const at = await cleanedAt(db, ids);
-  const out: string[] = [];
-  for (const id of ids) {
-    const refusedAt = sensitiveRefusedAt(records.get(id) ?? []);
-    if (refusedAt === null) continue;
-    const done = at.get(id);
-    if (done === undefined || Date.parse(done) < Date.parse(refusedAt) || (await conversationSavedSince(db, id, done))) out.push(id);
-  }
-  return out;
+/** 지금도 동의를 끈 상태인데(민감정보 가장 최근 기록이 거부) 지울 것이 남은 회원인가:
+ *  그 거부 뒤로 대화를 지운 적이 없거나(삭제 실패), 지울 상담 대화·위기 기록이 아직 있다(진행 중이던 답의 저장 뒤 재확인 실패 등) */
+async function refusedPending(db: SupabaseClient, id: string): Promise<boolean> {
+  const refusedAt = sensitiveRefusedAt((await consentRecords(db, [id])).get(id) ?? []);
+  if (refusedAt === null) return false;
+  const done = (await cleanedAt(db, [id])).get(id);
+  if (done === undefined || Date.parse(done) < Date.parse(refusedAt)) return true;
+  return conversationRemains(db, id);
 }
 
 /** 대화 정리 기록(refused·bulk 무엇이든)이 이미 있는 회원 */
@@ -203,22 +198,25 @@ export async function cleanupUnconsented(deps: CleanupDeps, now: Date): Promise<
 
   // (c) 거부했는데 삭제가 실패한 채 남은 회원 — 스위치와 상관없이 다시 지운다
   const refusers = await recentRefusers(db, new Date(now.getTime() - REFUSAL_LOOKBACK_DAYS * DAY_MS).toISOString());
-  scanC: for (let i = 0; i < refusers.length; i += CHUNK) {
-    for (const id of await refusedNotCleared(db, refusers.slice(i, i + CHUNK))) {
-      if (outOfTime() || halted()) {
-        r.stoppedEarly = true;
-        break scanC;
-      }
-      if (!(await refusedNotCleared(db, [id])).length) continue; // 읽은 뒤 다시 동의했거나 그새 지워졌다
-      try {
-        await deps.deleteConversations(db, id, "refused");
-        r.refusalRetried++;
-        streak = 0;
-      } catch (err) {
-        await deps.logError(err, { userId: id, extra: { severity: "CONSENT_REFUSAL_RETRY_FAILED" } });
-        r.refusalRetryFailed++;
-        streak++;
-      }
+  // 한 명씩 본다(최근 거부 회원은 적다) — 확인 조회에도 시간이 드니 확인 앞뒤로 시간 예산을 본다
+  for (const id of refusers) {
+    if (outOfTime() || halted()) {
+      r.stoppedEarly = true;
+      break;
+    }
+    if (!(await refusedPending(db, id))) continue;
+    if (outOfTime()) {
+      r.stoppedEarly = true;
+      break;
+    }
+    try {
+      await deps.deleteConversations(db, id, "refused");
+      r.refusalRetried++;
+      streak = 0;
+    } catch (err) {
+      await deps.logError(err, { userId: id, extra: { severity: "CONSENT_REFUSAL_RETRY_FAILED" } });
+      r.refusalRetryFailed++;
+      streak++;
     }
   }
 
