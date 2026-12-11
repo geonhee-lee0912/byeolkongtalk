@@ -1,5 +1,5 @@
 // 동의 거부·일괄 정리 때 회원 상담 대화 삭제 — 상담 readings 의 messages 행 삭제 + 그 readings.question 을 NULL 로
-// + 우리 사이 관계 파일의 대화 요약과 메모 속 대화 글 비우기. readings 행은 남긴다(어드민 지표가 readings 행 수를 센다).
+// + 우리 사이 관계 파일의 대화 요약과 메모 속 대화 글 비우기 + 위기 기록(sensitive_alerts, 대화 발췌) 삭제. readings 행은 남긴다(어드민 지표가 readings 행 수를 센다).
 // 산 운세 리포트(emotion_tag 가 fortune: 로 시작 — 리포트가 assistant 메시지 1건으로 저장된다)는 상담 대화가 아니라 남긴다.
 // 우리 사이 스레드·연습(relationship / relationship_sim)도 readings + messages 라 같이 지워진다.
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -81,6 +81,10 @@ export async function deleteConversations(
       .eq("id", rel.id);
     if (rErr) throw new Error(`relationships 요약 비우기 실패: ${rErr.message}`);
   }
+
+  // 위기 기록(sensitive_alerts)은 전부 상담 대화의 발췌(message_text)다 — 운세 리포트는 기록을 만들지 않는다. 대화와 같이 지운다
+  const { error: aErr } = await db.from("sensitive_alerts").delete().eq("user_id", userId);
+  if (aErr) throw new Error(`sensitive_alerts 삭제 실패: ${aErr.message}`);
 
   const { error: cErr } = await db
     .from("consent_cleanups")

@@ -317,6 +317,37 @@ test("deleteConversations: 상담만 지운다 — 산 운세 리포트는 남�
   assert.deepEqual([other.rolling_summary, other.summarized_msg_count, other.memo], ["남의 이야기", 3, { a: 1 }]);
 });
 
+for (const kind of ["refused", "bulk"] as const) {
+  test(`deleteConversations(${kind}): 내 위기 기록(sensitive_alerts)도 지우고 남의 것은 둔다`, async () => {
+    const { deleteConversations, fakes } = await load();
+    fakes.rows("sensitive_alerts").push(
+      { id: 1, user_id: fakes.USER_ID, reading_id: "t1", message_text: "발췌" },
+      { id: 2, user_id: fakes.USER_ID, reading_id: null, message_text: "발췌2" },
+      { id: 3, user_id: "someone-else", reading_id: "x", message_text: "남의 발췌" },
+    );
+    await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, kind);
+    assert.deepEqual(fakes.rows("sensitive_alerts").map((a) => a.id), [3]);
+  });
+}
+
+test("deleteConversations(bulk): 이미 정리한 회원이면 위기 기록도 건드리지 않는다", async () => {
+  const { deleteConversations, fakes } = await load();
+  fakes.rows("consent_cleanups").push({ user_id: fakes.USER_ID, kind: "bulk", done_at: "2026-12-01T00:00:00.000Z" });
+  fakes.rows("sensitive_alerts").push({ id: 1, user_id: fakes.USER_ID, reading_id: null, message_text: "발췌" });
+  assert.deepEqual(await deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "bulk"), { deleted: false });
+  assert.equal(fakes.rows("sensitive_alerts").length, 1);
+});
+
+test("deleteConversations: sensitive_alerts 삭제 오류면 던지고 consent_cleanups 를 쓰지 않는다", async () => {
+  const { deleteConversations, fakes } = await load();
+  fakes.state.tableErrors.sensitive_alerts = { message: "boom" };
+  await assert.rejects(
+    deleteConversations(fakes.getServiceSupabase() as never, fakes.USER_ID, "refused"),
+    /sensitive_alerts 삭제 실패: boom/,
+  );
+  assert.equal(fakes.rows("consent_cleanups").length, 0);
+});
+
 test("deleteConversations: 대화가 많아도(1500건) 전부 지운다", async () => {
   const { deleteConversations, fakes } = await load();
   for (let i = 0; i < 1500; i++) {
