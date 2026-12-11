@@ -43,6 +43,7 @@ const SUBS: [string, string, TabRoot][] = [
   ["/mypage/notifications", "알림 설정", "/mypage"],
   ["/push/unsubscribe", "광고 수신거부", "/mypage"],
   ["/mypage/payments", "결제·별 내역", "/mypage"],
+  ["/mypage/consent", "동의 관리", "/mypage"],
   ["/mypage/support", "문의 내용", "/mypage"],
   ["/mypage/support/new", "문의 남기기", "/mypage"],
   ["/mypage/legal", "약관·사업자 정보", "/mypage"],

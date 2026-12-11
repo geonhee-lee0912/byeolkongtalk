@@ -35,6 +35,7 @@ const SUBS: [string, string, string][] = [
   ["/byeolmaru/woori", "우리 사이", "/byeolmaru"],
   ["/mypage/notifications", "알림 설정", "/mypage"],
   ["/mypage/payments", "결제·별 내역", "/mypage"],
+  ["/mypage/consent", "동의 관리", "/mypage"],
   ["/mypage/support", "고객센터", "/mypage"],
   ["/mypage/support/new", "문의 남기기", "/mypage"],
   ["/mypage/support/123", "문의 내용", "/mypage"],

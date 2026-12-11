@@ -9,6 +9,7 @@ import Dialog from "@/components/common/Dialog";
 import OverlayCloseButton from "@/components/common/OverlayCloseButton";
 import { appSupportsPush } from "@/lib/app-push";
 import { useAppInfo } from "@/lib/use-app-info";
+import { CONSENT_REQUIRED_EVENT } from "@/lib/consent/client";
 import Icon from "@/components/common/Icon";
 
 export default function ConsentManagePage() {
@@ -57,8 +58,12 @@ export default function ConsentManagePage() {
       setSensitiveOn(false);
       setDone(true);
       setConfirming(false);
-      // AuthBootstrap 이 동의 상태를 다시 읽는다 — 다음에 상담 화면으로 가면 동의 화면이 뜬다
-      window.dispatchEvent(new CustomEvent("byeolkong:user-updated"));
+      // 동의 상태는 탭당 한 번만 읽는다(auth-sync) — 표식을 지우고 CONSENT_REQUIRED_EVENT 로 AuthBootstrap 이 /me 를 다시 읽어
+      // 동의 필요 상태로 만든다. 이 화면(허용 목록)에선 동의 화면이 가려지고, [다시 동의하기]로 홈에 가면 뜬다
+      try {
+        sessionStorage.removeItem("byeolkong:auth-sync");
+      } catch {}
+      window.dispatchEvent(new CustomEvent(CONSENT_REQUIRED_EVENT, { detail: { missing: ["sensitive"] } }));
     } catch {
       setFailed(true);
       setConfirming(false);
