@@ -21,7 +21,7 @@ export const CONSENT_GATE_Z = 100;
 
 const FAIL = "잘 안 됐어. 한 번 더 눌러 줄래?";
 
-// 약관 체크 아래 굵은 요약(설계 D20 — 중요한 내용은 링크만으로 설명한 게 안 된다)
+// 약관 체크 아래 요약(설계 D20 — 중요한 내용은 링크만으로 설명한 게 안 된다)
 const TERMS_SUMMARY = [
   "답은 생성형 AI가 만들고, 결과를 보증하지 않아",
   "쓰지 않은 유료 별은 환불받을 수 있어",
@@ -162,20 +162,13 @@ export default function ConsentGate({
         </div>
 
         {!context.isNewMember && context.termsChanged && (
-          <div className="card-inner mb-5">
+          <div className="card mb-5">
             <p className="text-14 font-bold text-eye-purple">약관이 바뀌었어</p>
             <ul className="mt-1.5 list-disc pl-4 space-y-0.5 text-12 text-text-light leading-relaxed">
               {TERMS_CHANGES.map((t) => (
                 <li key={t}>{t}</li>
               ))}
             </ul>
-            <button
-              type="button"
-              onClick={() => setDoc("terms")}
-              className="mt-2 text-12 font-bold text-accent underline underline-offset-2"
-            >
-              바뀐 내용 보기
-            </button>
           </div>
         )}
 
@@ -191,8 +184,8 @@ export default function ConsentGate({
               label="(필수) 이용약관 동의"
               onView={() => setDoc("terms")}
             >
-              {/* 굵게 — 중요한 내용은 눈에 띄게 직접 보여야 설명한 것이 된다(설계 D20) */}
-              <span className="block mt-1 space-y-0.5 text-12 font-bold text-text-light leading-relaxed">
+              {/* 중요한 내용은 링크가 아니라 화면에 직접 보여야 설명한 것이 된다(설계 D20) — 글자는 민감정보 아래 글과 같은 위계(운영자 12-12) */}
+              <span className="block mt-1 text-12 text-text-light leading-relaxed">
                 {TERMS_SUMMARY.map((t) => (
                   <span key={t} className="flex gap-1.5">
                     <span aria-hidden>·</span>

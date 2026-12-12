@@ -150,9 +150,6 @@ export default function RefusalSheet({
                     탈퇴하기
                   </Link>
                 </div>
-                {action === "refund" && (
-                  <p className="mt-2 text-11 text-text-light text-center">남은 유료 별이 있으면 환불 요청을 먼저 해 줘</p>
-                )}
               </div>
             )}
           </div>
