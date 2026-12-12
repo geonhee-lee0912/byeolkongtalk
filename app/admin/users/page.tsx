@@ -5,6 +5,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { fortuneTypeFromTag } from "@/lib/fortune/types";
 import { Pager } from "@/components/admin/Pager";
 import LoadFailed from "@/components/admin/LoadFailed";
+import ConsentSummary from "@/components/admin/ConsentSummary";
 
 const PER_PAGE = 25;
 
@@ -148,6 +149,7 @@ export default async function AdminUsers({
           {usersFailed ? "전체 —" : `전체 ${(count ?? 0).toLocaleString()}명`}
         </span>
       </h1>
+      <ConsentSummary />
       <form className="flex gap-2">
         <input name="q" defaultValue={q ?? ""} placeholder="닉네임 검색"
           className="bg-white/10 rounded px-3 py-2 text-sm" />
