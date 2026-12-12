@@ -33,7 +33,8 @@ const SYNC_FLAG = "byeolkong:auth-sync";
 const SYNC_AUTHED = `authed:${Object.values(CONSENT_VERSIONS).join(",")}`;
 // 웰컴 별 팝업을 동의 뒤로 미뤄 둔 표시 — URL 의 welcome 파라미터는 콜백 정리로 곧 지워지니 새로고침에도 남게 탭 저장소에 둔다
 const WELCOME_PENDING = "byeolkong:welcome-pending";
-const NO_CONTEXT: ConsentContext = { isNewMember: false, hasPayments: false, adConsented: false };
+// me 에 맥락이 없을 때 — 약관 바뀜 안내는 보이는 쪽으로 둔다(기존 회원에게 개정 안내를 빠뜨리지 않게)
+const NO_CONTEXT: ConsentContext = { isNewMember: false, hasPayments: false, adConsented: false, termsChanged: true };
 
 function clearAuthLocalStorage() {
   if (typeof window === "undefined") return;

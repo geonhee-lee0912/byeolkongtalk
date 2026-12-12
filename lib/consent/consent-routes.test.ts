@@ -91,7 +91,7 @@ test("me: 기록 없는 기존 회원 → consentRequired 3개, isNewMember fals
   seedUser(fakes, "2026-06-01T00:00:00Z");
   const body = await (await me()).json();
   assert.deepEqual(body.consentRequired, ALL);
-  assert.deepEqual(body.consentContext, { isNewMember: false, hasPayments: false, adConsented: false });
+  assert.deepEqual(body.consentContext, { isNewMember: false, hasPayments: false, adConsented: false, termsChanged: true });
   assert.equal(body.isAuthenticated, true);
 });
 
@@ -101,7 +101,7 @@ test("me: 시행 뒤 가입 + 완료 결제 + 광고 동의 중 → 맥락 true,
   fakes.rows("payments").push({ id: 1, user_id: fakes.USER_ID, status: "pending" });
   fakes.rows("ad_consents").push({ user_id: fakes.USER_ID, status: "granted", first_granted_at: "x", granted_at: "x" });
   let body = await (await me()).json();
-  assert.deepEqual(body.consentContext, { isNewMember: true, hasPayments: false, adConsented: true });
+  assert.deepEqual(body.consentContext, { isNewMember: true, hasPayments: false, adConsented: true, termsChanged: true });
   fakes.rows("payments").push({ id: 2, user_id: fakes.USER_ID, status: "completed" });
   body = await (await me()).json();
   assert.equal(body.consentContext.hasPayments, true);
@@ -126,6 +126,23 @@ test("me: 시행 뒤 가입 + 동의를 마친 뒤 민감정보만 끈 회원은
   }
   fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-13T00:00:00Z" });
   assert.equal((await (await me()).json()).consentContext.isNewMember, false);
+});
+
+test("me: 지금 판 약관에 동의하고 민감정보만 끈 회원 → termsChanged false('약관이 바뀌었어' 숨김), 옛 판 약관이면 true", async () => {
+  const { me, fakes } = await load();
+  const { CONSENT_VERSIONS } = await import("./versions.ts");
+  seedUser(fakes, "2026-06-01T00:00:00Z");
+  for (const item of ALL) {
+    fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: CONSENT_VERSIONS[item], action: "granted", created_at: "2026-12-12T00:01:00Z" });
+  }
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: CONSENT_VERSIONS.sensitive, action: "refused", created_at: "2026-12-13T00:00:00Z" });
+  let body = await (await me()).json();
+  assert.deepEqual(body.consentRequired, ["sensitive"]);
+  assert.equal(body.consentContext.termsChanged, false);
+  fakes.rows("user_consents").length = 0;
+  fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "terms", version: "old", action: "granted", created_at: "2026-12-12T00:01:00Z" });
+  body = await (await me()).json();
+  assert.equal(body.consentContext.termsChanged, true);
 });
 
 test("me: 시행 뒤 가입 + 거부 기록만 있으면 여전히 신규 회원", async () => {

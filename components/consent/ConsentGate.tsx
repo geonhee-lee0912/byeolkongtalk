@@ -155,7 +155,7 @@ export default function ConsentGate({
       style={{ zIndex: CONSENT_GATE_Z }}
     >
       <div className="w-full max-w-md mx-auto px-5 pt-[max(env(safe-area-inset-top),32px)] pb-[max(env(safe-area-inset-bottom),32px)] break-keep wrap-anywhere">
-        {!context.isNewMember && (
+        {!context.isNewMember && context.termsChanged && (
           <div className="card-inner mb-6">
             <p className="text-14 font-bold text-eye-purple">약관이 바뀌었어</p>
             <ul className="mt-1.5 list-disc pl-4 space-y-0.5 text-12 text-text-light leading-relaxed">
