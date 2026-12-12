@@ -133,7 +133,7 @@ test("me: 지금 판 약관에 동의하고 민감정보만 끈 회원 → terms
   const { CONSENT_VERSIONS } = await import("./versions.ts");
   seedUser(fakes, "2026-06-01T00:00:00Z");
   for (const item of ALL) {
-    fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: CONSENT_VERSIONS[item], action: "granted", created_at: "2026-12-12T00:01:00Z" });
+    fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: CONSENT_VERSIONS[item as keyof typeof CONSENT_VERSIONS], action: "granted", created_at: "2026-12-12T00:01:00Z" });
   }
   fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: CONSENT_VERSIONS.sensitive, action: "refused", created_at: "2026-12-13T00:00:00Z" });
   let body = await (await me()).json();
