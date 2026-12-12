@@ -98,3 +98,14 @@ test("purge_star_maps: 앞 정의에 star_maps 칸만 더했다(반환 키·본�
   assert.match(next, /delete from public\.star_maps m using expired e where v_execute and m\.id = e\.id/);
   assert.match(next, /< v_year_ago/);
 });
+
+test("admin_consent_summary: 읽기 함수·service_role 만 실행·항목별 최신 기록", () => {
+  const f = read("20261212000000_admin_consent_summary.sql");
+  assert.match(f, /create or replace function public\.admin_consent_summary\(p_cutoff timestamptz, p_versions jsonb\)/);
+  assert.match(f, /language sql stable security definer set search_path = public/);
+  assert.match(f, /distinct on \(c\.user_id, c\.item\)/);
+  assert.match(f, /order by c\.user_id, c\.item, c\.created_at desc, c\.id desc/);
+  assert.match(f, /revoke execute on function public\.admin_consent_summary\(timestamptz, jsonb\) from public, anon, authenticated/);
+  assert.match(f, /grant execute on function public\.admin_consent_summary\(timestamptz, jsonb\) to service_role/);
+  assert.doesNotMatch(f, /\b(insert|update|delete)\b/i);
+});
