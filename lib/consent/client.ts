@@ -4,7 +4,9 @@ import type { ConsentItem } from "./versions";
 /** AI·별 API 가 403 consent_required 를 돌려주면 이 window 이벤트로 동의 화면을 연다(AuthBootstrap 이 듣는다) */
 export const CONSENT_REQUIRED_EVENT = "byeolkong:consent-required";
 
-export type ConsentContext = { isNewMember: boolean; hasPayments: boolean; adConsented: boolean };
+/** termsChanged — 지금 판 이용약관에 동의하지 않은 회원(동의 화면 위 '약관이 바뀌었어' 상자를 보인다).
+ *  새 판에 동의하고 민감정보만 끈 회원은 false — 약관은 그대로라 바뀌었다고 하지 않는다 */
+export type ConsentContext = { isNewMember: boolean; hasPayments: boolean; adConsented: boolean; termsChanged: boolean };
 
 // 동의 화면을 띄우지 않는 화면(설계 §6-2) — 문서·탈퇴·로그아웃(/mypage 자체)·문의·운영자·로그인. 그 밖은 다 막는다.
 // 마이의 다른 하위 화면(결제 내역 등)은 막는다 — 탈퇴·로그아웃은 /mypage 에 있다. /mypage/legal 은 앱에서 문서로 가는 유일한 길이라 연다.

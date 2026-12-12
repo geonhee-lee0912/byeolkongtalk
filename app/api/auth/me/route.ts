@@ -54,7 +54,7 @@ export async function GET() {
 
   // 동의 상태 — 조회가 실패해도 로그인은 막지 않는다(미동의 없음으로 내려준다)
   let consentRequired: ConsentItem[] = [];
-  let consentContext = { isNewMember: false, hasPayments: false, adConsented: false };
+  let consentContext = { isNewMember: false, hasPayments: false, adConsented: false, termsChanged: false };
   try {
     const records = await getConsentRecords(supabase, row.id);
     consentRequired = computeMissing(records, new Date());
@@ -68,6 +68,7 @@ export async function GET() {
           new Date(row.created_at as string).getTime() >= CONSENT_EFFECTIVE_AT.getTime() && !completedSignupConsent(records),
         hasPayments,
         adConsented: ad?.status === "granted",
+        termsChanged: consentRequired.includes("terms"),
       };
     }
   } catch (err) {
