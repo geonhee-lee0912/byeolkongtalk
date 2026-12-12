@@ -21,7 +21,7 @@ export const CONSENT_GATE_Z = 100;
 
 const FAIL = "잘 안 됐어. 한 번 더 눌러 줄래?";
 
-// 약관 체크 위 굵은 요약(설계 D20 — 중요한 내용은 링크만으로 설명한 게 안 된다)
+// 약관 체크 아래 굵은 요약(설계 D20 — 중요한 내용은 링크만으로 설명한 게 안 된다)
 const TERMS_SUMMARY = [
   "답은 생성형 AI가 만들고, 결과를 보증하지 않아",
   "쓰지 않은 유료 별은 환불받을 수 있어",
@@ -155,8 +155,14 @@ export default function ConsentGate({
       style={{ zIndex: CONSENT_GATE_Z }}
     >
       <div className="w-full max-w-md mx-auto px-5 pt-[max(env(safe-area-inset-top),32px)] pb-[max(env(safe-area-inset-bottom),32px)] break-keep wrap-anywhere">
+
+        <div className="text-center mb-5">
+          <h1 className="font-display text-22 text-eye-purple text-balance">별콩톡을 시작하기 전에</h1>
+          <p className="mt-1.5 text-13 text-text-light">서비스를 쓰려면 아래 내용에 동의해 줘</p>
+        </div>
+
         {!context.isNewMember && context.termsChanged && (
-          <div className="card-inner mb-6">
+          <div className="card-inner mb-5">
             <p className="text-14 font-bold text-eye-purple">약관이 바뀌었어</p>
             <ul className="mt-1.5 list-disc pl-4 space-y-0.5 text-12 text-text-light leading-relaxed">
               {TERMS_CHANGES.map((t) => (
@@ -173,30 +179,28 @@ export default function ConsentGate({
           </div>
         )}
 
-        <div className="text-center mb-5">
-          <h1 className="font-display text-22 text-eye-purple text-balance">별콩톡을 시작하기 전에</h1>
-          <p className="mt-1.5 text-13 text-text-light">서비스를 쓰려면 아래 내용에 동의해 줘</p>
-        </div>
-
         <div className="card">
           <CheckRow checked={all} onChange={toggleAll} disabled={busy} label="전체 동의 (선택 포함)" strong />
           <div className="my-3 h-px bg-lilac-soft" />
           <div className="space-y-4">
             <CheckRow checked={age14} onChange={setAge14} disabled={busy} label="(필수) 만 14세 이상이야" />
-            <div>
-              <ul className="card-inner mb-2.5 list-disc pl-7 space-y-0.5 text-12 font-bold text-eye-purple leading-relaxed">
+            <CheckRow
+              checked={terms}
+              onChange={setTerms}
+              disabled={busy}
+              label="(필수) 이용약관 동의"
+              onView={() => setDoc("terms")}
+            >
+              {/* 굵게 — 중요한 내용은 눈에 띄게 직접 보여야 설명한 것이 된다(설계 D20) */}
+              <span className="block mt-1 space-y-0.5 text-12 font-bold text-text-light leading-relaxed">
                 {TERMS_SUMMARY.map((t) => (
-                  <li key={t}>{t}</li>
+                  <span key={t} className="flex gap-1.5">
+                    <span aria-hidden>·</span>
+                    <span>{t}</span>
+                  </span>
                 ))}
-              </ul>
-              <CheckRow
-                checked={terms}
-                onChange={setTerms}
-                disabled={busy}
-                label="(필수) 이용약관 동의"
-                onView={() => setDoc("terms")}
-              />
-            </div>
+              </span>
+            </CheckRow>
             <CheckRow
               checked={sensitive}
               onChange={setSensitive}
@@ -213,17 +217,14 @@ export default function ConsentGate({
 
         {showAd && <AdConsentCheck checked={ad} onChange={setAd} disabled={busy} />}
 
-        {/* 개인정보 처리 안내는 체크가 아니라 고지(계약 이행 처리는 동의 대신 고지) */}
-        <div className="mt-4 flex items-start gap-2 px-1">
-          <p className="flex-1 text-12 text-text-light leading-relaxed">
-            개인정보는 서비스 제공을 위해 이렇게 처리해 (해외 AI 업체 전송 포함)
-          </p>
+        {/* 개인정보 처리 안내는 체크가 아니라 고지(계약 이행 처리는 동의 대신 고지) — 국외 이전도 처리방침 공개로 갈음(제28조의8 ①3호) */}
+        <div className="mt-4 px-1">
           <button
             type="button"
             onClick={() => setDoc("privacy")}
-            className="shrink-0 text-12 text-text-light underline underline-offset-2"
+            className="text-12 text-text-light underline underline-offset-2"
           >
-            보기
+            개인정보처리방침
           </button>
         </div>
 

@@ -81,67 +81,83 @@ export default function RefusalSheet({
   }
 
   return (
-    <Sheet label="동의하지 않으면" onClose={onClose} dismissible={!busy} z={CONSENT_SHEET_Z}>
-      <div className="break-keep wrap-anywhere">
-        <p className="font-display text-17 text-eye-purple text-center">동의하지 않으면</p>
-        <ul className="card-inner mt-4 list-disc pl-8 space-y-1.5 text-13 text-eye-purple leading-relaxed">
-          <li>상담을 쓸 수 없어</li>
-          {action === "cancel_signup" ? (
-            <>
-              <li>가입 취소를 누르면 계정이 바로 지워져</li>
-              <li>동의하지 않고 7일이 지나면 계정이 자동으로 지워져</li>
-            </>
-          ) : (
-            <>
-              <li>계정과 별은 그대로 남아. 나중에 동의하면 이어서 쓸 수 있어</li>
-              {action === "refund" && <li>남은 유료 별은 환불받을 수 있어</li>}
-              <li>가입·출석·보너스로 받은 무료 별은 환불되지 않아</li>
-            </>
-          )}
-        </ul>
+    <>
+      {/* 가입 취소 확인 중엔 시트를 내리고 확인창만 남긴다 — [취소]면 시트가 다시 뜬다 */}
+      {confirm !== "cancel_signup" && (
+        <Sheet label="동의하지 않으면" onClose={onClose} dismissible={!busy} z={CONSENT_SHEET_Z}>
+          <div className="break-keep wrap-anywhere">
+            <p className="font-display text-17 text-eye-purple text-center">동의하지 않으면</p>
+            <ul className="card-inner mt-4 list-disc pl-8 space-y-1.5 text-13 text-eye-purple leading-relaxed">
+              <li>상담을 쓸 수 없어</li>
+              {action === "cancel_signup" ? (
+                <>
+                  <li>가입 취소를 누르면 계정이 바로 지워져</li>
+                  <li>동의하지 않고 7일이 지나면 계정이 자동으로 지워져</li>
+                </>
+              ) : (
+                <>
+                  <li>계정과 별은 그대로 남아. 나중에 동의하면 이어서 쓸 수 있어</li>
+                  {action === "refund" && <li>남은 유료 별은 환불받을 수 있어</li>}
+                  <li>가입·출석·보너스로 받은 무료 별은 환불되지 않아</li>
+                </>
+              )}
+            </ul>
 
-        {refused && (
-          <p className="mt-3 text-13 text-text-light text-center">
-            {refused === "pending"
-              ? "동의하지 않음으로 기록했어. 저장된 상담 대화는 곧 지울게"
-              : "동의하지 않음으로 기록했어. 저장된 상담 대화는 지웠어"}
-          </p>
-        )}
-        {error && <p className="mt-3 text-12 text-text-light text-center">{error}</p>}
+            {refused && (
+              <p className="mt-3 text-13 text-text-light text-center">
+                {refused === "pending"
+                  ? "동의하지 않음으로 기록했어. 저장된 상담 대화는 곧 지울게"
+                  : "동의하지 않음으로 기록했어. 저장된 상담 대화는 지웠어"}
+              </p>
+            )}
+            {error && <p className="mt-3 text-12 text-text-light text-center">{error}</p>}
 
-        {action === "refund" && (
-          <Link href={supportPrefillUrl()} className="btn btn-primary btn-lg mt-5">
-            환불 요청하기
-          </Link>
-        )}
-        {action === "cancel_signup" && (
-          <button type="button" disabled={busy} onClick={() => setConfirm("cancel_signup")} className="btn btn-primary btn-lg mt-5">
-            가입 취소
-          </button>
-        )}
-        <OverlayCloseButton
-          disabled={busy}
-          className={`btn ${action === "back" ? "btn-primary mt-5" : "btn-secondary mt-2"} btn-lg`}
-        >
-          돌아가서 동의하기
-        </OverlayCloseButton>
-
-        {action !== "cancel_signup" && (
-          <div className="mt-4 flex flex-col items-center gap-1">
-            {!refused && (
-              <button type="button" disabled={busy} onClick={() => setConfirm("refuse")} className="btn btn-text btn-sm text-text-light">
-                동의하지 않기
+            {action === "refund" && (
+              <Link href={supportPrefillUrl()} className="btn btn-primary btn-lg mt-5">
+                환불 요청하기
+              </Link>
+            )}
+            {action === "cancel_signup" && (
+              <button type="button" disabled={busy} onClick={() => setConfirm("cancel_signup")} className="btn btn-primary btn-lg mt-5">
+                가입 취소
               </button>
             )}
-            <Link href="/mypage" className="text-12 text-text-light underline underline-offset-2">
-              탈퇴하기
-            </Link>
-            {action === "refund" && (
-              <p className="text-11 text-text-light">남은 유료 별이 있으면 환불 요청을 먼저 해 줘</p>
+            <OverlayCloseButton
+              disabled={busy}
+              className={`btn ${action === "back" ? "btn-primary mt-5" : "btn-secondary mt-2"} btn-lg`}
+            >
+              돌아가서 동의하기
+            </OverlayCloseButton>
+
+            {/* 큰 버튼 두 개 아래, 되돌리기 어려운 둘은 같은 무게의 글자 링크로 한 줄에 */}
+            {action !== "cancel_signup" && (
+              <div className="mt-5 pt-4 border-t border-lilac-mid/30">
+                <div className="flex items-center justify-center gap-3 text-13 text-text-light">
+                  {!refused && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirm("refuse")}
+                        className="underline underline-offset-2 disabled:opacity-50"
+                      >
+                        동의하지 않기
+                      </button>
+                      <span aria-hidden className="h-3 w-px bg-lilac-mid" />
+                    </>
+                  )}
+                  <Link href="/mypage" className="underline underline-offset-2">
+                    탈퇴하기
+                  </Link>
+                </div>
+                {action === "refund" && (
+                  <p className="mt-2 text-11 text-text-light text-center">남은 유료 별이 있으면 환불 요청을 먼저 해 줘</p>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
+        </Sheet>
+      )}
 
       {confirm && (
         <Dialog
@@ -181,6 +197,6 @@ export default function RefusalSheet({
           </div>
         </Dialog>
       )}
-    </Sheet>
+    </>
   );
 }

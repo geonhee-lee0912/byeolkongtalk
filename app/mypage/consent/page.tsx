@@ -91,7 +91,11 @@ export default function ConsentManagePage() {
               <div>
                 <p className="text-14 font-bold">민감정보 처리 동의</p>
                 <p className="text-12 text-text-light mt-[3px] leading-normal">
-                  {sensitiveOn ? "켜져 있어" : "꺼져 있어. 상담을 쓰려면 다시 동의해 줘"}
+                  {sensitiveOn
+                    ? "켜져 있어"
+                    : `상담을 쓰려면 다시 동의해 줘${
+                        done === "pending" ? ". 저장된 상담 대화는 곧 지울게" : done === "deleted" ? ". 저장된 상담 대화는 지웠어" : ""
+                      }`}
                 </p>
               </div>
               {sensitiveOn ? (
@@ -104,11 +108,6 @@ export default function ConsentManagePage() {
                 </button>
               )}
             </div>
-            {done && (
-              <p className="px-4 pb-3.5 text-12 text-eye-purple">
-                {done === "pending" ? "동의를 껐어. 저장된 상담 대화는 곧 지울게" : "동의를 껐어. 저장된 상담 대화는 지웠어"}
-              </p>
-            )}
             <div className="px-4 py-3.5 border-t border-lilac-mid/20">
               <p className="text-14 font-bold">이용약관 동의</p>
               <p className="text-12 text-text-light mt-[3px] leading-normal">
