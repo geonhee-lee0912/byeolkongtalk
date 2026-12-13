@@ -229,3 +229,18 @@ test("year_uses_year_shown_on_card", () => {
   // 다른 고민은 만든 해 기준 그대로
   assert.deepEqual(build({ concern: "love", depth: "deep", base: new Date(2026, 11, 13), timingExtra: false }).timing.map((l) => l.label), ["2026년", "2027년"]);
 });
+
+test("year_month_lines_cover_shown_year_in_december", () => {
+  // 12월에 '2027년 흐름'을 사면 달별은 2027년 1~12월 — 만든 달(2026-12)부터가 아니다
+  const t = build({ concern: "year", depth: "timing", base: new Date(2026, 11, 13) });
+  const months = t.timing.filter((l) => /년 \d+월$/.test(l.label)).map((l) => l.label);
+  assert.equal(months[0], "2027년 1월");
+  assert.equal(months[11], "2027년 12월");
+  const deep = build({ concern: "year", depth: "deep", base: new Date(2026, 11, 13) });
+  assert.equal(deep.deep[0].label, "2027년 1월");
+  // 다른 달·다른 고민은 만든 달부터 그대로
+  const jun = build({ concern: "year", depth: "timing", base: new Date(2026, 5, 1) });
+  assert.equal(jun.timing.find((l) => /년 \d+월$/.test(l.label))?.label, "2026년 6월");
+  const love = build({ concern: "love", depth: "deep", base: new Date(2026, 11, 13) });
+  assert.equal(love.deep[0].label, "2026년 12월");
+});

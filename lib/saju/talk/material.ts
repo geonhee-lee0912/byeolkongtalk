@@ -297,6 +297,8 @@ export function buildTalkMaterial(i: {
   const concern: SajuTalkConcern = i.concern === "partner" && !partner ? "love" : i.concern;
   // 올해·내년 칸은 칸에 보인 연도로 — 12월·1월엔 '2027년 흐름'(sajuYearTitle)이라 만든 해가 아니라 파는 최신 판의 해
   const Y = concern === "year" ? latestOnSaleYear(base) : kstYearMonth(base).year;
+  // 달별도 같다 — 12월에 '2027년 흐름'이면 2027년 1~12월(만든 달부터가 아니라). 그 밖엔 만든 달부터 12달
+  const yearMonthBase = concern === "year" && Y > kstYearMonth(base).year ? new Date(Y, 0, 15) : base;
   const love = concern === "love";
   const cited: PillarKey[] = [];
 
@@ -330,7 +332,7 @@ export function buildTalkMaterial(i: {
   } else if (depth === "timing") {
     timing =
       i.timingExtra || concern === "year"
-        ? monthLines(saju, birthYear, base, love)
+        ? monthLines(saju, birthYear, yearMonthBase, love)
         : yearLines(saju, birthYear, [Y, Y + 1], love);
     // 올해·내년 + 시기까지('달별 흐름') — 달별을 처음부터 주되, 시기 = 내년 두 글자라 연 줄도 그대로 둔다
     if (concern === "year") timing = [...yearLines(saju, birthYear, [Y, Y + 1], love), ...timing];
@@ -353,7 +355,7 @@ export function buildTalkMaterial(i: {
     } else if (concern === "year") {
       deepTitle = "달별 + 3년";
       deep = [
-        ...monthLines(saju, birthYear, base, false),
+        ...monthLines(saju, birthYear, yearMonthBase, false),
         ...yearLines(saju, birthYear, [Y, Y + 1, Y + 2], false),
       ];
     } else {
