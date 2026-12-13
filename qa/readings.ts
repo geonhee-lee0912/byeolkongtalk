@@ -1,8 +1,13 @@
 // qa/readings.ts — 타로 reading 은 실제 API 로 생성, 사주는 계산만 API 로 하고 DB 에 심는다(상담 종료로 만드는 API 가 410).
 import { postJson } from "./client.ts";
-import { seedSajuReading } from "./seed.ts";
+import { seedSajuReading, seedSajuTalkReading } from "./seed.ts";
 import type { Case } from "./types.ts";
 import type { ProfileInput } from "../lib/saju/profile-input.ts";
+import { baseDateForKst, calcDaeun, calcSaju, calcTemporalLuck, type SajuInput } from "../lib/saju/calc.ts";
+import { kstDate } from "../lib/admin-time.ts";
+import { talkEmotionTag, talkProduct } from "../lib/saju/talk/types.ts";
+import { readingMaterial } from "../lib/saju/talk/reading-material.ts";
+import type { SajuTalkVisit } from "../lib/saju/talk/visit.ts";
 import { SPREAD_INFO } from "../lib/tarot/spreads.ts";
 import { QA_SEEDED_CARD_IDS } from "./evaluate/assertions.ts";
 
@@ -18,9 +23,24 @@ const DEFAULT_PROFILE: ProfileInput = {
   personality: null,
 };
 
+/** 사주톡 '그 사람이랑 나'의 기본 상대 */
+const DEFAULT_PARTNER: ProfileInput = {
+  displayName: "QA상대",
+  relationType: "partner",
+  birthDate: "1994-11-03",
+  birthTime: "14:00",
+  isLunarInput: false,
+  isLeapMonth: false,
+  gender: "male",
+  mbti: null,
+  personality: null,
+};
+
 export interface CreatedReading {
   readingId: string;
   cost: number;
+  /** 사주톡 — 이 상담에 허용된 [PILLAR:키] */
+  pillarKeys?: string[];
 }
 
 export async function createSajuReading(c: Case): Promise<CreatedReading> {
@@ -93,10 +113,69 @@ export async function createTarotReading(c: Case): Promise<CreatedReading> {
   return { readingId: r.json.id, cost: r.json.cost ?? 0 };
 }
 
+function toSajuInput(p: ProfileInput): SajuInput {
+  if (!p.birthDate) throw new Error("[readings] 사주톡 케이스는 birthDate 필수");
+  return {
+    year: Number(p.birthDate.slice(0, 4)),
+    month: Number(p.birthDate.slice(5, 7)),
+    day: Number(p.birthDate.slice(8, 10)),
+    hour: p.birthTime ? Number(p.birthTime.slice(0, 2)) : null,
+    minute: p.birthTime ? Number(p.birthTime.slice(3, 5)) : null,
+    isLunar: p.isLunarInput,
+    isLeapMonth: p.isLeapMonth,
+    gender: p.gender,
+  };
+}
+
+/** 같은 고민 다시 — 지난 상담 행 없이 차례만 심는다(시작 라우트가 지난 상담에서 읽어 오는 두 줄) */
+const SAME_VISIT_PREV = {
+  prevQuestion: "올해 안에 좋은 사람 만날 수 있을까?",
+  prevClosing: "다음엔 네 주변에서 새로 눈에 들어온 사람이 있는지부터 같이 보자.",
+};
+
+/** 사주톡 — 시작 라우트와 같은 계산(calcSaju·calcTemporalLuck·calcDaeun)으로 saju_data 를 만들어 심는다.
+ *  라우트는 스위치가 닫혀 있으면 410 이라 부르지 않는다. 프로필 행 없이(profile_id null) 본인 사주판으로. */
+export async function createSajuTalkReading(c: Case): Promise<CreatedReading> {
+  if (c.product.kind !== "saju_talk") throw new Error("not saju_talk case");
+  const { concern, depth } = c.product;
+  const myInput = toSajuInput(c.seed.profile ?? DEFAULT_PROFILE);
+  const temporal = calcTemporalLuck(baseDateForKst(kstDate(new Date().toISOString())), myInput.year);
+  const sajuData: Record<string, unknown> = { ...calcSaju(myInput), temporal };
+  if (concern === "work" && depth === "deep") sajuData.daeun = calcDaeun(myInput, 9);
+  const partner = c.seed.partner === undefined ? DEFAULT_PARTNER : c.seed.partner;
+  if (concern === "partner" && partner) {
+    sajuData.partner = { saju: calcSaju(toSajuInput(partner)), name: partner.displayName, profileId: null };
+  }
+  const kind = c.product.visit ?? "first";
+  const visit: SajuTalkVisit =
+    kind === "same"
+      ? { kind, subjectIsSelf: true, sameMonth: false, ...SAME_VISIT_PREV }
+      : { kind, subjectIsSelf: true, sameMonth: false };
+  sajuData.talk = { concern, depth, birthYear: myInput.year, visit };
+
+  const sajuProduct = talkProduct(depth);
+  const readingId = await seedSajuTalkReading({
+    sajuData,
+    question: c.seedConcern,
+    emotionTag: talkEmotionTag(concern),
+    sajuProduct,
+  });
+  // 채팅 라우트와 같은 헬퍼로 허용 기둥을 계산 — QA 는 시기 더 짚기를 사지 않는다(clarifier 0)
+  const material = readingMaterial({
+    saju_data: sajuData,
+    saju_product: sajuProduct,
+    created_at: new Date().toISOString(),
+    clarifier_count: 0,
+  });
+  return { readingId, cost: 0, pillarKeys: material?.pillarKeys ?? [] };
+}
+
 export function createReading(c: Case): Promise<CreatedReading> {
   switch (c.product.kind) {
     case "saju":
       return createSajuReading(c);
+    case "saju_talk":
+      return createSajuTalkReading(c);
     case "tarot":
       return createTarotReading(c);
   }

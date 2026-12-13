@@ -1,6 +1,6 @@
 // qa/cases/index.ts — 전체 케이스 수집 + CLI 필터.
 import type { Case } from "../types.ts";
-import { sajuCases } from "./saju.ts";
+import { sajuCases, sajuTalkCases } from "./saju.ts";
 import { tarotCases } from "./tarot.ts";
 import { gomintalkCases } from "./gomintalk.ts";
 import { SAJU_CONSULT_CLOSED } from "../../lib/saju/closed.ts";
@@ -8,13 +8,14 @@ import { SAJU_CONSULT_CLOSED } from "../../lib/saju/closed.ts";
 export function allCases(): Case[] {
   return [
     ...sajuCases(),
+    ...sajuTalkCases(),
     ...tarotCases(),
     ...gomintalkCases(),
   ];
 }
 
 export interface CaseFilter {
-  /** "saju:today_letters" 또는 "tarot:three_card" — product 매칭 */
+  /** "saju:today_letters" · "tarot:three_card" · "saju_talk:light" — product 매칭 */
   product?: string;
   /** 케이스 key 부분 매칭. 콤마로 여러 키를 OR — 예: "real,love,happy_path,crisis" (집중 실행) */
   caseKey?: string;
@@ -28,6 +29,8 @@ function productMatches(c: Case, sel: string): boolean {
       return `saju:${c.product.sajuProduct}` === sel;
     case "tarot":
       return `tarot:${c.product.spreadType}` === sel;
+    case "saju_talk":
+      return `saju_talk:${c.product.depth}` === sel;
   }
 }
 

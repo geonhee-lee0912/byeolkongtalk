@@ -4,10 +4,13 @@ import type { SajuProduct } from "../lib/saju/products";
 import type { SpreadType, SpreadCategory, DrawnCard } from "../lib/tarot/spreads";
 import type { EmotionTag } from "../lib/emotions";
 import type { ProfileInput } from "../lib/saju/profile-input";
+import type { SajuTalkConcern, SajuTalkDepth } from "../lib/saju/talk/types";
 
 export type ProductRef =
   | { kind: "saju"; sajuProduct: SajuProduct }
-  | { kind: "tarot"; spreadType: SpreadType; spreadCategory: SpreadCategory };
+  | { kind: "tarot"; spreadType: SpreadType; spreadCategory: SpreadCategory }
+  /** 사주톡 — visit 은 심을 상담 차례(기본 first). 같은 고민 다시(same)·다른 고민(other)은 지난 상담 없이 차례만 심는다 */
+  | { kind: "saju_talk"; concern: SajuTalkConcern; depth: SajuTalkDepth; visit?: "first" | "same" | "other" };
 
 export interface InputStyle {
   /** 시뮬레이터 시스템 프롬프트에 주입되는 말투 묘사 */
@@ -20,8 +23,9 @@ export interface Case {
   id: string;
   product: ProductRef;
   emotion: EmotionTag;
-  /** reading 생성 입력 (사주=profile, 타로=drawnCards는 readings.ts가 채움) */
-  seed: { profile?: ProfileInput };
+  /** reading 생성 입력 (사주=profile, 타로=drawnCards는 readings.ts가 채움).
+   *  partner 는 사주톡 '그 사람이랑 나' 상대 — 빠지면 기본 상대, null 이면 상대 생일 모름 */
+  seed: { profile?: ProfileInput; partner?: ProfileInput | null };
   seedConcern: string;
   userPersona: string;
   inputStyle: InputStyle;
@@ -66,6 +70,8 @@ export interface Transcript {
   product: ProductRef;
   readingId: string;
   cost: number;
+  /** 사주톡 — 서버가 이 상담에 허용한 [PILLAR:키] 목록(심을 때 같은 함수로 계산) */
+  pillarKeys?: string[];
   startBalance: number;
   endBalance: number;
   turns: TurnRecord[];
