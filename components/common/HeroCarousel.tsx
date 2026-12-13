@@ -15,7 +15,7 @@ const RESUME_MS = 8000; // 사용자 조작 후 자동 롤링 재개까지 대�
 const trackBannerClick = (c: Card) => trackUiEvent("banner_clicked", { meta: { slot: c.id } });
 
 export default function HeroCarousel({ audience }: { audience: Audience | null }) {
-  const cards = useMemo(() => visibleCards(audience), [audience]);
+  const cards = useMemo(() => visibleCards(audience, new Date()), [audience]);
   const [i, setI] = useState(0);
   const touched = useRef(false); // 사용자가 조작하면 관객별 첫카드 배치를 멈춘다 (영구)
   const lastWasUser = useRef(false); // 직전 카드 변경이 사용자 조작발인지 (자동 틱마다 리셋)

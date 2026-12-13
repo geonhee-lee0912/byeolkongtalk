@@ -39,7 +39,10 @@ export function yearConcernExamples(now: Date): string[] {
 
 /** 고민 키 → 화면 이름. 연도 고민만 연도를 붙이고, 나머지(옛 태그 포함)는 그대로 */
 export function emotionLabel(tag: string, now: Date): string {
-  return tag === YEAR_TAG ? yearTagLabel(now) : tag;
+  if (tag === YEAR_TAG) return yearTagLabel(now);
+  // 화면 이름만 바꾼다 — 저장 키는 그대로(기록·집계가 갈라지지 않게)
+  if (tag === "썸, 이 관계 어떻게 될까") return "짝사랑·썸, 이어질까";
+  return tag;
 }
 
 export interface EmotionOption {

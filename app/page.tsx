@@ -1,14 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { EmotionTag } from "@/lib/emotions";
 import HomeFeed, { type HomeSection } from "@/components/home/HomeFeed";
+import type { SajuTalkConcern } from "@/lib/saju/talk/types";
+import { SAJU_CONCERN_KEY } from "@/lib/saju/talk/entry";
 import { fortuneTypeFromTag } from "@/lib/fortune/types";
 import Footer from "@/components/layout/Footer";
-import HomeReachBeacon from "@/components/home/HomeReachBeacon";
 import HeroCarousel from "@/components/common/HeroCarousel";
 import { type Audience, resolveAudience } from "@/components/common/hero-cards";
 import { WELCOME_BONUS_STARS } from "@/lib/constants";
@@ -113,6 +113,20 @@ export default function Home() {
     router.push("/concern");
   };
 
+  // 사주톡 — 누른 칸을 입구 화면에 넘기고(sessionStorage) 입구로. 비로그인은 로그인 뒤 입구로
+  const handleSelectSaju = (concern: SajuTalkConcern) => {
+    sessionStorage.setItem(SAJU_CONCERN_KEY, concern);
+    trackUiEvent("home_saju_talk_clicked", { meta: { concern } });
+    let loggedIn = false;
+    try {
+      const raw = localStorage.getItem("byeolkong_user");
+      loggedIn = !!(raw && JSON.parse(raw));
+    } catch {
+      loggedIn = false;
+    }
+    router.push(loggedIn ? "/saju/concern" : `/login?next=${encodeURIComponent("/saju/concern")}`);
+  };
+
   return (
     <>
       <div className="flex flex-col items-center relative w-full max-w-md mx-auto">
@@ -165,48 +179,7 @@ export default function Home() {
             </Link>
           )}
 
-          <HomeFeed
-            onSelect={handleSelect}
-            byeolmaru={
-              <>
-                {/* 별마루 진입 — 전체 폭 가로 행(2단 그리드 아님). 아래 있던 연애 상담 카드는 서비스
-                    종료로 뺐다(2026-11-21 운영자 결정). 여백은 HomeFeed '매일 무료로' 칸이 맡는다.
-                    🔴 도달 beacon 을 같이 단다 — 홈은 스크롤 깊이를 안 재서, 이 카드가 안 눌리면
-                       "안 보여서"인지 "봤는데 관심 없어서"인지 구분할 방법이 지금 없다. */}
-                <HomeReachBeacon block="byeolmaru_card" />
-                <Link
-                  href="/byeolmaru"
-                  onClick={() => trackUiEvent("home_byeolmaru_clicked")}
-                  className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3 transition-all text-left group"
-                >
-                  <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-                    style={{
-                      // 🔴 금색(FORTUNE_GRADIENTS.daily)을 쓰면 안 된다 — 이 아이콘은 크림색 마루라
-                      //    금색 타일 위에서 대비가 사라져 형태가 뭉개진다(56px 실측 확인). 라일락이어야 읽힌다.
-                      background: "#E8DEF5",
-                    }}
-                  >
-                    <Image
-                      src="/icons/byeolmaru/hub.webp"
-                      alt=""
-                      width={38}
-                      height={38}
-                      className="object-contain group-hover:scale-110 transition-transform"
-                    />
-                  </div>
-                  {/* 연도 칸 사주 카드와 같은 틀 — 칩 없이 제목·설명 한 줄, 값 자리(오른쪽)에 '무료'(운영자 12-06) */}
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-eye-purple text-14 leading-tight">별마루</p>
-                    <p className="text-12 text-text-light mt-0.5 truncate">
-                      오늘 사주랑 오늘 타로, 매일 확인해봐
-                    </p>
-                  </div>
-                  <span className="text-12 font-bold text-accent shrink-0">무료</span>
-                </Link>
-              </>
-            }
-          />
+          <HomeFeed onSelectTarot={handleSelect} onSelectSaju={handleSelectSaju} />
         </section>
       </div>
 
