@@ -180,13 +180,49 @@ test("duplicate_returns_existing_without_insert_or_spend", async () => {
   assert.equal(fakes.state.spends.length, 0);
 });
 
-test("spend_failure_rolls_back_row", async () => {
+test("insufficient_spend_deletes_row_402", async () => {
   const { fakes, POST } = await setup();
   fakes.state.spendOk = false;
   const res = await POST(post(base));
   assert.equal(res.status, 402);
   assert.equal(fakes.state.inserted.length, 1);
   assert.deepEqual(fakes.state.deleted, ["new-reading"]);
+});
+
+test("unknown_spend_keeps_reading_200", async () => {
+  // 결과 불명(rpc_error 등) — 차감이 커밋됐을 수 있다: 행을 지우지 않고 열어 둔 채 ERROR 로그
+  const { fakes, POST } = await setup();
+  fakes.state.spendOk = false;
+  fakes.state.spendReason = "rpc_error";
+  const res = await POST(post(base));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { id: "new-reading", cost: 15, balance: 1000 });
+  assert.deepEqual(fakes.state.deleted, []);
+  assert.ok(!fakes.state.calls.includes("delete:readings"));
+  const log = fakes.state.logs.find((l) => (l.ctx.extra as { stage?: string } | undefined)?.stage === "spend_unknown_granted");
+  assert.ok(log, "spend_unknown_granted 로그");
+  assert.match(log.message, /^spend_unknown_granted: rpc_error/);
+  assert.equal((log.ctx.extra as { source: string }).source, "saju_talk_light");
+});
+
+test("duplicate_returned_even_when_balance_now_short", async () => {
+  // 잔액이 값과 딱 맞던 사람의 재시도 — 이미 차감돼 잔액이 모자라도 402 가 아니라 기존 상담
+  const { fakes, POST } = await setup();
+  fakes.state.balance = 0;
+  fakes.state.dup = { id: "old-1", starsSpent: 15 };
+  const res = await POST(post(base));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { id: "old-1", duplicate: true, cost: 15, balance: 0 });
+});
+
+test("partner_id_malformed_400", async () => {
+  const { fakes, POST } = await setup();
+  for (const bad of [123, "", {}, true]) {
+    const res = await POST(post({ ...base, concern: "partner", partnerProfileId: bad }));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, "invalid_partner");
+  }
+  assert.equal(fakes.state.inserted.length, 0);
 });
 
 test("visit_same_stores_reference_only", async () => {

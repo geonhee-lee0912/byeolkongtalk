@@ -15,10 +15,13 @@ export const state = {
   clearedAt: null as string | null,
   balance: 1000,
   spendOk: true,
+  /** spendOk=false 일 때의 실패 사유 — insufficient 가 아니면 결과 불명 */
+  spendReason: "insufficient" as string,
   dup: null as { id: string; starsSpent: number } | null,
   inserted: [] as Row[],
   deleted: [] as string[],
   spends: [] as { amount: number; opts: Record<string, unknown> }[],
+  logs: [] as { message: string; ctx: Record<string, unknown> }[],
 };
 
 export function reset(): void {
@@ -31,10 +34,12 @@ export function reset(): void {
   state.clearedAt = null;
   state.balance = 1000;
   state.spendOk = true;
+  state.spendReason = "insufficient";
   state.dup = null;
   state.inserted = [];
   state.deleted = [];
   state.spends = [];
+  state.logs = [];
 }
 
 // ── @/lib/session ──
@@ -122,7 +127,7 @@ export async function getStarBalance() {
 export async function spendStars(_userId: string, amount: number, opts: Record<string, unknown>) {
   state.calls.push("spendStars");
   state.spends.push({ amount, opts });
-  return state.spendOk ? { success: true, balance: state.balance - amount } : { success: false, reason: "insufficient", balance: 0 };
+  return state.spendOk ? { success: true, balance: state.balance - amount } : { success: false, reason: state.spendReason, balance: 0 };
 }
 
 // ── @/lib/reading-dedupe ──
@@ -132,7 +137,9 @@ export async function findRecentDuplicateReading() {
 }
 
 // ── @/lib/logger ──
-export async function logError() {}
+export async function logError(err: unknown, ctx: Record<string, unknown>) {
+  state.logs.push({ message: err instanceof Error ? err.message : String(err), ctx });
+}
 export async function logWarn() {}
 export async function logInfo() {}
 export function ctxFromRequest(_req: unknown, ctx: unknown) {

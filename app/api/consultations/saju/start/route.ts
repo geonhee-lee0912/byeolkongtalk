@@ -1,6 +1,6 @@
 // 사주톡 시작 — 서버가 저장된 프로필로 사주를 계산하고 readings 한 행을 만든 뒤 깊이별 별을 뺀다.
 // (옛 /api/readings 사주 경로는 클라가 보낸 사주를 믿었다 — 여기선 프로필 id 만 받는다.)
-// 순서: 세션 → 동의 → 스위치 → body → 프로필(소유·생일) → 잔액 → 중복 → 지난 상담·차례(참조만) → insert → 차감(실패면 행 삭제).
+// 순서: 세션 → 동의 → 스위치 → body → 프로필(소유·생일) → 중복 → 잔액 → 지난 상담·차례(참조만) → insert → 차감(확정 부족이면 행 삭제, 결과 불명이면 열어 둠).
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { requireConsent } from "@/lib/consent/require";
@@ -61,6 +61,13 @@ export async function POST(req: NextRequest) {
   if (concern === "partner" && body.partnerProfileId === undefined) {
     return NextResponse.json({ error: "partner_required" }, { status: 400 });
   }
+  if (
+    concern === "partner" &&
+    body.partnerProfileId !== null &&
+    !(typeof body.partnerProfileId === "string" && body.partnerProfileId)
+  ) {
+    return NextResponse.json({ error: "invalid_partner" }, { status: 400 });
+  }
   const partnerProfileId =
     concern === "partner" && typeof body.partnerProfileId === "string" && body.partnerProfileId
       ? body.partnerProfileId
@@ -77,16 +84,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "profile_not_found" }, { status: 404 });
   }
 
-  const cost = SAJU_TALK_PRICE[depth];
-  const balance = await getStarBalance(userId);
-  if (balance < cost) {
-    return NextResponse.json(
-      { error: "Insufficient stars", code: "INSUFFICIENT_STARS", balance, required: cost },
-      { status: 402 },
-    );
-  }
-
-  // 중복 생성 방어 — 더블클릭·재시도
+  // 중복 생성 방어 — 더블클릭·재시도. 잔액 검사보다 먼저: 값과 딱 맞던 잔액이 이미 차감된 뒤의 재시도도 기존 상담을 돌려준다
   const dup = await findRecentDuplicateReading(
     userId,
     { emotionTag: talkEmotionTag(concern), question, sajuProduct: talkProduct(depth), profileId },
@@ -99,6 +97,15 @@ export async function POST(req: NextRequest) {
       cost: dup.starsSpent,
       balance: await getStarBalance(userId),
     });
+  }
+
+  const cost = SAJU_TALK_PRICE[depth];
+  const balance = await getStarBalance(userId);
+  if (balance < cost) {
+    return NextResponse.json(
+      { error: "Insufficient stars", code: "INSUFFICIENT_STARS", balance, required: cost },
+      { status: 402 },
+    );
   }
 
   // 지난 사주 상담(운세 리포트 제외) — NULL 태그 행이 not.like 에 버려지지 않게 is.null 을 같이 건다.
@@ -167,11 +174,32 @@ export async function POST(req: NextRequest) {
 
   const spend = await spendStars(userId, cost, { readingId: reading.id, source: `saju_talk_${depth}` });
   if (!spend.success) {
-    await supabase.from("readings").delete().eq("id", reading.id);
-    return NextResponse.json(
-      { error: "Insufficient stars", code: "INSUFFICIENT_STARS", reason: spend.reason, balance: spend.balance, required: cost },
-      { status: 402 },
-    );
+    if (spend.reason === "insufficient") {
+      await supabase.from("readings").delete().eq("id", reading.id);
+      return NextResponse.json(
+        { error: "Insufficient stars", code: "INSUFFICIENT_STARS", reason: spend.reason, balance: spend.balance, required: cost },
+        { status: 402 },
+      );
+    }
+    // 확정 부족이 아닌 실패(rpc_error 등) — 결과 불명: 차감이 커밋됐을 수 있다. 행을 지우면 별만 나가고 상담이 사라지니
+    // 사용자에게 유리하게 열어 둔 채 성공 처리하고, star_transactions 와 대조할 수 있게 ERROR 로그를 남긴다(드문 공짜 구매는 받아들인다).
+    console.error("[saju-start] 차감 결과 불명 → 성공 처리(spend_unknown_granted) — star_transactions 대조 필요:", {
+      readingId: reading.id,
+      userId,
+      reason: spend.reason,
+    });
+    await logError(new Error(`spend_unknown_granted: ${spend.reason ?? "no reason"}`), {
+      route: ROUTE,
+      userId,
+      extra: {
+        stage: "spend_unknown_granted",
+        readingId: reading.id,
+        source: `saju_talk_${depth}`,
+        cost,
+        reason: spend.reason ?? null,
+      },
+    });
+    return NextResponse.json({ id: reading.id, cost, balance: await getStarBalance(userId) });
   }
 
   return NextResponse.json({ id: reading.id, cost, balance: spend.balance });

@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
   // 사주톡(saju_product talk_*)이면 새 경로 — 아니면 옛 사주 상품 경로 그대로
   const talkDepth = depthFromProduct(reading.saju_product as string | null);
   const sajuData = reading.saju_data as TalkSajuData;
-  if (talkDepth && (!sajuData?.talk || !isTalkConcern(sajuData.talk.concern))) {
+  if (talkDepth && (!sajuData?.talk || !isTalkConcern(sajuData.talk.concern) || !sajuData.talk.visit)) {
     // 시작 라우트가 항상 채운다 — 없으면 스트림·DB 쓰기 전에 명시적으로 실패
     return NextResponse.json({ error: "talk_data_missing" }, { status: 500 });
   }
@@ -303,7 +303,7 @@ export async function POST(request: NextRequest) {
         created_at: reading.created_at as string,
         clarifier_count: clarifierCount,
       })!,
-      names: { self: selfName, partner: sajuData.partner?.name },
+      names: { self: selfName, partner: sajuData.partner ? promptLabel(sajuData.partner.name, "상대") : undefined },
       // 첫 풀이 턴의 사용자 말은 고민 본문이라 후보로 보지 않는다(타로와 같음). 마무리 버튼 턴도 제외
       timingOfferCandidate:
         !isFirstTurn &&
