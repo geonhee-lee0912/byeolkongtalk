@@ -16,3 +16,7 @@ test("buildPreview — 카드·종료·추천 마커 제거와 90자 절단은 �
 test("buildPreview — 리포트(JSON)는 summary 같은 글 필드를 쓴다", () => {
   assert.equal(buildPreview(JSON.stringify({ v: 1, summary: "올해는 **천천히**" })), "올해는 천천히");
 });
+
+test("buildPreview — 사주톡 [PILLAR:키] 마커도 뺀다", () => {
+  assert.equal(buildPreview("[PILLAR:day] 너는 단단한 나무야 [PILLAR:luck_year] 올해는 불"), "너는 단단한 나무야 올해는 불");
+});
