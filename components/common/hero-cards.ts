@@ -1,7 +1,7 @@
 // 홈 히어로 캐러셀 카드 인벤토리 + 관객별 노출 정책 (순수 로직 · 테스트 대상).
 // React·이미지 의존 없음 — HeroCarousel.tsx 가 이걸 소비한다.
 
-import { kstYearMonth } from "@/lib/fortune/yearly";
+import { kstYearMonth, latestOnSaleYear } from "@/lib/fortune/yearly";
 
 export type Audience = "anon" | "new" | "returning";
 
@@ -33,9 +33,11 @@ export function resolveAudience(loggedIn: boolean, hasReadings: boolean | null):
 }
 
 // 12·1월(KST)에만 맨 앞에 서는 2027 사주 장 — 모든 관객. 연도 판이 바뀌는 때와 같은 달(lib/fortune/yearly).
+// 그림(saju_2027)·글이 2027년 판이라 최신 판이 2027년일 때만(2026-12 · 2027-01). 다음 해 판은 그림을 새로 만들 때 넣는다
 export function seasonalCards(now: Date): Card[] {
   const { month } = kstYearMonth(now);
   if (month !== 12 && month !== 1) return [];
+  if (latestOnSaleYear(now) !== 2027) return [];
   return [
     {
       id: "year_saju",

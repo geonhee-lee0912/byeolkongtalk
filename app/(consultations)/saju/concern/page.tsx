@@ -19,7 +19,15 @@ import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { concernSafetyMatch } from "@/lib/sensitive-patterns";
 import { handleConsentRequiredData } from "@/lib/consent/client";
 import { purchaseRequest } from "@/lib/tarot/purchase-request";
-import { SAJU_CONCERN_CARD, SAJU_CONCERN_KEY, readPendingSajuConcern, sajuYearTitle } from "@/lib/saju/talk/entry";
+import {
+  SAJU_CONCERN_CARD,
+  SAJU_CONCERN_KEY,
+  clearSajuTalkDraft,
+  readPendingSajuConcern,
+  readSajuTalkDraft,
+  saveSajuTalkDraft,
+  sajuYearTitle,
+} from "@/lib/saju/talk/entry";
 import { SAJU_TALK_PRICE, type SajuTalkConcern, type SajuTalkDepth } from "@/lib/saju/talk/types";
 import type { SajuResult } from "@/lib/saju/calc";
 
@@ -78,6 +86,13 @@ export default function SajuTalkEntrancePage() {
       return;
     }
     setConcern(c);
+    // 충전하러 다녀왔으면 쓰던 고민·깊이·상대를 되살린다
+    const draft = readSajuTalkDraft(sessionStorage, c);
+    if (draft) {
+      setText(draft.question);
+      setDepth(draft.depth);
+      setPartner(draft.partnerProfileId);
+    }
     void (async () => {
       const me = await fetch("/api/auth/me", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
@@ -129,10 +144,16 @@ export default function SajuTalkEntrancePage() {
   const canStart = selfReady && trimmed.length >= 1 && (!partnerNeeded || partner !== undefined) && !submitting;
   const safety = concernSafetyMatch(text);
 
+  // 충전 시트 — 상점에 다녀와도 쓴 것이 남게 먼저 임시 저장
+  function openRecharge(c: SajuTalkConcern) {
+    saveSajuTalkDraft(sessionStorage, { concern: c, question: text, depth, partnerProfileId: partner });
+    setRechargeOpen(true);
+  }
+
   async function handleStart() {
-    if (!self || !canStart || startingRef.current) return;
+    if (!self || !concern || !canStart || startingRef.current) return;
     if (balance !== null && balance < cost) {
-      setRechargeOpen(true);
+      openRecharge(concern);
       return;
     }
     startingRef.current = true;
@@ -156,7 +177,7 @@ export default function SajuTalkEntrancePage() {
       }
       if (status === 402) {
         if (typeof data.balance === "number") setBalance(data.balance);
-        setRechargeOpen(true);
+        openRecharge(concern);
         return;
       }
       if (status === 410 && data.code === "SERVICE_CLOSED") {
@@ -170,6 +191,7 @@ export default function SajuTalkEntrancePage() {
         return;
       }
       sessionStorage.removeItem(SAJU_CONCERN_KEY);
+      clearSajuTalkDraft(sessionStorage);
       const boards: SajuResult[] = [self.saju as SajuResult];
       if (partnerNeeded && typeof partner === "string") {
         const ps = await fetch("/api/profiles", { cache: "no-store" })

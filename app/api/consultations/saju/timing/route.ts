@@ -1,6 +1,7 @@
 // 사주톡 '시기 더 짚기' 구매 — readings.clarifier_count 0→1 (1회) + 별 차감. 1이면 채팅 라우트가 시기 더 짚기를 연 것으로 본다.
 // 순서: 세션 → 동의 → 스위치 → body → 소유권(404) → 사주톡 확인 → 깊게는 제외 → 종료 상태 → 이미 구매 → 잔액 → 슬롯 CAS → 차감.
-// 슬롯을 차감 앞에 선점한다(더블탭이 별을 두 번 빼지 않게). 확정 부족이면 슬롯을 CAS 로 되돌리고 402, 그 밖의 차감 실패도 되돌리고 500.
+// 슬롯을 차감 앞에 선점한다(더블탭이 별을 두 번 빼지 않게). 확정 부족이면 슬롯을 CAS 로 되돌리고 402, 그 밖의 차감 실패(결과 불명)는
+// 슬롯을 연 채 성공 처리하고 ERROR 로그를 남긴다(spend_unknown_granted — 연장·보조 카드와 같이 사용자에게 유리하게).
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";

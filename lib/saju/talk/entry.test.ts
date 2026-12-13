@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readPendingSajuConcern, sajuYearTitle, SAJU_CONCERN_KEY } from "./entry.ts";
+import {
+  clearSajuTalkDraft,
+  readPendingSajuConcern,
+  readSajuTalkDraft,
+  saveSajuTalkDraft,
+  sajuYearTitle,
+  SAJU_CONCERN_KEY,
+  SAJU_TALK_DRAFT_KEY,
+} from "./entry.ts";
 
 const store = (v: string | null) => ({ getItem: (k: string) => (k === SAJU_CONCERN_KEY ? v : null) });
 
@@ -24,4 +32,45 @@ test("year_title_late_january_back_to_default", () => {
 test("year_title_january_and_june", () => {
   assert.equal(sajuYearTitle(new Date("2027-01-10T03:00:00Z")), "2027년 흐름");
   assert.equal(sajuYearTitle(new Date("2027-06-15T03:00:00Z")), "올해·내년 흐름");
+});
+
+// ── 충전 다녀오기 동안 고민 글·깊이·상대를 들고 있는 임시 저장 ──
+function memory() {
+  const m = new Map<string, string>();
+  return {
+    m,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  };
+}
+
+test("draft_round_trip_same_concern", () => {
+  const s = memory();
+  saveSajuTalkDraft(s, { concern: "partner", question: "다시 연락 올까", depth: "timing", partnerProfileId: "p2" });
+  assert.deepEqual(readSajuTalkDraft(s, "partner"), { question: "다시 연락 올까", depth: "timing", partnerProfileId: "p2" });
+  // 상대 생일 모름(null)도 그대로 — 안 골랐음(undefined)과 다르다
+  saveSajuTalkDraft(s, { concern: "partner", question: "q", depth: "light", partnerProfileId: null });
+  assert.equal(readSajuTalkDraft(s, "partner")?.partnerProfileId, null);
+  saveSajuTalkDraft(s, { concern: "love", question: "q", depth: "deep", partnerProfileId: undefined });
+  assert.equal(readSajuTalkDraft(s, "love")?.partnerProfileId, undefined);
+});
+
+test("draft_other_concern_or_broken_is_ignored", () => {
+  const s = memory();
+  saveSajuTalkDraft(s, { concern: "love", question: "q", depth: "light", partnerProfileId: undefined });
+  assert.equal(readSajuTalkDraft(s, "work"), null);
+  for (const bad of ["{", "null", JSON.stringify({ concern: "love", question: 3, depth: "light" }), JSON.stringify({ concern: "love", question: "q", depth: "huge" })]) {
+    s.m.set(SAJU_TALK_DRAFT_KEY, bad);
+    assert.equal(readSajuTalkDraft(s, "love"), null, bad);
+  }
+  s.m.set(SAJU_TALK_DRAFT_KEY, JSON.stringify({ concern: "love", question: "가".repeat(600), depth: "light" }));
+  assert.equal(readSajuTalkDraft(s, "love")?.question.length, 500);
+});
+
+test("draft_clear", () => {
+  const s = memory();
+  saveSajuTalkDraft(s, { concern: "love", question: "q", depth: "light", partnerProfileId: undefined });
+  clearSajuTalkDraft(s);
+  assert.equal(readSajuTalkDraft(s, "love"), null);
 });

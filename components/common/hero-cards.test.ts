@@ -58,6 +58,10 @@ test("seasonal_banner_first_in_dec_jan", () => {
   assert.ok(visibleCards("anon", new Date("2027-01-10T00:00:00Z"))[0].id === "year_saju");
   const feb = new Date("2027-02-15T00:00:00Z");
   assert.ok(!visibleCards("anon", feb).some((c) => c.id === "year_saju"));
+  // 그림(saju_2027)과 글이 2027년 판이라 다음 해 12·1월엔 다시 서지 않는다
+  for (const later of ["2027-12-15T00:00:00Z", "2028-01-10T00:00:00Z"]) {
+    assert.ok(!visibleCards("anon", new Date(later)).some((c) => c.id === "year_saju"), later);
+  }
   assert.deepEqual(visibleCards("anon", dec).slice(1).map((c) => c.id), ["intro", "gonghap"]);
   assert.deepEqual(visibleCards("returning", dec).slice(1).map((c) => c.id), ["charge", "gonghap", "survey"]);
 });

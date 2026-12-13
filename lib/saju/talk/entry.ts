@@ -1,6 +1,6 @@
 // 사주톡 입구 — 홈에서 누른 칸을 입구 화면에 넘기는 저장 키(타로의 TAROT_TAG_KEY 와 같은 역할)
 import { kstYearMonth, latestOnSaleYear } from "../../fortune/yearly.ts";
-import { isTalkConcern, type SajuTalkConcern } from "./types.ts";
+import { isTalkConcern, isTalkDepth, type SajuTalkConcern, type SajuTalkDepth } from "./types.ts";
 
 export const SAJU_CONCERN_KEY = "byeolkong:saju_concern";
 
@@ -22,4 +22,44 @@ export const SAJU_CONCERN_CARD: Record<SajuTalkConcern, { label: string; hint: s
 export function sajuYearTitle(now: Date): string {
   const { month } = kstYearMonth(now);
   return month === 12 || month === 1 ? `${latestOnSaleYear(now)}년 흐름` : "올해·내년 흐름";
+}
+
+/** 충전하러 다녀오는 동안(별 부족 → 상점 → 입구) 쓴 고민·깊이·상대를 들고 있는 임시 저장 — 시작에 성공하면 지운다 */
+export const SAJU_TALK_DRAFT_KEY = "byeolkong:saju_talk_draft";
+const DRAFT_MAX_LEN = 500;
+
+export interface SajuTalkDraft {
+  question: string;
+  depth: SajuTalkDepth;
+  /** string = 고른 사람 · null = 상대 생일 모름 · undefined = 아직 안 고름 */
+  partnerProfileId: string | null | undefined;
+}
+
+export function saveSajuTalkDraft(storage: Pick<Storage, "setItem">, d: SajuTalkDraft & { concern: SajuTalkConcern }): void {
+  storage.setItem(SAJU_TALK_DRAFT_KEY, JSON.stringify(d));
+}
+
+/** 같은 고민 칸의 임시 저장만 돌려준다. 모양이 틀리면 null */
+export function readSajuTalkDraft(storage: Pick<Storage, "getItem">, concern: SajuTalkConcern): SajuTalkDraft | null {
+  const raw = storage.getItem(SAJU_TALK_DRAFT_KEY);
+  if (!raw) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  if (o.concern !== concern || typeof o.question !== "string" || !isTalkDepth(o.depth)) return null;
+  const p = o.partnerProfileId;
+  return {
+    question: o.question.slice(0, DRAFT_MAX_LEN),
+    depth: o.depth,
+    partnerProfileId: typeof p === "string" || p === null ? p : undefined,
+  };
+}
+
+export function clearSajuTalkDraft(storage: Pick<Storage, "removeItem">): void {
+  storage.removeItem(SAJU_TALK_DRAFT_KEY);
 }
