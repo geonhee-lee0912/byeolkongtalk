@@ -183,14 +183,27 @@ export default function SajuPickPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center pb-8 has-[.cta-dock]:pb-0 w-full animate-fade-in break-keep break-words text-pretty">
+      {/* 뒤로 — 고민 적기(①)로. 앱에선 위 헤더 ‹ 와 겹쳐 숨긴다(web-only, 운영자 12-13) */}
+      <div className="web-only w-full max-w-md mx-auto px-3 pt-2 -mb-3">
+        <Link
+          href="/saju/concern"
+          aria-label="뒤로"
+          className="h-11 w-11 flex items-center justify-center text-eye-purple"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </Link>
+      </div>
+
       {/* 제목 — 타로 리딩 방법 고르기와 같은 자리·크기(20/13) */}
       <div className="w-full max-w-md mx-auto px-5 flex flex-col items-center mt-5 mb-5">
         <h1 className="font-display text-20 text-eye-purple text-center text-balance">너의 고민을 사주로 풀어 줄게</h1>
         <p className="text-13 text-text-light text-center mt-1">누구 사주로, 얼마나 깊이 볼지 골라봐</p>
       </div>
 
-      {/* 고민 — 밤 카드(타로와 같다) */}
-      <div className="w-full max-w-md mx-auto px-5 mb-5">
+      {/* 고민 — 밤 카드(타로와 같다). 묶음 사이는 32px — 서로 다른 걸 묻는 칸이라 띄운다(운영자 12-13) */}
+      <div className="w-full max-w-md mx-auto px-5 mb-8">
         <div className="card-night">
           <div className="flex items-center gap-2 mb-2">
             <SajuConcernIcon concern={concern} size={22} at={now} />
@@ -211,7 +224,7 @@ export default function SajuPickPage() {
 
       {/* '그 사람이랑 나'는 내 사주와 같이 볼 사람을 칸을 나눠 보여준다 — 한 목록처럼 보여 상대를 골라야 하는 줄 몰랐다(운영자 12-13) */}
       <Divider>{partnerNeeded ? "내 사주" : "누구 사주로 볼까"}</Divider>
-      <div className="w-full max-w-md mx-auto px-5 mb-5 flex flex-col gap-2.5">
+      <div className="w-full max-w-md mx-auto px-5 mb-8 flex flex-col gap-2.5">
         {selfReady && self?.saju ? (
           partnerNeeded ? (
             <div className="card p-3 flex items-center gap-3">
@@ -247,7 +260,7 @@ export default function SajuPickPage() {
       {partnerNeeded && selfReady && (
         <>
           <Divider>같이 볼 사람</Divider>
-          <div className="w-full max-w-md mx-auto px-5 mb-5">
+          <div className="w-full max-w-md mx-auto px-5 mb-8">
             <PartnerPicker selfId={self?.id ?? null} value={partner} onChange={setPartner} disabled={submitting} />
           </div>
         </>
