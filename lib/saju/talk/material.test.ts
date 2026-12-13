@@ -71,7 +71,8 @@ test("partner_without_partner_behaves_like_love", () => {
 test("light_has_no_timing_unless_extra", () => {
   assert.equal(build({ depth: "light" }).timing.length, 0);
   const m = build({ depth: "light", timingExtra: true });
-  assert.deepEqual(m.timing.map((l) => l.label), ["2026년", "2027년"]);
+  // BASE 는 12월 — 연도 흐름은 다음 해부터
+  assert.deepEqual(m.timing.map((l) => l.label), ["2027년", "2028년"]);
 });
 
 test("timing_extra_gives_12_months", () => {
@@ -102,7 +103,7 @@ test("deep_titles_and_shapes_per_concern", () => {
   assert.equal(love.deep.length, 12);
   const pair = build({ concern: "partner", partner: partnerSaju, depth: "deep" });
   assert.equal(pair.deepTitle, "두 사람 3년");
-  assert.deepEqual(pair.deep.map((l) => l.label), ["2026년", "2027년", "2028년"]);
+  assert.deepEqual(pair.deep.map((l) => l.label), ["2027년", "2028년", "2029년"]);
   assert.ok(pair.deep.every((l) => l.notes.some((n) => n.includes("{self}") && n.includes("{partner}"))));
   const year = build({ concern: "year", depth: "deep" });
   assert.equal(year.deepTitle, "달별 + 3년");
@@ -214,7 +215,7 @@ test("year_timing_has_month_lines_from_start", () => {
   assert.deepEqual(m.timing.slice(0, 2).map((l) => l.label), ["2026년", "2027년"]);
   assert.equal(m.timing.filter((l) => /년 \d+월$/.test(l.label)).length, 12);
   // 다른 고민은 그대로 — 사기 전엔 연 줄만
-  assert.deepEqual(build({ concern: "love", depth: "timing" }).timing.map((l) => l.label), ["2026년", "2027년"]);
+  assert.deepEqual(build({ concern: "love", depth: "timing", base: new Date(2026, 5, 1) }).timing.map((l) => l.label), ["2026년", "2027년"]);
 });
 
 test("year_uses_year_shown_on_card", () => {
@@ -226,8 +227,11 @@ test("year_uses_year_shown_on_card", () => {
   assert.deepEqual(deep.deep.slice(-3).map((l) => l.label), ["2027년", "2028년", "2029년"]);
   const t = build({ concern: "year", depth: "timing", base: new Date(2026, 11, 13) });
   assert.deepEqual(t.timing.slice(0, 2).map((l) => l.label), ["2027년", "2028년"]);
-  // 다른 고민은 만든 해 기준 그대로
-  assert.deepEqual(build({ concern: "love", depth: "deep", base: new Date(2026, 11, 13), timingExtra: false }).timing.map((l) => l.label), ["2026년", "2027년"]);
+  // 다른 고민도 12월엔 다음 해부터(운영자 12-13) — 그 밖의 달은 만든 해부터
+  assert.deepEqual(build({ concern: "love", depth: "deep", base: new Date(2026, 11, 13), timingExtra: false }).timing.map((l) => l.label), ["2027년", "2028년"]);
+  assert.deepEqual(build({ concern: "work", depth: "timing", base: new Date(2026, 11, 13) }).timing.map((l) => l.label), ["2027년", "2028년"]);
+  assert.deepEqual(build({ concern: "love", depth: "deep", base: new Date(2026, 5, 1), timingExtra: false }).timing.map((l) => l.label), ["2026년", "2027년"]);
+  assert.deepEqual(build({ concern: "love", depth: "deep", base: new Date(2027, 0, 10), timingExtra: false }).timing.map((l) => l.label), ["2027년", "2028년"]);
 });
 
 test("year_month_lines_cover_shown_year_in_december", () => {

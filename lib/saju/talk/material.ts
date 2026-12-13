@@ -295,10 +295,12 @@ export function buildTalkMaterial(i: {
   const { saju, depth, base, birthYear } = i;
   const partner = i.concern === "partner" ? i.partner : null;
   const concern: SajuTalkConcern = i.concern === "partner" && !partner ? "love" : i.concern;
-  // 올해·내년 칸은 칸에 보인 연도로 — 12월·1월엔 '2027년 흐름'(sajuYearTitle)이라 만든 해가 아니라 파는 최신 판의 해
-  const Y = concern === "year" ? latestOnSaleYear(base) : kstYearMonth(base).year;
-  // 달별도 같다 — 12월에 '2027년 흐름'이면 2027년 1~12월(만든 달부터가 아니라). 그 밖엔 만든 달부터 12달
-  const yearMonthBase = concern === "year" && Y > kstYearMonth(base).year ? new Date(Y, 0, 15) : base;
+  // 연도 흐름의 첫해 — 12월엔 남은 날이 얼마 없어 다음 해부터 본다(전 칸 공통, 운영자 12-13). 올해·내년 칸 이름(sajuYearTitle '2027년 흐름')과 같은 규칙.
+  // 남은 12월은 이번 달 기운(월건)이 따로 들어간다. 그 밖의 달은 만든 해
+  const createdYear = kstYearMonth(base).year;
+  const Y = latestOnSaleYear(base);
+  // 달별 — 올해·내년 칸은 12월이면 그 해 1~12월. 다른 칸은 만든 달부터 12달(이미 다음 해를 덮는다)
+  const yearMonthBase = concern === "year" && Y > createdYear ? new Date(Y, 0, 15) : base;
   const love = concern === "love";
   const cited: PillarKey[] = [];
 
@@ -349,7 +351,7 @@ export function buildTalkMaterial(i: {
       deepTitle = "두 사람 3년";
       deep = pairYearLines(saju, partner, birthYear, [Y, Y + 1, Y + 2]);
     } else if (concern === "work") {
-      const age = Y - birthYear;
+      const age = createdYear - birthYear;
       deep = i.daeun ? daeunLines(saju, i.daeun, age) : [];
       deepTitle = deep.length ? "10년 흐름" : null;
     } else if (concern === "year") {
