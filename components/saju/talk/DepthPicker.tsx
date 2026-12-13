@@ -1,10 +1,19 @@
 "use client";
 
-// 사주톡 깊이 고르기 — 세 줄(가볍게 · 시기까지 · 깊게). 이름은 고민 칸마다 다르게(설계 §6), 가격은 SAJU_TALK_PRICE.
+// 사주톡 풀이 깊이 고르기 — 타로 리딩 방법 카드(SpreadPicker)와 같은 모양(사주톡 타로 흐름 12-13).
+// 작은 기둥 2·3·4개 · 이름(고민 칸마다 다름, 설계 §6) · 별 · 분량 줄 · 한 줄 설명. 처음엔 아무것도 안 고른 상태.
 import Icon from "@/components/common/Icon";
-import { SAJU_TALK_PRICE, depthLabel, type SajuTalkConcern, type SajuTalkDepth } from "@/lib/saju/talk/types";
+import {
+  SAJU_TALK_PRICE,
+  depthDesc,
+  depthLabel,
+  talkAmountLine,
+  type SajuTalkConcern,
+  type SajuTalkDepth,
+} from "@/lib/saju/talk/types";
 
 const DEPTHS: SajuTalkDepth[] = ["light", "timing", "deep"];
+const PILLARS: Record<SajuTalkDepth, number> = { light: 2, timing: 3, deep: 4 };
 
 export default function DepthPicker({
   concern,
@@ -13,14 +22,15 @@ export default function DepthPicker({
   disabled,
 }: {
   concern: SajuTalkConcern;
-  value: SajuTalkDepth;
+  value: SajuTalkDepth | null;
   onChange: (d: SajuTalkDepth) => void;
   disabled?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label="얼마나 깊이 볼까" className="flex flex-col gap-2">
+    <div role="radiogroup" aria-label="풀이 깊이 고르기" className="flex flex-col gap-2.5">
       {DEPTHS.map((d) => {
         const on = value === d;
+        const n = PILLARS[d];
         return (
           <button
             key={d}
@@ -29,15 +39,33 @@ export default function DepthPicker({
             aria-checked={on}
             disabled={disabled}
             onClick={() => onChange(d)}
-            className={`card p-3.5 flex items-center justify-between gap-3 text-left transition disabled:opacity-60 ${
-              on ? "outline-2 outline-accent -outline-offset-2" : ""
+            className={`card flex items-center gap-3.5 text-left transition-all disabled:opacity-60 ${
+              on ? "border-2 border-accent ring-3 ring-accent/15" : "border border-lilac-soft"
             }`}
           >
-            <span className="text-14 font-bold text-eye-purple">{depthLabel(concern, d)}</span>
-            <span className="shrink-0 text-13 font-bold text-eye-purple tabular-nums">
-              <Icon name="star" size={14} className="inline align-[-2px] mr-0.5" />
-              {SAJU_TALK_PRICE[d]}
-            </span>
+            {/* 작은 기둥 — 타로 카드 미니어처와 같은 밤보라 + 금테 */}
+            <div className="flex flex-shrink-0 items-center -space-x-2 w-[58px] justify-center" aria-hidden>
+              {Array.from({ length: n }).map((_, i) => (
+                <div
+                  key={i}
+                  className="w-[18px] h-[34px] rounded-md bg-night border border-gold ring-1 ring-white flex flex-col items-center justify-center gap-1"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-gold/80" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-gold/50" />
+                </div>
+              ))}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mb-1">
+                <span className="text-15 font-extrabold text-eye-purple whitespace-nowrap">{depthLabel(concern, d)}</span>
+                <span className="text-11 font-bold text-text-light whitespace-nowrap">
+                  <Icon name="star" size={14} className="inline align-[-2px] mr-0.5" />
+                  {SAJU_TALK_PRICE[d]}별
+                </span>
+              </div>
+              <p className="text-11 font-medium text-eye-purple/85 mb-1">{talkAmountLine(d)}</p>
+              <p className="text-12 text-text-light leading-snug">{depthDesc(concern, d)}</p>
+            </div>
           </button>
         );
       })}

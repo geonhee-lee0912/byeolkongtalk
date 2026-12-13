@@ -53,11 +53,11 @@ export function depthLabel(c: SajuTalkConcern, d: SajuTalkDepth): string {
 
 /** 풀이 고르기 깊이 카드의 한 줄 설명 — 이름(depthLabel)이 '무엇'이면 이건 '무엇을 보는지'(타로 스프레드 카드 설명줄과 같은 자리) */
 const DEPTH_DESC: Record<SajuTalkConcern, Record<SajuTalkDepth, string>> = {
-  love: { light: "나와 잘 맞는 사람, 내 연애의 결", timing: "인연이 들어오는 해와 달까지", deep: "배우자상과 앞으로의 시기 달력" },
-  partner: { light: "두 사람이 잘 맞는 점, 부딪히는 점", timing: "다시 가까워질 때까지", deep: "두 사람 궁합과 앞으로 3년" },
-  work: { light: "나에게 맞는 일과 일하는 방식", timing: "올해·내년, 움직이기 좋은 때", deep: "앞으로 10년 일의 흐름" },
+  love: { light: "나와 잘 맞는 사람, 내가 사랑하는 방식", timing: "인연이 들어오는 해와 달을 짚어 줘", deep: "어떤 사람과 언제 — 앞으로의 달력까지" },
+  partner: { light: "잘 맞는 점, 부딪히는 점", timing: "다시 가까워질 해와 달을 짚어 줘", deep: "두 사람 궁합과 앞으로 3년의 흐름" },
+  work: { light: "내 강점과 잘 맞는 일하는 방식", timing: "이직·시험, 언제가 좋은지 달까지", deep: "대운으로 보는 일의 큰 그림" },
   year: { light: "한 해의 큰 흐름과 조심할 것", timing: "달마다 짚어 보는 한 해", deep: "달별 흐름에 앞으로 3년까지" },
-  free: { light: "고민에 맞춰 가볍게", timing: "고민에 시기까지 더해서", deep: "고민을 깊고 길게" },
+  free: { light: "고민에 맞춰 짧고 가볍게", timing: "고민에 시기까지 더해서", deep: "고민을 깊고 길게" },
 };
 export function depthDesc(c: SajuTalkConcern, d: SajuTalkDepth): string {
   return DEPTH_DESC[c][d];
