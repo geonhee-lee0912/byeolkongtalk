@@ -140,6 +140,22 @@ export default function PartnerPicker({
           );
         })}
 
+      {/* '생일 몰라'는 저장된 사람 바로 아래 — 새로 넣기보다 먼저 보이게, 높이도 사람 줄과 같게(운영자 12-13).
+          저장된 사람이 없어 넣기 칸이 열려 있어도 늘 보인다 */}
+      <button
+        type="button"
+        role="radio"
+        aria-checked={unknownOn}
+        disabled={disabled}
+        onClick={() => onChange(null)}
+        className={`card p-3 min-h-[4.25rem] flex items-center gap-3 text-13 font-bold text-eye-purple text-left transition disabled:opacity-60 ${
+          unknownOn ? "outline-2 outline-accent -outline-offset-2" : ""
+        }`}
+      >
+        <span className="flex-1 min-w-0">그 사람 생일은 몰라 — 내 사주로만 볼게</span>
+        <RadioDot on={unknownOn} />
+      </button>
+
       {adding ? (
         <div className="card p-3">
           <ProfileForm mode="acquaintance" submitLabel="이 사람으로 하기" loading={saving} onSubmit={handleNew} />
@@ -160,20 +176,6 @@ export default function PartnerPicker({
           + 새로 넣기
         </button>
       )}
-
-      <button
-        type="button"
-        role="radio"
-        aria-checked={unknownOn}
-        disabled={disabled}
-        onClick={() => onChange(null)}
-        className={`card p-3 flex items-center gap-3 text-13 font-bold text-eye-purple text-left transition disabled:opacity-60 ${
-          unknownOn ? "outline-2 outline-accent -outline-offset-2" : ""
-        }`}
-      >
-        <span className="flex-1 min-w-0">그 사람 생일은 몰라 — 내 사주로만 볼게</span>
-        <RadioDot on={unknownOn} />
-      </button>
     </div>
   );
 }
