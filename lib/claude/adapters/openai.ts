@@ -72,6 +72,28 @@ export function openaiResponseFormat(
   };
 }
 
+/**
+ * 시스템 메시지 → 내용 블록 둘: [정적 + 캐시 지점] [구분선 + 동적].
+ *
+ * 🔴 왜 블록을 나누나 — GPT-5.6 이후 OpenAI 캐시는 "앞부분이 같으면 적중"이 아니라 정해진 지점
+ *    (마지막 손님 말 끝 · 맨 앞 시스템 메시지 묶음 끝 · 명시 지점)까지 통째로 같아야 맞는다.
+ *    정적+동적을 문자열 하나로 합치면 동적이 턴마다 바뀌어 어느 지점도 같지 않다 → 운영 타로톡은
+ *    기록 시작(2026-09-28 주)부터 캐시 읽기 0, 입력 전부가 캐시 쓰기(1.25배)로 청구됐다.
+ *    정적 블록 끝에 명시 지점을 달면 동적이 달라도 정적 부분은 캐시 읽기(0.1배)가 된다
+ *    (2026-12-13 실호출: 동적만 다른 두 요청에서 읽기 6,244).
+ * 🔴 모델이 보는 글은 예전과 같다 — 구분선을 둘째 블록 앞에 둬서 이어 붙이면 예전 문자열 그대로다.
+ *    동적 블록을 손님 말 뒤로 옮기면 대화 기록까지 캐시되지만, 턴 지시 위치가 바뀌어 화법이 달라질 수
+ *    있어 운영자가 고르지 않았다(같은 날) — 순서를 바꾸지 말 것.
+ * ⚠️ `prompt_cache_breakpoint` 는 openai SDK 타입에 아직 없다 — 그래서 호출부에서 캐스팅한다.
+ */
+export function openaiSystemContent(systemStatic: string, systemDynamic: string) {
+  const blocks: { type: "text"; text: string; prompt_cache_breakpoint?: { mode: "explicit" } }[] = [
+    { type: "text", text: systemStatic, prompt_cache_breakpoint: { mode: "explicit" } },
+  ];
+  if (systemDynamic) blocks.push({ type: "text", text: `\n\n---\n\n${systemDynamic}` });
+  return blocks;
+}
+
 export const openaiAdapter: ProviderAdapter = {
   async *stream({
     systemStatic,
@@ -81,9 +103,8 @@ export const openaiAdapter: ProviderAdapter = {
     model,
     responseFormat,
   }: AdapterStreamArgs) {
-    // OpenAI 는 anthropic 식 cache_control 마킹이 없다(자동 프리픽스 캐시) → 정적+동적 블록을
-    // 하나의 system 메시지로 합친다. QA 단계엔 캐시 정책 무영향.
-    const system = systemDynamic ? `${systemStatic}\n\n---\n\n${systemDynamic}` : systemStatic;
+    // 정적·동적을 한 system 메시지의 내용 블록 둘로 — 정적 끝에 캐시 지점(openaiSystemContent 주석).
+    const system = openaiSystemContent(systemStatic, systemDynamic) as OpenAI.Chat.ChatCompletionContentPartText[];
     const stream = await client().chat.completions.create({
       model,
       // ⚠️ GPT-5(o-series 계열)는 max_tokens(deprecated)를 미지원 → max_completion_tokens 사용.
