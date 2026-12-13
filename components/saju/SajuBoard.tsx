@@ -83,7 +83,7 @@ export default function SajuBoard({
               onNight ? "border-white/25 bg-night text-white/45" : "border-lilac-mid bg-lilac-soft/30 text-text-light"
             }`;
             return (
-              <div key={key} className={`flex flex-col${hl4 ? " opacity-60" : ""}`}>
+              <div key={key} className={`flex flex-col${hl4 ? " opacity-40" : ""}`}>
                 <div className={`text-11 text-center mb-1.5 ${onNight ? "text-white/70" : "text-text-light"}`}>{label}</div>
                 <div className={`rounded-t-xl ${cell}`}>
                   <div className={`${compact ? "text-22" : "text-28"} font-bold leading-none font-sans`}>?</div>
@@ -107,11 +107,16 @@ export default function SajuBoard({
             <div
               key={key}
               className={`flex flex-col transition-opacity${reveal ? " animate-pillar-reveal" : ""}${
-                hl4 === key ? " rounded-xl ring-2 ring-gold ring-offset-2 ring-offset-cream" : hl4 ? " opacity-60" : ""
+                // 짚은 기둥 — 이름을 보라 알약으로, 나머지는 흐리게(운영자 12-13 A안. 금테 링은 뺐다)
+                hl4 && hl4 !== key ? " opacity-40" : ""
               }`}
               style={reveal ? { animationDelay: `${REVEAL_ORDER[key] * 450}ms` } : undefined}
             >
-              <div className={`text-11 text-center mb-1.5 ${onNight ? "text-white/70" : "text-text-light"}`}>
+              <div
+                className={`text-11 text-center mb-1.5 ${
+                  hl4 === key ? "rounded-full bg-accent text-white font-bold" : onNight ? "text-white/70" : "text-text-light"
+                }`}
+              >
                 {label}
                 {isDayMaster && (
                   <span className="ml-1 text-gold font-bold"><Icon name="rate_on" size={16} /></span>

@@ -129,10 +129,10 @@ export default function MyPage() {
   const self = profiles.find((p) => p.isPrimary) ?? null;
   const acquaintanceCount = profiles.filter((p) => !p.isPrimary).length;
 
-  // 마이 보관함 요약 카드용 종목별 개수. 요약 카드는 타로·사주 두 칸만 보여 준다 —
+  // 마이 보관함 요약 카드용 종목별 개수. 요약 카드는 고민 상담·사주 운세 두 칸만 보여 준다 —
   // sim·relationship 칸은 우리 사이·연애 시뮬 서비스 종료로 뺐다(2026-11-21). 타입 모양만 맞춘다.
   const counts: Record<ReadingCategory, number> = {
-    tarot: 0,
+    consult: 0,
     fortune: 0,
     sim: 0,
     relationship: 0,
