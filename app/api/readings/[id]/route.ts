@@ -8,6 +8,7 @@ import { tarotEndState, reopenOptions } from "@/lib/tarot/reopen";
 import { conversationsClearedAt, isConversationDeleted } from "@/lib/consent/conversations";
 import { CONVERSATION_DELETED_STATUS } from "@/lib/consent/client";
 import { logError } from "@/lib/logger";
+import { readingMaterial } from "@/lib/saju/talk/reading-material";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export async function GET(
   const { data: reading, error } = await supabase
     .from("readings")
     .select(
-      "id, user_id, profile_id, question, saju_data, consultation_type, spread_type, spread_category, emotion_tag, drawn_cards, stars_spent, has_sensitive, next_reco, created_at, relationship_id, extra_turns, clarifier_count"
+      "id, user_id, profile_id, question, saju_data, saju_product, consultation_type, spread_type, spread_category, emotion_tag, drawn_cards, stars_spent, has_sensitive, next_reco, created_at, relationship_id, extra_turns, clarifier_count"
     )
     .eq("id", id)
     .maybeSingle();
@@ -75,6 +76,14 @@ export async function GET(
     .eq("id", reading.profile_id)
     .maybeSingle();
 
+  // 사주톡 — 별콩이가 [PILLAR:키] 로 밝힐 수 있는 기둥 목록(채팅 라우트와 같은 재료 계산). 사주톡이 아니면 null
+  const talkPillarKeys = readingMaterial({
+    saju_data: reading.saju_data,
+    saju_product: reading.saju_product as string | null,
+    created_at: reading.created_at as string,
+    clarifier_count: (reading.clarifier_count ?? 0) as number,
+  })?.pillarKeys ?? null;
+
   return NextResponse.json({
     reading: {
       id: reading.id,
@@ -90,6 +99,8 @@ export async function GET(
       nextReco: reading.next_reco ?? null,
       createdAt: reading.created_at,
       relationshipId: reading.relationship_id ?? null,
+      sajuProduct: (reading.saju_product as string | null) ?? null,
+      talkPillarKeys,
     },
     profile,
     messages: messages ?? [],

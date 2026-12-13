@@ -28,17 +28,15 @@ import {
   resolveSensitive,
   recordSensitiveAlert,
 } from "@/lib/sensitive";
-import type { DaeunPillar, SajuResult, TemporalLuck } from "@/lib/saju/calc";
+import type { SajuResult } from "@/lib/saju/calc";
 import { isSajuProduct } from "@/lib/saju/products";
 import {
   SAJU_TIMING_REQUEST_TEXT,
   depthFromProduct,
   isTalkConcern,
   talkThresholds,
-  type SajuTalkConcern,
 } from "@/lib/saju/talk/types";
-import type { SajuTalkVisit } from "@/lib/saju/talk/visit";
-import { buildTalkMaterial } from "@/lib/saju/talk/material";
+import { readingMaterial, type TalkSajuData } from "@/lib/saju/talk/reading-material";
 import { isTimingOfferCandidate, timingOfferedBefore } from "@/lib/saju/talk/offer";
 import type { SajuTalkPromptInput } from "@/lib/saju/talk/prompt";
 import { SELF_PROMPT_NAME, promptLabel, promptNameFor } from "@/lib/fortune/prompt-name";
@@ -61,14 +59,6 @@ interface ChatBody {
   /** "대화 마무리" 버튼 — 이번 턴 그레이스풀 종료([END]) 강제 */
   forceEnd?: boolean;
 }
-
-/** 사주톡 시작 라우트(app/api/consultations/saju/start)가 저장하는 saju_data 모양 */
-type TalkSajuData = SajuResult & {
-  temporal?: TemporalLuck;
-  daeun?: DaeunPillar[];
-  partner?: { saju: SajuResult; name: string; profileId: string | null };
-  talk?: { concern: SajuTalkConcern; birthYear: number; visit: SajuTalkVisit };
-};
 
 const MAX_MESSAGES = 60; // 임시 상향. 클라가 최근 40개만 전송(slice)하므로 방어 여유. 구 30은 15왕복에서 대화가 영구 차단되던 값.
 const MAX_MESSAGE_LEN = 8000;
@@ -268,7 +258,7 @@ export async function POST(request: NextRequest) {
   // 사주톡 — 재료는 상담 생성일(KST) 기준으로 매 턴 다시 계산(결정적). 시기 더 짚기를 샀으면 한 단계 위 시기 재료
   let talk: SajuTalkPromptInput | undefined;
   if (talkDepth && sajuData.talk) {
-    const { concern, birthYear, visit } = sajuData.talk;
+    const { concern, visit } = sajuData.talk;
     const clarifierCount = (reading.clarifier_count ?? 0) as number;
     const isFirstTurn = assistantTurnsSoFar === 0;
     // 다른 사람 사주면 그 사람 이름으로(프로필이 지워졌으면 '이 사람') — 본인은 "너"
@@ -288,16 +278,13 @@ export async function POST(request: NextRequest) {
       concern,
       depth: talkDepth,
       visit,
-      material: buildTalkMaterial({
-        saju: sajuData,
-        partner: sajuData.partner?.saju ?? null,
-        concern,
-        depth: talkDepth,
-        timingExtra: clarifierCount >= 1,
-        base: new Date(reading.created_at as string),
-        birthYear,
-        daeun: sajuData.daeun ?? null,
-      }),
+      // 비어 있을 수 없다 — 위에서 talk 정보를 확인했다. 계산은 조회 라우트와 같은 헬퍼 한 곳
+      material: readingMaterial({
+        saju_data: sajuData,
+        saju_product: reading.saju_product as string | null,
+        created_at: reading.created_at as string,
+        clarifier_count: clarifierCount,
+      })!,
       names: { self: selfName, partner: sajuData.partner?.name },
       // 첫 풀이 턴의 사용자 말은 고민 본문이라 후보로 보지 않는다(타로와 같음). 마무리 버튼 턴도 제외
       timingOfferCandidate:
