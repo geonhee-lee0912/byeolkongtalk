@@ -103,3 +103,19 @@ test("depth_names_for_other_subject", () => {
     }
   }
 });
+
+// 깊이 칸 그림 — 고민·깊이마다 기존 운세 그림 하나(운영자 12-13). 'year' = 그때 파는 연도 판 그림
+test("depth_icons_exist", async () => {
+  const { depthIcon } = await import("./types.ts");
+  const { existsSync } = await import("node:fs");
+  for (const c of ["love", "partner", "work", "year", "free"] as const) {
+    const keys = (["light", "timing", "deep"] as const).map((d) => depthIcon(c, d));
+    assert.equal(new Set(keys).size, 3, `${c}: 세 칸 그림이 서로 달라야`);
+    for (const k of keys) {
+      if (k === "year") continue;
+      assert.ok(existsSync(new URL(`../../../public/icons/fortune/${k}.webp`, import.meta.url)), `${c}: ${k}.webp`);
+    }
+  }
+  assert.equal(depthIcon("work", "light"), "talent_path");
+  assert.equal(depthIcon("year", "light"), "year");
+});
