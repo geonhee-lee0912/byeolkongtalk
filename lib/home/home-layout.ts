@@ -3,6 +3,7 @@ import type { SajuTalkConcern } from "@/lib/saju/talk/types";
 import { sajuYearTitle } from "@/lib/saju/talk/entry";
 
 // 고민 상담 탭 배치(설계 2026-12-12-고민-상담-탭-사주톡 §2) — 타로 묶음 · 사주 묶음, 각각 긴 줄 3 + 나란히 2.
+// 나란히 칸도 그림·설명을 단 상품 칸(12-13 운영자 C1안) — 설명은 360 폭에서도 한 줄에 들어가게 두 낱말.
 export interface HomeTarotItem {
   tag: EmotionTag;
   title: string;
@@ -20,16 +21,16 @@ export const HOME_TAROT_ITEMS: HomeTarotItem[] = [
   { tag: "재회할 수 있을까", title: "재회할 수 있을까", desc: "다시 이어질지 · 연락 올지", size: "long" },
   { tag: "걔 속마음이 궁금해", title: "걔 속마음이 궁금해", desc: "그 사람의 진짜 마음 · 연락 타이밍", size: "long" },
   { tag: "썸, 이 관계 어떻게 될까", title: "짝사랑·썸, 이어질까", desc: "날 좋아할까 · 다가가도 될지", size: "long" },
-  { tag: "요즘 우리, 예전 같지 않아", title: "요즘 우리", desc: null, size: "half" },
-  { tag: "그냥 별콩이한테 털어놓고 싶어", title: "직접 쓸게", desc: null, size: "half" },
+  { tag: "요즘 우리, 예전 같지 않아", title: "요즘 우리", desc: "권태기 · 다툼", size: "half" },
+  { tag: "그냥 별콩이한테 털어놓고 싶어", title: "직접 쓸게", desc: "어떤 고민이든", size: "half" },
 ];
 
 export const HOME_SAJU_ITEMS: HomeSajuItem[] = [
   { concern: "love", title: "나 언제, 어떤 사람 만나?", desc: "연애 언제 할까 · 결혼 · 배우자상", size: "long" },
   { concern: "partner", title: "그 사람이랑 나, 어떻게 될까", desc: "궁합 · 재회 · 두 사람 사주로", size: "long" },
   { concern: "work", title: "일·진로·시험", desc: "붙을지 · 옮길지 · 언제가 좋을지", size: "long" },
-  { concern: "year", title: "올해·내년 흐름", desc: null, size: "half" },
-  { concern: "free", title: "직접 쓸게", desc: null, size: "half" },
+  { concern: "year", title: "올해·내년 흐름", desc: "한 해 · 달별", size: "half" },
+  { concern: "free", title: "직접 쓸게", desc: "어떤 고민이든", size: "half" },
 ];
 
 /** '올해·내년 흐름' 칸의 화면 이름 — 12·1월(KST)엔 연도로. 구현은 입구 화면과 같은 한 곳(sajuYearTitle) */
