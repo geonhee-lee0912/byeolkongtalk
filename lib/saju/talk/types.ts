@@ -1,6 +1,6 @@
 // 사주톡 기본 정의 — 깊이·고민 칸·가격. 이후 모든 사주톡 모듈이 여기서 가져간다.
 import { WRAP_THRESHOLDS, type WrapThresholds } from "../../tarot/constants.ts";
-import { firstAnswerRange } from "../../tarot/spread-facts.ts";
+import { firstAnswerRange, spreadAmountLine } from "../../tarot/spread-facts.ts";
 
 export type SajuTalkConcern = "love" | "partner" | "work" | "year" | "free";
 export type SajuTalkDepth = "light" | "timing" | "deep";
@@ -49,6 +49,23 @@ const DEPTH_LABEL: Record<SajuTalkConcern, Record<SajuTalkDepth, string>> = {
 };
 export function depthLabel(c: SajuTalkConcern, d: SajuTalkDepth): string {
   return DEPTH_LABEL[c][d];
+}
+
+/** 풀이 고르기 깊이 카드의 한 줄 설명 — 이름(depthLabel)이 '무엇'이면 이건 '무엇을 보는지'(타로 스프레드 카드 설명줄과 같은 자리) */
+const DEPTH_DESC: Record<SajuTalkConcern, Record<SajuTalkDepth, string>> = {
+  love: { light: "나와 잘 맞는 사람, 내 연애의 결", timing: "인연이 들어오는 해와 달까지", deep: "배우자상과 앞으로의 시기 달력" },
+  partner: { light: "두 사람이 잘 맞는 점, 부딪히는 점", timing: "다시 가까워질 때까지", deep: "두 사람 궁합과 앞으로 3년" },
+  work: { light: "나에게 맞는 일과 일하는 방식", timing: "올해·내년, 움직이기 좋은 때", deep: "앞으로 10년 일의 흐름" },
+  year: { light: "한 해의 큰 흐름과 조심할 것", timing: "달마다 짚어 보는 한 해", deep: "달별 흐름에 앞으로 3년까지" },
+  free: { light: "고민에 맞춰 가볍게", timing: "고민에 시기까지 더해서", deep: "고민을 깊고 길게" },
+};
+export function depthDesc(c: SajuTalkConcern, d: SajuTalkDepth): string {
+  return DEPTH_DESC[c][d];
+}
+
+/** 깊이 카드의 분량 줄("첫 풀이 ~N자 · 질문 N번 이상") — 대화 길이 기준이 같은 타로 배열의 말 그대로 */
+export function talkAmountLine(d: SajuTalkDepth): string {
+  return spreadAmountLine(d === "light" ? "two_card" : d === "timing" ? "three_card" : "relationship_5");
 }
 
 /** 대화 길이 = 같은 가격 타로 배열(2장·3장·5장 관계)의 기준 */

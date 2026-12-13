@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { EMOTION_OPTIONS, EMOTION_GRADIENTS, type EmotionOption, type EmotionTag } from "@/lib/emotions";
-import type { FortuneType } from "@/lib/fortune/types";
 import type { SajuTalkConcern } from "@/lib/saju/talk/types";
 import { HOME_SAJU_ITEMS, HOME_TAROT_ITEMS, homeSajuYearTitle } from "@/lib/home/home-layout";
 import { FortuneIcon } from "@/components/fortune/FortuneIcon";
@@ -10,14 +9,6 @@ import { latestOnSaleYear } from "@/lib/fortune/yearly";
 export type HomeSection = "tarot" | "saju";
 
 const byTag = (tag: EmotionTag): EmotionOption => EMOTION_OPTIONS.find((o) => o.tag === tag)!;
-
-/** 사주 칸 그림 — 사주 상품 아이콘을 빌려 쓴다. 올해·내년 칸은 연도 판 그림이라 따로(마운트 뒤 연도로) */
-const SAJU_ICON: Partial<Record<SajuTalkConcern, FortuneType>> = {
-  love: "love_self",
-  partner: "compat",
-  work: "career_timing",
-  free: "nature_self",
-};
 
 /** 묶음 제목 — 앞 그림은 상품 그림을 빌려 쓴다(이모지 대신, 12-13 운영자) */
 function Title({ children, icon, tag }: { children: string; icon: string; tag?: string }) {
@@ -137,7 +128,7 @@ export default function HomeFeed({
             onClick={() => onSelectSaju(item.concern)}
             icon={
               <div className="w-12 h-12 rounded-xl bg-lilac-soft flex items-center justify-center flex-shrink-0 overflow-hidden">
-                <FortuneIcon type={SAJU_ICON[item.concern] ?? null} size={40} />
+                <FortuneIcon type={item.icon} size={40} />
               </div>
             }
           />
@@ -156,7 +147,7 @@ export default function HomeFeed({
                   // 연도 판 그림 — 마운트 전엔 비워 둔다(빌드 때 연도와 지금 연도가 다를 수 있다)
                   yearArt != null && <FortuneIcon type="saju_2027" year={yearArt} size={30} />
                 ) : (
-                  <FortuneIcon type={SAJU_ICON[item.concern] ?? null} size={30} />
+                  <FortuneIcon type={item.icon} size={30} />
                 )}
               </div>
             }

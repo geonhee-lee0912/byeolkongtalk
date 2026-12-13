@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOME_TAROT_ITEMS, HOME_SAJU_ITEMS, homeSajuYearTitle } from "./home-layout";
+import { HOME_TAROT_ITEMS, HOME_SAJU_ITEMS, homeSajuItem, homeSajuYearTitle } from "./home-layout";
 
 test("tarot_items_order_and_copy", () => {
   assert.deepEqual(
@@ -32,4 +32,13 @@ test("year_title_by_season", () => {
   assert.equal(homeSajuYearTitle(new Date("2026-11-30T15:00:00Z")), "2027년 흐름");
   assert.equal(homeSajuYearTitle(new Date("2027-01-31T15:00:00Z")), "올해·내년 흐름");
   assert.equal(homeSajuYearTitle(new Date("2026-06-15T00:00:00Z")), "올해·내년 흐름");
+});
+
+// 사주 칸 그림 — 홈·사주 고민 적기·결과가 같이 쓴다. year 는 연도 판 그림이라 null(화면이 연도로 고른다)
+test("saju_item_icons_and_lookup", () => {
+  assert.deepEqual(
+    HOME_SAJU_ITEMS.map((i) => [i.concern, i.icon]),
+    [["love", "love_self"], ["partner", "compat"], ["work", "career_timing"], ["year", null], ["free", "nature_self"]],
+  );
+  assert.equal(homeSajuItem("partner").title, "그 사람이랑 나, 어떻게 될까");
 });
