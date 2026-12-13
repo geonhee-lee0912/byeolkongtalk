@@ -6,15 +6,25 @@ import Link from "next/link";
 import Image from "next/image";
 import SajuBoard from "@/components/saju/SajuBoard";
 import EmphasisText from "@/components/common/EmphasisText";
-import ChatBubble from "@/components/saju/ChatBubble";
+import ChatBubble from "@/components/tarot/ChatBubble";
+import ConcernQuote from "@/components/tarot/ConcernQuote";
+import NightPanel from "@/components/consult/NightPanel";
+import { SajuConcernIcon, sajuConcernTitle } from "@/components/saju/talk/SajuConcernCard";
+import Sheet from "@/components/common/Sheet";
+import OverlayCloseButton from "@/components/common/OverlayCloseButton";
+import { parseIntoBubbles } from "@/lib/tarot/bubbles";
+import { replayMessages } from "@/lib/tarot/replay";
+import { homeSajuItem } from "@/lib/home/home-layout";
+import { latestOnSaleYear } from "@/lib/fortune/yearly";
+import { trackUiEvent } from "@/lib/analytics/ui-events";
 import ResultUpsell from "@/components/upsell/ResultUpsell";
 import RevisitSheet from "@/components/push/RevisitSheet";
 import SurveyResultCard from "@/components/survey/SurveyResultCard";
 import { extractClosingLine } from "@/lib/saju/closing";
 import { stripRecoMarkers } from "@/lib/reco-utils";
 import { stripPillarMarkers } from "@/lib/saju/talk/pillar-marker";
-import { depthFromProduct, concernFromTag } from "@/lib/saju/talk/types";
-import { SAJU_CONCERN_KEY } from "@/lib/saju/talk/entry";
+import { SAJU_TALK_PRICE, depthFromProduct, depthLabel, concernFromTag } from "@/lib/saju/talk/types";
+import { SAJU_CONCERN_KEY, saveSajuTalkDraft } from "@/lib/saju/talk/entry";
 import type { SajuResult } from "@/lib/saju/calc";
 import Icon from "@/components/common/Icon";
 import ShareClosedScreen from "@/components/common/ShareClosedScreen";
@@ -40,7 +50,7 @@ interface FetchData {
   reading: {
     id: string;
     question: string;
-    sajuData: SajuResult;
+    sajuData: SajuResult & { partner?: { saju: SajuResult; name: string } };
     starsSpent: number;
     hasSensitive: boolean;
     createdAt: string;
@@ -143,10 +153,10 @@ function ResultPageInner() {
   }));
   const closingLine = extractClosingLine(messages);
   const saju = reading.sajuData;
-  // W3: [END] 없이 증발한(stale) 리딩 — "이어서 대화하기" 보조 버튼 노출용 (strip 전 원본에서 판정)
-  const ended = data.messages.some(
-    (m) => m.role === "assistant" && m.content.includes("[END]")
-  );
+  const partner = talkDepth ? (saju.partner ?? null) : null;
+  // 끊긴 대화의 '이어서 대화하기'는 뺐다 — 타로 결과와 같다(결과 화면에 오면 결과로 끝, 사주톡 타로 흐름 12-13).
+  // 끝나지 않은 상담은 보관함이 대화 화면으로 바로 보낸다
+  const createdAt = new Date(reading.createdAt);
 
   // 다시 볼 날(앱) — 타로 결과와 같은 자리: 한마디 카드 맨 아래, 한마디가 없으면 다시보기 아래 혼자(운영자 11-22).
   // 이 화면은 소유자만 불러온다
@@ -157,41 +167,42 @@ function ResultPageInner() {
   return (
     // selectable — 앱에서도 결과 본문은 복사할 수 있게(버튼·링크는 globals.css 가 다시 막는다)
     <main className="selectable flex flex-1 flex-col items-center py-10 w-full animate-fade-in">
-      <div className="w-full max-w-md mx-auto px-5 mb-5 flex items-center justify-between">
-        {sp.get("from") === "history" ? (
-          <button onClick={() => router.back()} className="web-only text-12 text-text-light">
-            ‹ 뒤로
-          </button>
-        ) : (
-          <Link href="/" className="web-only text-12 text-text-light">
-            ‹ 홈으로
-          </Link>
-        )}
-        {/* ml-auto — 앱에서 왼쪽(‹ 뒤로/홈으로, web-only)이 숨어도 날짜는 오른쪽에 */}
-        <div className="ml-auto text-11 text-text-light">
-          {new Date(reading.createdAt).toLocaleDateString("ko-KR")}
-        </div>
-      </div>
-
-      <div className="w-full max-w-md mx-auto px-5 mb-6 text-center">
-        <h1 className="font-display text-22 font-bold text-eye-purple">
-          별콩이와 나눈 풀이
-        </h1>
-      </div>
-
-      {/* 사주판 */}
-      <SajuBoard saju={saju} hideUnknownHour={!!talkDepth} />
-
-      {/* 고민 */}
-      <div className="w-full max-w-md mx-auto px-5 mt-6">
-        <div className="card">
-          <div className="text-11 font-bold text-text-light mb-1">
-            그날의 고민
+      {/* 맨 위 — 타로 결과와 같은 짜임: 큰 칸 그림 · 칸 이름 · 날짜·깊이 한 줄 · 그날의 고민(사주톡 타로 흐름 12-13).
+          칸이 없는 옛 사주 상담은 제목만 */}
+      <div className="w-full max-w-md mx-auto px-5 mb-6">
+        {talkConcern && (
+          <div className="flex justify-center mb-2">
+            <SajuConcernIcon concern={talkConcern} size={52} at={createdAt} />
           </div>
-          <p className="text-13 text-eye-purple leading-relaxed whitespace-pre-wrap">
-            {reading.question}
-          </p>
-        </div>
+        )}
+        <h1 className="font-display text-20 text-eye-purple text-center text-balance break-keep">
+          {talkConcern ? sajuConcernTitle(talkConcern, createdAt) : "별콩이와 나눈 풀이"}
+        </h1>
+        <p className="text-13 text-text-light text-center mt-1 mb-4">
+          {`${createdAt.getMonth() + 1}월 ${createdAt.getDate()}일`}
+          {talkConcern && talkDepth ? ` · ${depthLabel(talkConcern, talkDepth)}` : ""}
+        </p>
+        {reading.question && <ConcernQuote text={reading.question} />}
+      </div>
+
+      {/* 사주판 — 밤하늘 판(타로 결과의 카드 판 자리). 상대 고민이면 둘 */}
+      <div className="w-full max-w-md mx-auto px-5">
+        <NightPanel>
+          {partner ? (
+            <div className="flex flex-col gap-4">
+              <div>
+                <p className="text-11 font-bold text-white/70 text-center mb-2">나</p>
+                <SajuBoard saju={saju} compact hideUnknownHour onNight />
+              </div>
+              <div>
+                <p className="text-11 font-bold text-white/70 text-center mb-2">{partner.name}</p>
+                <SajuBoard saju={partner.saju} compact hideUnknownHour onNight />
+              </div>
+            </div>
+          ) : (
+            <SajuBoard saju={saju} compact hideUnknownHour={!!talkDepth} onNight />
+          )}
+        </NightPanel>
       </div>
 
       {/* 별콩이가 전하는 한마디 */}
@@ -218,64 +229,84 @@ function ResultPageInner() {
         </div>
       )}
 
-      {/* 대화 다시보기 */}
-      <div className="w-full max-w-md mx-auto px-5 mt-4">
-        <button
-          onClick={() => setShowHistory((v) => !v)}
-          className="btn btn-secondary btn-lg"
-        >
-          대화 전체 다시보기 <Icon name="chev_d" size={14} className={showHistory ? "rotate-180" : ""} />
+      {/* 대화 다시보기 — 가벼운 글자 버튼, 누르면 시트(타로 결과와 같다) */}
+      <div className="w-full max-w-md mx-auto px-5 mt-2">
+        <button type="button" onClick={() => setShowHistory(true)} className="btn btn-text btn-md w-full text-14 text-text-light">
+          대화 전체 다시보기 <Icon name="chev_r" size={14} />
         </button>
-        {showHistory && (
-          <div className="card mt-3">
-            {messages.map((m, i) => (
-              <ChatBubble
-                key={i}
-                role={m.role}
-                content={m.content}
-                isFirstInTurn={
-                  m.role === "assistant" &&
-                  (i === 0 || messages[i - 1].role !== "assistant")
-                }
-              />
-            ))}
-          </div>
-        )}
       </div>
-
-      {/* W3: 미완료(증발) 리딩 — 대화 복귀 경로 보존 */}
-      {!ended && (
-        <div className="w-full max-w-md mx-auto px-5 mt-3">
-          <Link
-            href={`/saju/reading?id=${reading.id}`}
-            className="btn btn-secondary btn-lg"
-          >
-            이어서 대화하기
-          </Link>
-        </div>
-      )}
-
-      {/* 사주톡 — 같은 고민 칸으로 다시 입구부터(고민 글은 새로 쓴다) */}
-      {talkConcern && (
-        <div className="w-full max-w-md mx-auto px-5 mt-3">
-          <button
-            type="button"
-            onClick={() => {
-              sessionStorage.setItem(SAJU_CONCERN_KEY, talkConcern);
-              router.push("/saju/concern");
-            }}
-            className="btn btn-primary btn-lg"
-          >
-            같은 고민으로 다시 보기
-          </button>
-        </div>
+      {showHistory && (
+        <Sheet
+          label="대화 다시보기"
+          onClose={() => setShowHistory(false)}
+          z={80}
+          panelClassName="bg-cream rounded-t-3xl sm:rounded-3xl h-[88vh] flex flex-col"
+        >
+          <div className="flex items-center px-5 pt-1 sm:pt-5 pb-3">
+            <p className="flex-1 font-display text-17 text-eye-purple">대화 다시보기</p>
+            <OverlayCloseButton
+              aria-label="닫기"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-text-light hover:bg-lilac-soft/50"
+            >
+              <Icon name="close" size={18} />
+            </OverlayCloseButton>
+          </div>
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
+            {/* 맨 앞 내 말이 그날의 고민과 같으면 뺀다(위 고민과 겹친다) */}
+            {replayMessages(messages, reading.question ?? "").map((m, i) =>
+              m.role === "user" ? (
+                <ChatBubble key={i} role="user" content={m.content} />
+              ) : (
+                <div key={i}>
+                  {parseIntoBubbles(m.content).map((b, bI) => (
+                    <ChatBubble
+                      key={`${i}-${bI}`}
+                      role="assistant"
+                      content={b.text}
+                      showAvatar={bI === 0}
+                      showName={bI === 0}
+                    />
+                  ))}
+                </div>
+              ),
+            )}
+          </div>
+        </Sheet>
       )}
 
       {/* 공유는 닫았다 — 공유 글에 손님 고민이 실렸다(운영자 12-11) */}
       {!closingLine && revisit(false)}
 
-      {/* ③ 무료 크로스셀 — 맨 아래 */}
-      <ResultUpsell variant="counsel" />
+      {/* 다음 — '이 고민으로 사주 다시 보기'를 추천 묶음 맨 위에(타로 결과의 '카드 다시 뽑기'와 같은 자리).
+          고민 글은 그대로 넘기고 풀이 고르기(②)부터. 칸이 없는 옛 사주 상담은 추천만 */}
+      <ResultUpsell
+        variant="counsel"
+        title="다음엔 뭐 볼래?"
+        lead={
+          talkConcern
+            ? {
+                href: "/saju/pick",
+                emoji: "",
+                fortuneType: homeSajuItem(talkConcern).icon ?? "saju_2027",
+                fortuneYear: homeSajuItem(talkConcern).icon ? undefined : latestOnSaleYear(new Date()),
+                label: "이 고민으로 사주 다시 보기",
+                tagline: "고민은 그대로, 풀이 깊이만 다시 골라",
+                badge: `별 ${SAJU_TALK_PRICE.light}부터`,
+                gradient: "#EFEAF6",
+                onClick: () => {
+                  trackUiEvent("result_cta_clicked", { readingId: reading.id, meta: { cta: "new", surface: "saju" } });
+                  sessionStorage.setItem(SAJU_CONCERN_KEY, talkConcern);
+                  saveSajuTalkDraft(sessionStorage, {
+                    concern: talkConcern,
+                    question: reading.question.slice(0, 500),
+                    depth: null,
+                    partnerProfileId: undefined,
+                  });
+                },
+              }
+            : undefined
+        }
+      />
 
       <SurveyResultCard />
     </main>
