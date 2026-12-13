@@ -18,6 +18,7 @@ export const state = {
   /** spendOk=false 일 때의 실패 사유 — insufficient 가 아니면 결과 불명 */
   spendReason: "insufficient" as string,
   dup: null as { id: string; starsSpent: number } | null,
+  dupSigs: [] as Record<string, unknown>[],
   inserted: [] as Row[],
   deleted: [] as string[],
   spends: [] as { amount: number; opts: Record<string, unknown> }[],
@@ -36,6 +37,7 @@ export function reset(): void {
   state.spendOk = true;
   state.spendReason = "insufficient";
   state.dup = null;
+  state.dupSigs = [];
   state.inserted = [];
   state.deleted = [];
   state.spends = [];
@@ -131,8 +133,9 @@ export async function spendStars(_userId: string, amount: number, opts: Record<s
 }
 
 // ── @/lib/reading-dedupe ──
-export async function findRecentDuplicateReading() {
+export async function findRecentDuplicateReading(_userId?: string, sig?: Record<string, unknown>) {
   state.calls.push("findRecentDuplicateReading");
+  if (sig) state.dupSigs.push(sig);
   return state.dup;
 }
 

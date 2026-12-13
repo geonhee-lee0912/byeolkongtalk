@@ -319,3 +319,15 @@ test("work_deep_stores_daeun", async () => {
     assert.equal("daeun" in (other.fakes.state.inserted[0].saju_data as object), false);
   }
 });
+
+test("duplicate_check_carries_partner", async () => {
+  const a = await setup();
+  await a.POST(post({ ...base, concern: "partner", partnerProfileId: "p2" }));
+  assert.equal(a.fakes.state.dupSigs[0].partnerProfileId, "p2");
+  const b = await setup();
+  await b.POST(post({ ...base, concern: "partner", partnerProfileId: null }));
+  assert.equal(b.fakes.state.dupSigs[0].partnerProfileId, null);
+  const c = await setup();
+  await c.POST(post(base));
+  assert.equal(c.fakes.state.dupSigs[0].partnerProfileId, null);
+});

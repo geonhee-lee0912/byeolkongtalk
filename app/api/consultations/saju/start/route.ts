@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
   // 중복 생성 방어 — 더블클릭·재시도. 잔액 검사보다 먼저: 값과 딱 맞던 잔액이 이미 차감된 뒤의 재시도도 기존 상담을 돌려준다
   const dup = await findRecentDuplicateReading(
     userId,
-    { emotionTag: talkEmotionTag(concern), question, sajuProduct: talkProduct(depth), profileId },
+    { emotionTag: talkEmotionTag(concern), question, sajuProduct: talkProduct(depth), profileId, partnerProfileId },
     ROUTE,
   );
   if (dup) {

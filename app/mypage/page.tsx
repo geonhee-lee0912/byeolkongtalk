@@ -13,6 +13,7 @@ import Dialog from "@/components/common/Dialog";
 import OverlayCloseButton from "@/components/common/OverlayCloseButton";
 import { readingCategory, type ReadingCategory } from "@/lib/readings/category";
 import { clearPendingDraw } from "@/lib/tarot/pending-draw";
+import { clearSajuTalkDraft } from "@/lib/saju/talk/entry";
 import { postToApp } from "@/lib/app-context";
 import { appSupportsPush } from "@/lib/app-push";
 import { useAppInfo } from "@/lib/use-app-info";
@@ -152,6 +153,8 @@ export default function MyPage() {
       localStorage.removeItem("byeolkong_user");
       localStorage.removeItem("byeolkong_token");
       sessionStorage.removeItem("byeolkong:auth-sync");
+      // 사주톡 충전 다녀오던 고민 글 — 같은 탭에서 다른 계정이 이어 보지 않게
+      clearSajuTalkDraft(sessionStorage);
       // 입구 반반 때 남은 진행 저장(고민 원문)도 지운다(공용 기기 — lib/tarot/pending-draw.ts)
       clearPendingDraw(localStorage);
     }
@@ -172,6 +175,7 @@ export default function MyPage() {
           localStorage.removeItem("byeolkong_token");
           // 입구 반반 때 남은 진행 저장(고민 원문)도 지운다(공용 기기 — lib/tarot/pending-draw.ts)
           clearPendingDraw(localStorage);
+          clearSajuTalkDraft(sessionStorage);
         }
         router.replace("/");
       } else {

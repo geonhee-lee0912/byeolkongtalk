@@ -207,3 +207,25 @@ test("format_structure", () => {
   assert.ok(pair.includes("하늘") && pair.includes("구름"));
   assert.ok(!pair.includes("{self}") && !pair.includes("{partner}"));
 });
+
+test("year_timing_has_month_lines_from_start", () => {
+  const m = build({ concern: "year", depth: "timing", timingExtra: false, base: new Date(2026, 5, 1) });
+  // 연 줄(시기 = 내년) + 달별 12줄 — 사지 않아도
+  assert.deepEqual(m.timing.slice(0, 2).map((l) => l.label), ["2026년", "2027년"]);
+  assert.equal(m.timing.filter((l) => /년 \d+월$/.test(l.label)).length, 12);
+  // 다른 고민은 그대로 — 사기 전엔 연 줄만
+  assert.deepEqual(build({ concern: "love", depth: "timing" }).timing.map((l) => l.label), ["2026년", "2027년"]);
+});
+
+test("year_uses_year_shown_on_card", () => {
+  const dec = build({ concern: "year", depth: "light", base: new Date(2026, 11, 13) });
+  assert.ok(dec.focus[0].label.startsWith("2027년"), dec.focus[0].label);
+  const jun = build({ concern: "year", depth: "light", base: new Date(2026, 5, 1) });
+  assert.ok(jun.focus[0].label.startsWith("2026년"), jun.focus[0].label);
+  const deep = build({ concern: "year", depth: "deep", base: new Date(2026, 11, 13) });
+  assert.deepEqual(deep.deep.slice(-3).map((l) => l.label), ["2027년", "2028년", "2029년"]);
+  const t = build({ concern: "year", depth: "timing", base: new Date(2026, 11, 13) });
+  assert.deepEqual(t.timing.slice(0, 2).map((l) => l.label), ["2027년", "2028년"]);
+  // 다른 고민은 만든 해 기준 그대로
+  assert.deepEqual(build({ concern: "love", depth: "deep", base: new Date(2026, 11, 13), timingExtra: false }).timing.map((l) => l.label), ["2026년", "2027년"]);
+});

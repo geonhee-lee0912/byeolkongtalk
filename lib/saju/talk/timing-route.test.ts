@@ -146,6 +146,17 @@ test("deep_rejected_no_spend", async () => {
   assert.equal(r.row.clarifier_count, 0);
 });
 
+test("year_timing_rejected_no_spend", async () => {
+  const r = await run({ row: reading({ saju_product: "talk_timing", saju_data: { talk: { concern: "year" } } }) });
+  assert.equal(r.outcomes[0].status, 400);
+  assert.equal(r.outcomes[0].body.error, "timing_not_offered");
+  assert.equal(r.world.spends.length, 0);
+  assert.equal(r.row.clarifier_count, 0);
+  // 다른 고민의 시기까지는 그대로 살 수 있다
+  const love = await run({ row: reading({ saju_product: "talk_timing", saju_data: { talk: { concern: "love" } } }) });
+  assert.equal(love.outcomes[0].status, 200);
+});
+
 test("second_purchase_rejected", async () => {
   const r = await run({ row: reading({ clarifier_count: 1 }) });
   assert.equal(r.outcomes[0].status, 400);

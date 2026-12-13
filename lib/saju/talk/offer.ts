@@ -2,7 +2,7 @@
 // 타로 '한 장 더'(lib/tarot/inchat-offer.ts)와 같은 꼴. 페르소나 설계 '"더 보고 싶다" 경로' ①.
 import type { WrapMode } from "../../claude.ts";
 import { parseAllRecoMarkers } from "../../reco-utils.ts";
-import type { SajuTalkDepth } from "./types.ts";
+import type { SajuTalkConcern, SajuTalkDepth } from "./types.ts";
 
 export const TIMING_OFFER_MARKER = "[RECO:saju:timing]";
 
@@ -13,16 +13,23 @@ export function timingOfferedBefore(pastAssistantTexts: string[]): boolean {
   return pastAssistantTexts.some((t) => parseAllRecoMarkers(t).includes("saju:timing"));
 }
 
+/** 이 칸·깊이는 달별 흐름을 처음부터 받는다 — 시기 더 짚기를 따로 팔지 않는다(깊게와 같음) */
+export function hasTimingFromStart(concern: SajuTalkConcern, depth: SajuTalkDepth): boolean {
+  return depth === "deep" || (concern === "year" && depth === "timing");
+}
+
 /** 시기 더 짚기 제안 후보 턴 — 깊게는 이미 시기를 다 봤고, 대화당 1회·자유 구간·위기 아님 */
 export function isTimingOfferCandidate(i: {
   userText: string;
   depth: SajuTalkDepth;
+  concern: SajuTalkConcern;
   clarifierCount: number;
   mode: WrapMode;
   crisis: boolean;
   alreadyOffered: boolean;
 }): boolean {
   if (i.depth === "deep") return false;
+  if (hasTimingFromStart(i.concern, i.depth)) return false;
   if (i.clarifierCount > 0) return false;
   if (i.mode !== "free") return false;
   if (i.crisis) return false;

@@ -11,7 +11,8 @@ import { logError } from "@/lib/logger";
 import { CLARIFIER_COST } from "@/lib/upsell";
 import { loadTarotEndState } from "@/lib/tarot/reopen-server";
 import { sajuTalkClosedResponse } from "@/lib/saju/talk/open";
-import { depthFromProduct } from "@/lib/saju/talk/types";
+import { hasTimingFromStart } from "@/lib/saju/talk/offer";
+import { depthFromProduct, isTalkConcern } from "@/lib/saju/talk/types";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
   const supabase = getServiceSupabase();
   const { data: reading, error: rErr } = await supabase
     .from("readings")
-    .select("id, user_id, consultation_type, saju_product, has_sensitive, spread_type, extra_turns, clarifier_count")
+    .select("id, user_id, consultation_type, saju_product, has_sensitive, spread_type, extra_turns, clarifier_count, saju_data")
     .eq("id", readingId)
     .maybeSingle();
   // 남의 상담도 같은 404 — 있는지 없는지 알려 주지 않는다
@@ -49,7 +50,11 @@ export async function POST(request: NextRequest) {
 
   const depth = reading.consultation_type === "saju" ? depthFromProduct(reading.saju_product as string | null) : null;
   if (!depth) return NextResponse.json({ error: "not_saju_talk" }, { status: 400 });
-  if (depth === "deep") return NextResponse.json({ error: "timing_not_offered" }, { status: 400 });
+  // 깊게·올해내년+시기까지는 달별 흐름을 처음부터 받는다 — 시기 더 짚기를 팔지 않는다
+  const concern = (reading.saju_data as { talk?: { concern?: unknown } } | null)?.talk?.concern;
+  if (hasTimingFromStart(isTalkConcern(concern) ? concern : "free", depth)) {
+    return NextResponse.json({ error: "timing_not_offered" }, { status: 400 });
+  }
   if (reading.has_sensitive) return NextResponse.json({ error: "sensitive_blocked" }, { status: 403 });
 
   // 종료 상태 — extend 와 같은 판정(사주는 endedAtAbsCap=false 라 끝났으면 재개 없이 400)

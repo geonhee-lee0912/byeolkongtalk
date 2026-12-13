@@ -24,7 +24,8 @@ import TimingChip from "@/components/saju/talk/TimingChip";
 import PillarCallout from "@/components/saju/talk/PillarCallout";
 import { parsePillarBubbles } from "@/lib/saju/talk/pillar-marker";
 import type { PillarKey } from "@/lib/saju/talk/material";
-import { SAJU_TIMING_REQUEST_TEXT, depthFromProduct, type SajuTalkDepth } from "@/lib/saju/talk/types";
+import { SAJU_TIMING_REQUEST_TEXT, concernFromTag, depthFromProduct, type SajuTalkDepth } from "@/lib/saju/talk/types";
+import { hasTimingFromStart } from "@/lib/saju/talk/offer";
 import { rechargePlan, timingCopy, type RechargeFor } from "@/lib/saju/talk/timing-ui";
 import { purchaseRequest } from "@/lib/tarot/purchase-request";
 import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
@@ -174,6 +175,7 @@ function ReadingInner() {
             question: string;
             consultationType?: string;
             sajuProduct?: string | null;
+            emotionTag?: string | null;
             talkPillarKeys?: PillarKey[] | null;
           };
           if (!reading?.sajuData || reading.consultationType === "tarot") {
@@ -237,7 +239,7 @@ function ReadingInner() {
                   pillarKeys: reading.talkPillarKeys ?? [],
                   partnerSaju: reading.sajuData.partner?.saju ?? null,
                   partnerName: reading.sajuData.partner?.name,
-                  canBuyTiming: talkDepth !== "deep",
+                  canBuyTiming: !hasTimingFromStart(concernFromTag(reading.emotionTag ?? null) ?? "free", talkDepth),
                   depth: talkDepth,
                 }
               : undefined,

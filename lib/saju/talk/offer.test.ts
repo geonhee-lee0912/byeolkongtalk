@@ -5,6 +5,7 @@ import { isTimingOfferCandidate, timingOfferedBefore, TIMING_OFFER_MARKER } from
 const base = {
   userText: "그래서 몇 월쯤 연락이 올까?",
   depth: "light" as const,
+  concern: "love" as const,
   clarifierCount: 0,
   mode: "free" as const,
   crisis: false,
@@ -42,4 +43,11 @@ test("no_offer_in_converge", () => {
 
 test("no_offer_in_crisis", () => {
   assert.equal(isTimingOfferCandidate({ ...base, crisis: true }), false);
+});
+
+test("no_offer_on_year_timing", () => {
+  // 올해·내년 + 시기까지 는 달별 흐름을 처음부터 받는다 — 깊게와 같이 제안하지 않는다
+  assert.equal(isTimingOfferCandidate({ ...base, depth: "timing", concern: "year" }), false);
+  assert.equal(isTimingOfferCandidate({ ...base, depth: "light", concern: "year" }), true);
+  assert.equal(isTimingOfferCandidate({ ...base, depth: "timing", concern: "love" }), true);
 });

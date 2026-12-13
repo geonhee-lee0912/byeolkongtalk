@@ -1,7 +1,7 @@
 // 사주톡 재료 — 고민에 닿는 자리·시기를 결정적으로 계산한다.
 // 별콩이는 십신·합·충을 직접 계산하지 않는다(여기서 계산한 값을 프롬프트로 받는다).
 import { calcTemporalLuck, type DaeunPillar, type SajuResult } from "../calc.ts";
-import { kstYearMonth } from "../../fortune/yearly.ts";
+import { kstYearMonth, latestOnSaleYear } from "../../fortune/yearly.ts";
 import {
   BRANCH_ELEMENT,
   STEM_ELEMENT,
@@ -293,9 +293,10 @@ export function buildTalkMaterial(i: {
   daeun: DaeunPillar[] | null;
 }): TalkMaterial {
   const { saju, depth, base, birthYear } = i;
-  const { year: Y } = kstYearMonth(base);
   const partner = i.concern === "partner" ? i.partner : null;
   const concern: SajuTalkConcern = i.concern === "partner" && !partner ? "love" : i.concern;
+  // 올해·내년 칸은 칸에 보인 연도로 — 12월·1월엔 '2027년 흐름'(sajuYearTitle)이라 만든 해가 아니라 파는 최신 판의 해
+  const Y = concern === "year" ? latestOnSaleYear(base) : kstYearMonth(base).year;
   const love = concern === "love";
   const cited: PillarKey[] = [];
 
@@ -327,9 +328,12 @@ export function buildTalkMaterial(i: {
   if (depth === "deep" || (depth === "light" && i.timingExtra)) {
     timing = yearLines(saju, birthYear, [Y, Y + 1], love);
   } else if (depth === "timing") {
-    timing = i.timingExtra
-      ? monthLines(saju, birthYear, base, love)
-      : yearLines(saju, birthYear, [Y, Y + 1], love);
+    timing =
+      i.timingExtra || concern === "year"
+        ? monthLines(saju, birthYear, base, love)
+        : yearLines(saju, birthYear, [Y, Y + 1], love);
+    // 올해·내년 + 시기까지('달별 흐름') — 달별을 처음부터 주되, 시기 = 내년 두 글자라 연 줄도 그대로 둔다
+    if (concern === "year") timing = [...yearLines(saju, birthYear, [Y, Y + 1], love), ...timing];
   }
 
   // deep

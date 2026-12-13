@@ -74,3 +74,14 @@ test("draft_clear", () => {
   clearSajuTalkDraft(s);
   assert.equal(readSajuTalkDraft(s, "love"), null);
 });
+
+import { readFileSync } from "node:fs";
+
+const noComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+test("draft_cleared_on_logout_and_withdraw", () => {
+  const src = (p: string) => noComments(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
+  // 마이페이지 — 로그아웃·탈퇴 둘 다, 거부 시트의 탈퇴도(다른 계정이 같은 탭에서 이전 사람의 고민 글을 보지 않게)
+  assert.equal((src("app/mypage/page.tsx").match(/clearSajuTalkDraft\(\s*sessionStorage\s*\)/g) ?? []).length, 2);
+  assert.equal((src("components/consent/RefusalSheet.tsx").match(/clearSajuTalkDraft\(\s*sessionStorage\s*\)/g) ?? []).length, 1);
+});

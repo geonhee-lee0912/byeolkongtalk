@@ -311,6 +311,7 @@ export async function POST(request: NextRequest) {
         isTimingOfferCandidate({
           userText: lastMessage.content,
           depth: talkDepth,
+          concern: sajuData.talk.concern,
           clarifierCount,
           mode: wrapMode,
           crisis: crisisActive,
