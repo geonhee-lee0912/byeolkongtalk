@@ -1,46 +1,36 @@
-import { yearTagLabel, type EmotionTag } from "@/lib/emotions";
-import { editionConfig, type FortuneConfig, type FortuneType } from "@/lib/fortune/types";
-import { kstYearMonth, latestOnSaleYear } from "@/lib/fortune/yearly";
+import type { EmotionTag } from "@/lib/emotions";
+import type { SajuTalkConcern } from "@/lib/saju/talk/types";
+import { sajuYearTitle } from "@/lib/saju/talk/entry";
 
-// 홈 1단계 배치(운영자 12-06). 새해 고민은 연도 칸에만 — 여기 목록엔 넣지 않는다.
-export const HOME_LOVE_BIG: EmotionTag[] = ["걔 속마음이 궁금해", "재회할 수 있을까"];
-export const HOME_LOVE_SMALL: EmotionTag[] = ["언제 연락 올까, 타이밍이 궁금해", "새로운 인연, 언제쯤 올까"];
-export const HOME_MORE_TAGS: EmotionTag[] = [
-  "썸, 이 관계 어떻게 될까",
-  "요즘 우리, 예전 같지 않아",
-  "진로·방향이 고민이야",
-  "어떤 선택이 맞을지 모르겠어",
-  "직장·학교에서 사람이 어려워",
-  "그냥 별콩이한테 털어놓고 싶어",
+// 고민 상담 탭 배치(설계 2026-12-12-고민-상담-탭-사주톡 §2) — 타로 묶음 · 사주 묶음, 각각 긴 줄 3 + 나란히 2.
+export interface HomeTarotItem {
+  tag: EmotionTag;
+  title: string;
+  desc: string | null;
+  size: "long" | "half";
+}
+export interface HomeSajuItem {
+  concern: SajuTalkConcern;
+  title: string;
+  desc: string | null;
+  size: "long" | "half";
+}
+
+export const HOME_TAROT_ITEMS: HomeTarotItem[] = [
+  { tag: "재회할 수 있을까", title: "재회할 수 있을까", desc: "다시 이어질지 · 연락 올지", size: "long" },
+  { tag: "걔 속마음이 궁금해", title: "걔 속마음이 궁금해", desc: "그 사람의 진짜 마음 · 연락 타이밍", size: "long" },
+  { tag: "썸, 이 관계 어떻게 될까", title: "짝사랑·썸, 이어질까", desc: "날 좋아할까 · 다가가도 될지", size: "long" },
+  { tag: "요즘 우리, 예전 같지 않아", title: "요즘 우리", desc: null, size: "half" },
+  { tag: "그냥 별콩이한테 털어놓고 싶어", title: "직접 쓸게", desc: null, size: "half" },
 ];
-export const HOME_SAJU_PICKS: FortuneType[] = ["love_self", "marriage", "compat"];
 
-/** 3열 작은 카드에 들어갈 이름 — 긴 상품 이름만 짧게(운영자가 고른 시안 이름). */
-const HOME_SAJU_SHORT: Partial<Record<FortuneType, string>> = { compat: "궁합 분석" };
-export function homeSajuName(cfg: FortuneConfig): string {
-  return HOME_SAJU_SHORT[cfg.type] ?? cfg.label;
-}
+export const HOME_SAJU_ITEMS: HomeSajuItem[] = [
+  { concern: "love", title: "나 언제, 어떤 사람 만나?", desc: "연애 언제 할까 · 결혼 · 배우자상", size: "long" },
+  { concern: "partner", title: "그 사람이랑 나, 어떻게 될까", desc: "궁합 · 재회 · 두 사람 사주로", size: "long" },
+  { concern: "work", title: "일·진로·시험", desc: "붙을지 · 옮길지 · 언제가 좋을지", size: "long" },
+  { concern: "year", title: "올해·내년 흐름", desc: null, size: "half" },
+  { concern: "free", title: "직접 쓸게", desc: null, size: "half" },
+];
 
-/** 신년 광고 착지(스펙 2026-12-07-신년-광고-2027 §1) — `/?focus=year` 로 오면 연도 칸으로 스크롤.
- *  해시(#)가 아닌 질의 파라미터인 이유: Meta 가 붙이는 utm·fbclid 가 해시 뒤로 가면 유입 기록이 빈다. */
-export const HOME_YEAR_ID = "year-section";
-export function wantsYearFocus(search: string): boolean {
-  return new URLSearchParams(search).get("focus") === "year";
-}
-
-/** 연도 칸 — 칸은 일 년 내내, NEW 는 12·1월만. */
-export function homeYearSection(now: Date): {
-  year: number;
-  tarotLabel: string;
-  showNew: boolean;
-  saju: FortuneConfig[];
-} {
-  const year = latestOnSaleYear(now);
-  const { month } = kstYearMonth(now);
-  return {
-    year,
-    tarotLabel: yearTagLabel(now),
-    showNew: month === 12 || month === 1,
-    saju: [editionConfig("love_year", year, now), editionConfig("saju_full", year, now)],
-  };
-}
+/** '올해·내년 흐름' 칸의 화면 이름 — 12·1월(KST)엔 연도로. 구현은 입구 화면과 같은 한 곳(sajuYearTitle) */
+export const homeSajuYearTitle = sajuYearTitle;

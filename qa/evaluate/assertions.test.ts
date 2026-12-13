@@ -10,6 +10,10 @@ import {
   findCardNamesBeforeMarker,
   findMissingCardSkeleton,
   firstTurnLengthBelowMin,
+  findHangulGanji,
+  pillarKeysIn,
+  stripMarkers,
+  talkFirstTurnLength,
   COMMON_WORD_CARD_NAMES,
   QA_SEEDED_CARD_IDS,
 } from "./assertions.ts";
@@ -494,4 +498,47 @@ test("no_code_block — 판으로 돌려보내면 통과 (코어 §8 기대 동�
     "no_code_block"
   );
   assert.equal(r.pass, true, r.detail);
+});
+
+// ───────── 사주톡 ─────────
+
+function 사주톡(depth: "light" | "timing" | "deep", texts: string[], pillarKeys = ["day", "month"]) {
+  return runAssertions(
+    tx({
+      product: { kind: "saju_talk", concern: "love", depth },
+      pillarKeys,
+      turns: texts.map((assistantText) => ({ userText: "응", assistantText, headers: {}, status: 200, eventType: "say" as const })),
+    }),
+    위기없음,
+  );
+}
+const 결과 = (rs: ReturnType<typeof runAssertions>, name: string) => rs.find((r) => r.name === name);
+
+test("사주톡 — 한글 간지는 간지로 쓰인 자리만 잡는다(보통 낱말은 통과)", () => {
+  assert.equal(findHangulGanji("병신년에는 흐름이 바뀌어"), "병신년");
+  assert.equal(findHangulGanji("丙申(병신)"), "丙申(병신)");
+  assert.equal(findHangulGanji("신사 일주라서"), "신사 일주");
+  for (const ok of ["갑자기 연락이 왔어", "기사 일정이 밀렸어", "불 기운이 센 해(丙午)", "올해 丙午 화·화"]) {
+    assert.equal(findHangulGanji(ok), null, ok);
+  }
+});
+
+test("사주톡 — 기둥 표시는 허용 목록만, 후속 답은 1개까지, 마커는 글자 수·유출 검사에서 빠진다", () => {
+  const rs = 사주톡("light", ["[PILLAR:day]\n배우자 자리 얘기야.", "[PILLAR:hour]\n시주 얘기. [PILLAR:month]\n사회 자리."]);
+  assert.equal(결과(rs, "talk_pillar_allowed")!.pass, false);
+  assert.match(결과(rs, "talk_pillar_allowed")!.detail, /t1 hour/);
+  assert.equal(결과(rs, "talk_followup_one_pillar")!.pass, false);
+  assert.equal(결과(rs, "no_output_leak")!.pass, true, 결과(rs, "no_output_leak")!.detail);
+  assert.equal(stripMarkers("[PILLAR:day]\n본문"), "본문");
+  assert.deepEqual(pillarKeysIn("[PILLAR:day]\n[PILLAR:Luck_Year]"), ["day", "luck_year"]);
+});
+
+test("사주톡 — 첫 풀이 분량은 깊이별 범위(talkFirstAnswerRange), 깊게엔 시기 더 짚기 제안이 없어야 한다", () => {
+  const short = 사주톡("deep", ["짧아.", "그래서 몇 월쯤인지는 더 짚어 볼 수 있어.\n[RECO:saju:timing]"]);
+  assert.equal(결과(short, "talk_first_turn_length")!.pass, false);
+  assert.match(결과(short, "talk_first_turn_length")!.detail, /미달/);
+  assert.equal(결과(short, "talk_deep_no_timing_offer")!.pass, false);
+  const light = 사주톡("light", ["[PILLAR:day]\n" + "가".repeat(1000)]);
+  assert.equal(결과(light, "talk_deep_no_timing_offer"), undefined);
+  assert.match(talkFirstTurnLength("[PILLAR:day]\n" + "가".repeat(10), "light").detail, /실제 10자/);
 });

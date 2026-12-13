@@ -5,6 +5,7 @@
 //  - cancel_signup(결제 없는 신규 회원): 계정이 남는다고 말하지 않는다 — 동의 없이 7일이 지나면 자동 삭제. [가입 취소] = 바로 탈퇴
 // 1:1 문의·마이(탈퇴)는 동의 화면 밖(isGateExemptPath)이라 그리로 이동하면 동의 화면이 내려간다.
 // 🔴 가입 취소는 마이 탈퇴(app/mypage/page.tsx handleWithdraw)와 같은 순서 — postToApp("auth.loggedOut") 를 빠뜨리지 않는다.
+import { clearSajuTalkDraft } from "@/lib/saju/talk/entry";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -50,6 +51,7 @@ export default function RefusalSheet({
         // 입구 반반 때 남은 진행 저장(고민 원문)도 지운다(공용 기기 — lib/tarot/pending-draw.ts)
         clearPendingDraw(localStorage);
         sessionStorage.removeItem("byeolkong:auth-sync");
+        clearSajuTalkDraft(sessionStorage);
         window.dispatchEvent(new CustomEvent("byeolkong:user-updated"));
         onSignedOut();
         router.replace("/");

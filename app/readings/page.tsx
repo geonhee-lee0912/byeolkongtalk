@@ -9,6 +9,7 @@ import { type DrawnCard, type SpreadType, SPREAD_INFO } from "@/lib/tarot/spread
 import { getCard } from "@/lib/tarot/cards";
 import { SAJU_PRODUCT_INFO, isSajuProduct } from "@/lib/saju/products";
 import { readingCategory } from "@/lib/readings/category";
+import { consultCardTitle, consultCardTalkSubtext } from "@/lib/readings/title";
 import { FortuneIconByTag } from "@/components/fortune/FortuneIcon";
 import { useScreenCache } from "@/lib/screen-cache";
 import Icon from "@/components/common/Icon";
@@ -202,7 +203,8 @@ function renderConsultCard(r: ReadingItem) {
     const t = tarotSubtext(r);
     if (t) subParts.push(t);
   } else {
-    const s = sajuSubtext(r);
+    // 사주톡은 고른 깊이 이름(옛 사주 상품이 아니라 sajuSubtext 가 null)
+    const s = sajuSubtext(r) ?? consultCardTalkSubtext(r);
     if (s) subParts.push(s);
   }
   const subtitle = subParts.join(" · ");
@@ -230,7 +232,8 @@ function renderConsultCard(r: ReadingItem) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="text-14 font-bold text-eye-purple whitespace-nowrap">
-              {r.emotionTag ?? "고민 상담"}
+              {/* 목록은 클라이언트에서만 채운다(불러오기·화면 기억) — 렌더 시각을 써도 서버 HTML 과 어긋나지 않는다 */}
+              {consultCardTitle(r, new Date())}
             </span>
             {r.hasSensitive && (
               <Icon name="heart" size={13} className="text-rose-400" title="민감 시그널이 감지된 대화" />

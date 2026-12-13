@@ -198,6 +198,8 @@ export const UI_EVENTS = [
   "home_saju_clicked",
   /** 홈 '사주로도 볼 수 있어' 전체 보기 클릭 */
   "home_saju_all_clicked",
+  /** 고민 상담 탭 '사주로 고민 털어놓기' 칸 클릭. meta:{concern: love|partner|work|year|free} */
+  "home_saju_talk_clicked",
   /** 하단 탭 클릭. meta:{tab, from_path}(스펙 2026-12-06-홈-1단계-2027년-고민 §6) */
   "tab_clicked",
   /** 홈 블록이 뷰포트에 들어온 순간 1회. meta:{block}

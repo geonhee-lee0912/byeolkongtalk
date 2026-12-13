@@ -189,7 +189,7 @@ test("별콩이 후광은 한 값이다(bg-gold/30 blur-lg)", () => {
 // ── 이모지(스펙 §2.1) — 화면 글자에 이모지·기호를 쓰지 않는다(면 아이콘 Icon · 기존 일러스트로)
 // 프롬프트·공유 문구·날짜 기호(✧◇△◈)는 제외. 줄 끝 주석(// …)은 화면 글자가 아니라 본다.
 const EMOJI_ALLOW = [
-  "lib/claude.ts", "lib/byeolmaru/narrative-prompt.ts", "lib/fortune/prompt.ts", "lib/emotion-persona.ts", "lib/relationship/sim.ts", // 모델 지시문
+  "lib/claude.ts", "lib/byeolmaru/narrative-prompt.ts", "lib/fortune/prompt.ts", "lib/emotion-persona.ts", "lib/relationship/sim.ts", "lib/saju/talk/prompt.ts", "lib/saju/talk/offer.ts", // 모델 지시문
   "lib/kakao-share.ts", // 카톡 공유 문구
   "lib/byeolmaru/day-label.ts", // 별마루 날짜 기호 정본
   "lib/push/templates.ts", // 앱 푸시 알림 문구(밖으로 나가는 글)

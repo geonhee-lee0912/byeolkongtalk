@@ -81,6 +81,41 @@ export async function seedSajuReading(input: {
   return data.id as string;
 }
 
+/** 사주톡 상담 심기 — 시작 라우트(app/api/consultations/saju/start)는 스위치(SAJU_TALK_OPEN)가 닫혀 있으면 410 이라
+ *  QA 는 그 라우트가 저장하는 saju_data 모양을 그대로 심는다(qa/readings.ts 가 같은 계산 함수로 만든다). 별은 안 깎는다. */
+export async function seedSajuTalkReading(input: {
+  sajuData: Record<string, unknown>;
+  question: string;
+  emotionTag: string;
+  sajuProduct: string;
+}): Promise<string> {
+  const db = getServiceSupabase();
+  const { data, error } = await db
+    .from("readings")
+    .insert({
+      user_id: config.TEST_USER_ID,
+      consultation_type: "saju",
+      question: input.question,
+      saju_data: input.sajuData,
+      emotion_tag: input.emotionTag,
+      saju_product: input.sajuProduct,
+      stars_spent: 0,
+      has_sensitive: false,
+      prompt_version: PROMPT_VERSION,
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(`[seed] 사주톡 상담 심기 실패: ${error?.message ?? "빈 응답"}`);
+  return data.id as string;
+}
+
+/** 상담에 별콩이 말 한 줄을 심는다 — 사주톡 '같은 고민 다시' QA 의 지난 상담 마무리용 */
+export async function seedAssistantMessage(readingId: string, content: string): Promise<void> {
+  const db = getServiceSupabase();
+  const { error } = await db.from("messages").insert({ reading_id: readingId, role: "assistant", content });
+  if (error) throw new Error(`[seed] 메시지 심기 실패: ${error.message}`);
+}
+
 export async function getBalance(): Promise<number> {
   const db = getServiceSupabase();
   const { data } = await db

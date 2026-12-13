@@ -12,6 +12,9 @@ import RevisitSheet from "@/components/push/RevisitSheet";
 import SurveyResultCard from "@/components/survey/SurveyResultCard";
 import { extractClosingLine } from "@/lib/saju/closing";
 import { stripRecoMarkers } from "@/lib/reco-utils";
+import { stripPillarMarkers } from "@/lib/saju/talk/pillar-marker";
+import { depthFromProduct, concernFromTag } from "@/lib/saju/talk/types";
+import { SAJU_CONCERN_KEY } from "@/lib/saju/talk/entry";
 import type { SajuResult } from "@/lib/saju/calc";
 import Icon from "@/components/common/Icon";
 import ShareClosedScreen from "@/components/common/ShareClosedScreen";
@@ -41,6 +44,8 @@ interface FetchData {
     starsSpent: number;
     hasSensitive: boolean;
     createdAt: string;
+    sajuProduct?: string | null;
+    emotionTag?: string | null;
   };
   messages: MessageRow[];
 }
@@ -127,10 +132,13 @@ function ResultPageInner() {
 
   const { reading } = data;
   // [END] + [RECO:] 마커 제거한 메시지로 통일 (한마디 추출 + 다시보기 둘 다)
+  // 사주톡이면 [PILLAR:] 표시도 지운다(대화 화면이 쓰는 표시 — 다시보기엔 글만)
+  const talkDepth = depthFromProduct(reading.sajuProduct ?? null);
+  const talkConcern = talkDepth ? concernFromTag(reading.emotionTag ?? null) : null;
   const messages = data.messages.map((m) => ({
     ...m,
     content: m.role === "assistant"
-      ? stripRecoMarkers(m.content.replace(/\[END\]\s*$/, "")).trim()
+      ? (talkDepth ? stripPillarMarkers : (t: string) => t)(stripRecoMarkers(m.content.replace(/\[END\]\s*$/, ""))).trim()
       : m.content,
   }));
   const closingLine = extractClosingLine(messages);
@@ -172,7 +180,7 @@ function ResultPageInner() {
       </div>
 
       {/* 사주판 */}
-      <SajuBoard saju={saju} />
+      <SajuBoard saju={saju} hideUnknownHour={!!talkDepth} />
 
       {/* 고민 */}
       <div className="w-full max-w-md mx-auto px-5 mt-6">
@@ -244,6 +252,22 @@ function ResultPageInner() {
           >
             이어서 대화하기
           </Link>
+        </div>
+      )}
+
+      {/* 사주톡 — 같은 고민 칸으로 다시 입구부터(고민 글은 새로 쓴다) */}
+      {talkConcern && (
+        <div className="w-full max-w-md mx-auto px-5 mt-3">
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.setItem(SAJU_CONCERN_KEY, talkConcern);
+              router.push("/saju/concern");
+            }}
+            className="btn btn-primary btn-lg"
+          >
+            같은 고민으로 다시 보기
+          </button>
         </div>
       )}
 

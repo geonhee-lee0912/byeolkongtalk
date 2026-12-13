@@ -15,7 +15,15 @@ export function effectiveWrapThresholds(
 ): WrapThresholds | undefined {
   // 상속 프로퍼티("constructor"·"__proto__" 등)가 걸리지 않게 own 키만 본다
   if (!Object.prototype.hasOwnProperty.call(WRAP_THRESHOLDS, spreadType)) return undefined;
-  const base = WRAP_THRESHOLDS[spreadType as SpreadType];
+  return applyWrapBonuses(WRAP_THRESHOLDS[spreadType as SpreadType], extraTurns, clarifierCount);
+}
+
+/** 기본 임계치에 업셀 보너스를 얹는 산식 — 타로(effectiveWrapThresholds)와 사주톡(시기 더 짚기)이 같이 쓰는 단일 원천. */
+export function applyWrapBonuses(
+  base: WrapThresholds,
+  extraTurns: number,
+  clarifierCount: number,
+): WrapThresholds {
   const bonusTurns = extraTurns + clarifierCount * 2;
   const bonusChars = clarifierCount * 800;
   const absTurnCap = base.absTurnCap + bonusTurns;

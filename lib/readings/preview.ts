@@ -20,7 +20,7 @@ function extractReportText(content: string): string | null {
   return null;
 }
 
-// 별콩이 답변 도입부 미리보기용 — 리포트는 텍스트 필드 추출, 카드/종료 마커 제거 후 절단.
+// 별콩이 답변 도입부 미리보기용 — 리포트는 텍스트 필드 추출, 카드/종료/추천/사주톡 기둥 마커 제거 후 절단.
 // 굵게 표시 별표(**)도 뺀다 — 보관함 미리보기에 '**' 가 그대로 보였다(디자인 다듬기 보관함 ⑥, 11-21).
 export function buildPreview(content: string): string {
   const base = extractReportText(content) ?? content;
@@ -28,6 +28,7 @@ export function buildPreview(content: string): string {
     .replace(/\[CARD:\d+\]/g, "")
     .replace(/\[END\]/g, "")
     .replace(/\[RECO:[a-z0-9_:]+\]/gi, "")
+    .replace(/\[PILLAR:[a-z_]+\]/gi, "")
     .replace(/\*\*/g, "")
     .replace(/\s+/g, " ")
     .trim();

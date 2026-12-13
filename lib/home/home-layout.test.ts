@@ -1,50 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LOVE_TAGS, OTHER_TAGS } from "@/lib/emotions";
-import { FORTUNE_CONFIG } from "@/lib/fortune/types";
-import {
-  HOME_LOVE_BIG,
-  HOME_LOVE_SMALL,
-  HOME_MORE_TAGS,
-  HOME_SAJU_PICKS,
-  homeSajuName,
-  homeYearSection,
-  wantsYearFocus,
-} from "./home-layout";
+import { HOME_TAROT_ITEMS, HOME_SAJU_ITEMS, homeSajuYearTitle } from "./home-layout";
 
-test("광고 착지 — focus=year 일 때만 2027 칸으로", () => {
-  assert.equal(wantsYearFocus("?focus=year"), true);
-  assert.equal(wantsYearFocus("?utm_source=fb&utm_content=newyear_2027&focus=year&fbclid=abc"), true);
-  assert.equal(wantsYearFocus("?focus=year&utm_source=fb"), true);
-  assert.equal(wantsYearFocus(""), false);
-  assert.equal(wantsYearFocus("?focus="), false);
-  assert.equal(wantsYearFocus("?focus=love"), false);
-  assert.equal(wantsYearFocus("?utm_content=year"), false);
+test("tarot_items_order_and_copy", () => {
+  assert.deepEqual(
+    HOME_TAROT_ITEMS.map((i) => [i.tag, i.title, i.desc, i.size]),
+    [
+      ["재회할 수 있을까", "재회할 수 있을까", "다시 이어질지 · 연락 올지", "long"],
+      ["걔 속마음이 궁금해", "걔 속마음이 궁금해", "그 사람의 진짜 마음 · 연락 타이밍", "long"],
+      ["썸, 이 관계 어떻게 될까", "짝사랑·썸, 이어질까", "날 좋아할까 · 다가가도 될지", "long"],
+      ["요즘 우리, 예전 같지 않아", "요즘 우리", null, "half"],
+      ["그냥 별콩이한테 털어놓고 싶어", "직접 쓸게", null, "half"],
+    ],
+  );
 });
 
-test("홈 고민 배치 — 새해 고민을 뺀 10개를 한 번씩", () => {
-  const all = [...HOME_LOVE_BIG, ...HOME_LOVE_SMALL, ...HOME_MORE_TAGS];
-  assert.equal(new Set(all).size, 10);
-  assert.deepEqual([...all].sort(), [...LOVE_TAGS, ...OTHER_TAGS].sort());
+test("saju_items_order_and_copy", () => {
+  assert.deepEqual(
+    HOME_SAJU_ITEMS.map((i) => [i.concern, i.title, i.desc, i.size]),
+    [
+      ["love", "나 언제, 어떤 사람 만나?", "연애 언제 할까 · 결혼 · 배우자상", "long"],
+      ["partner", "그 사람이랑 나, 어떻게 될까", "궁합 · 재회 · 두 사람 사주로", "long"],
+      ["work", "일·진로·시험", "붙을지 · 옮길지 · 언제가 좋을지", "long"],
+      ["year", "올해·내년 흐름", null, "half"],
+      ["free", "직접 쓸게", null, "half"],
+    ],
+  );
 });
 
-test("홈 사주 추천 3개는 진열 중", () => {
-  for (const t of HOME_SAJU_PICKS) assert.ok(FORTUNE_CONFIG[t].active, t);
-});
-
-test("사주 추천 카드 이름 — 시안대로 궁합은 짧게, 나머지는 상품 이름 그대로", () => {
-  assert.deepEqual(HOME_SAJU_PICKS.map((t) => homeSajuName(FORTUNE_CONFIG[t])), ["내 연애 사주", "결혼운·시기", "궁합 분석"]);
-});
-
-test("연도 칸 — 11/30 은 2026·NEW 없음, 12/1 부터 2027·NEW, 2/1 에 NEW 뗌", () => {
-  const nov = homeYearSection(new Date("2026-11-30T14:59:00Z"));
-  assert.equal(nov.year, 2026);
-  assert.equal(nov.showNew, false);
-  const dec = homeYearSection(new Date("2026-11-30T15:00:00Z"));
-  assert.equal(dec.year, 2027);
-  assert.equal(dec.showNew, true);
-  assert.equal(dec.tarotLabel, "2027년, 나 어떻게 될까");
-  assert.deepEqual(dec.saju.map((f) => f.label), ["2027년 나의 연애 흐름", "2027년 사주 분석"]);
-  assert.equal(homeYearSection(new Date("2027-01-31T14:59:00Z")).showNew, true);
-  assert.equal(homeYearSection(new Date("2027-01-31T15:00:00Z")).showNew, false);
+test("year_title_by_season", () => {
+  assert.equal(homeSajuYearTitle(new Date("2026-11-30T15:00:00Z")), "2027년 흐름");
+  assert.equal(homeSajuYearTitle(new Date("2027-01-31T15:00:00Z")), "올해·내년 흐름");
+  assert.equal(homeSajuYearTitle(new Date("2026-06-15T00:00:00Z")), "올해·내년 흐름");
 });

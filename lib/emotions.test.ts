@@ -77,3 +77,7 @@ test("새해 고민 예시 4개 — 그 해 연도, 고민 적기 길이(10~200�
   ]);
   for (const s of ex) assert.ok(s.length >= 10 && s.length <= 200, s);
 });
+
+test("emotion_label_renames_ssum", () => {
+  assert.equal(emotionLabel("썸, 이 관계 어떻게 될까", new Date()), "짝사랑·썸, 이어질까");
+});
