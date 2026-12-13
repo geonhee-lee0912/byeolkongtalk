@@ -13,6 +13,8 @@ export const BIRTH_PROMPT_SURFACE = {
   // (specs/2026-10-02-궁합-비로그인-막다른길-design.md §3-5).
   compatPicker: "compat_picker",
   compatSocialPicker: "compat_social_picker",
+  // 사주톡 입구('누구 사주로' 칸 — 내 생일이 없을 때)
+  sajuTalk: "saju_talk",
 } as const;
 
 export type BirthPromptSurface =

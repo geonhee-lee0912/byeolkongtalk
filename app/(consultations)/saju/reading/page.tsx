@@ -18,7 +18,14 @@ import { trackUiEvent, countUserTurns } from "@/lib/analytics/ui-events";
 import ExtendChip, { type ExtendChipState } from "@/components/upsell/ExtendChip";
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
-import { EXTEND_COST } from "@/lib/upsell";
+import { EXTEND_COST, CLARIFIER_COST } from "@/lib/upsell";
+import StarConfirmModal from "@/components/common/StarConfirmModal";
+import TimingChip from "@/components/saju/talk/TimingChip";
+import PillarCallout from "@/components/saju/talk/PillarCallout";
+import { parsePillarBubbles } from "@/lib/saju/talk/pillar-marker";
+import type { PillarKey } from "@/lib/saju/talk/material";
+import { SAJU_TIMING_REQUEST_TEXT, depthFromProduct } from "@/lib/saju/talk/types";
+import { purchaseRequest } from "@/lib/tarot/purchase-request";
 import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
 import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 import Icon from "@/components/common/Icon";
@@ -37,12 +44,23 @@ interface ReadingProfile {
   birthTime: string | null;
 }
 
+/** 사주톡 상담에만 있다 — 없으면 옛 사주 상담(화면이 예전 그대로) */
+interface TalkCtx {
+  /** 별콩이가 [PILLAR:키] 로 밝힐 수 있는 기둥 — 서버가 프롬프트에 준 목록과 같다(GET /api/readings/[id] talkPillarKeys) */
+  pillarKeys: PillarKey[];
+  partnerSaju: SajuResult | null;
+  partnerName?: string;
+  /** 시기까지·가볍게에서만 시기 더 짚기를 판다(깊게는 이미 들어 있다) */
+  canBuyTiming: boolean;
+}
+
 interface CurrentReading {
   readingId: string;
   saju: SajuResult;
   question: string;
   /** 표시용 — 구버전 세션 핸드오프엔 없을 수 있음 */
   profile?: ReadingProfile;
+  talk?: TalkCtx;
 }
 
 const RELATION_LABEL: Record<string, string> = {
@@ -106,6 +124,13 @@ function ReadingInner() {
   const [extendState, setExtendState] = useState<ExtendChipState>("idle");
   // RechargeSheet
   const [rechargeSheetOpen, setRechargeSheetOpen] = useState(false);
+  const [rechargeNeed, setRechargeNeed] = useState(EXTEND_COST);
+  // 사주톡 시기 더 짚기 — 칩 → 별 확인창 → 구매 → 사용자 말로 요청
+  const [timingConfirmOpen, setTimingConfirmOpen] = useState(false);
+  const [timingBusy, setTimingBusy] = useState(false);
+  const [timingDone, setTimingDone] = useState(false);
+  const [timingBalance, setTimingBalance] = useState<number | null>(null);
+  const timingBusyRef = useRef(false);
   // pending_upsell 재개 배너
   const [pendingResumeBanner, setPendingResumeBanner] = useState<{
     type: "clarifier" | "extend";
@@ -143,14 +168,17 @@ function ReadingInner() {
           }
           const d = await r.json();
           const reading = d.reading as {
-            sajuData: SajuResult | null;
+            sajuData: (SajuResult & { partner?: { saju: SajuResult; name: string } }) | null;
             question: string;
             consultationType?: string;
+            sajuProduct?: string | null;
+            talkPillarKeys?: PillarKey[] | null;
           };
           if (!reading?.sajuData || reading.consultationType === "tarot") {
             router.replace("/readings");
             return;
           }
+          const talkDepth = depthFromProduct(reading.sajuProduct ?? null);
           const rawMsgs = (d.messages ?? []) as Message[];
           if (rawMsgs.length > 0) {
             startedRef.current = true;
@@ -161,6 +189,10 @@ function ReadingInner() {
                 : m.content,
             }));
             setMessages(restored);
+            // 시기 더 짚기를 이미 샀고 요청까지 보냈다 — 칩은 '산 뒤' 모양으로
+            if (rawMsgs.some((m) => m.role === "user" && m.content === SAJU_TIMING_REQUEST_TEXT)) {
+              setTimingDone(true);
+            }
             const lastAssistant = [...rawMsgs]
               .reverse()
               .find((m) => m.role === "assistant");
@@ -196,6 +228,14 @@ function ReadingInner() {
                   relationType: p.relation_type,
                   birthDate: p.birth_date,
                   birthTime: p.birth_time,
+                }
+              : undefined,
+            talk: talkDepth
+              ? {
+                  pillarKeys: reading.talkPillarKeys ?? [],
+                  partnerSaju: reading.sajuData.partner?.saju ?? null,
+                  partnerName: reading.sajuData.partner?.name,
+                  canBuyTiming: talkDepth !== "deep",
                 }
               : undefined,
           });
@@ -374,15 +414,20 @@ function ReadingInner() {
         if (done) break;
         accumulated += decoder.decode(value, { stream: true });
         // 미완성 [END]/[RECO:] 마커 임시 제거 (스트리밍 깜빡임 방지)
-        const display = stripRecoMarkers(accumulated.replace(TRAILING_PARTIAL, ""));
+        // 사주톡은 [PILLAR:] 를 남겨 둔 채 그리는 쪽(parsePillarBubbles)이 문단·표시를 같이 처리한다
+        const display = ctx.talk
+          ? accumulated
+          : stripRecoMarkers(accumulated.replace(TRAILING_PARTIAL, ""));
         setStreamingText(display);
       }
 
       const ended = END_MARKER.test(accumulated);
       const finalText = stripRecoMarkers(accumulated.replace(END_MARKER, "")).trim();
+      // 사주톡은 [PILLAR:] 만 남은 답도 빈 답이다
+      const visibleText = ctx.talk ? parsePillarBubbles(finalText, ctx.talk.pillarKeys).map((b) => b.text).join("") : finalText;
 
       // 빈 응답 방어 — 서버 가드를 혹시 통과해도 빈 말풍선을 히스토리에 남기지 않는다
-      if (!finalText && !ended) {
+      if (!visibleText.trim() && !ended) {
         setError("연결이 흔들렸어. 잠시 후 다시 시도해줄래?");
         setStreamingText("");
         setIsStreaming(false);
@@ -475,6 +520,7 @@ function ReadingInner() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 402) {
         setExtendState("idle");
+        setRechargeNeed(EXTEND_COST);
         setRechargeSheetOpen(true);
         return;
       }
@@ -494,6 +540,72 @@ function ReadingInner() {
     } catch {
       setError("연결이 흔들렸어. 잠시 후 다시 시도해줄래?");
       setExtendState("idle");
+    }
+  };
+
+  // 사주톡 — 시기 더 짚기 칩을 누르면 별 확인창부터(잔액도 거기서 보여 준다)
+  const handleTimingTap = () => {
+    if (!ctx?.talk || timingDone || isStreaming || isEnded) return;
+    setTimingConfirmOpen(true);
+    setTimingBalance(null);
+    fetch("/api/stars/balance", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setTimingBalance(d?.balance ?? 0))
+      .catch(() => setTimingBalance(0));
+  };
+
+  const sendTimingRequest = () => {
+    void sendMessage(SAJU_TIMING_REQUEST_TEXT, [...messages, { role: "user", content: SAJU_TIMING_REQUEST_TEXT }]);
+  };
+
+  const handleTimingConfirm = async () => {
+    if (!ctx || timingBusyRef.current) return;
+    timingBusyRef.current = true;
+    setTimingBusy(true);
+    setError(null);
+    try {
+      const { status, ok, data } = await purchaseRequest<{ error?: string; code?: string }>(
+        "/api/consultations/saju/timing",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ readingId: ctx.readingId }),
+        },
+      );
+      if (status === 402) {
+        setTimingConfirmOpen(false);
+        setRechargeNeed(CLARIFIER_COST);
+        setRechargeSheetOpen(true);
+        return;
+      }
+      if (ok) {
+        setTimingConfirmOpen(false);
+        setTimingDone(true);
+        sendTimingRequest();
+        return;
+      }
+      setTimingConfirmOpen(false);
+      if (handleConsentRequiredData(status, data)) return;
+      if (data.error === "timing_limit_reached") {
+        // 이미 샀다 — 요청이 못 나간 채 끊겼던 것이다. 같은 말이 아직 없으면 지금 보낸다
+        setTimingDone(true);
+        if (!messages.some((m) => m.role === "user" && m.content === SAJU_TIMING_REQUEST_TEXT)) sendTimingRequest();
+        return;
+      }
+      setError(
+        data.error === "reading_already_ended"
+          ? "이미 마무리된 대화야. 시기는 새 상담에서 더 볼 수 있어"
+          : data.error === "purchase_in_progress"
+            ? "처리 중이야. 잠시 뒤에 다시 눌러줄래?"
+            : "시기 더 짚기가 안 됐어. 잠시 후 다시 시도해줄래?",
+      );
+    } catch {
+      // 끊김·시간 초과 — 서버엔 반영됐을 수 있다(다시 누르면 위 timing_limit_reached 로 이어진다)
+      setTimingConfirmOpen(false);
+      setError("연결이 흔들렸어. 잠시 후 다시 시도해줄래?");
+    } finally {
+      timingBusyRef.current = false;
+      setTimingBusy(false);
     }
   };
 
@@ -522,6 +634,32 @@ function ReadingInner() {
     if (messages[idx]?.role !== "assistant") return false;
     if (idx === 0) return true;
     return messages[idx - 1].role !== "assistant";
+  };
+
+  // 사주톡 — 한 답을 문단별 버블로 나누고, [PILLAR:키] 직후 버블 위에 그 기둥을 밝힌 작은 사주판을 둔다
+  const renderTalkBubbles = (content: string, talk: TalkCtx, turnFirst: boolean, streaming = false) => {
+    const bubbles = parsePillarBubbles(content, talk.pillarKeys);
+    if (bubbles.length === 0) {
+      return streaming ? <ChatBubble role="assistant" content="" isFirstInTurn={turnFirst} streaming /> : null;
+    }
+    return bubbles.map((b, bi) => (
+      <div key={bi}>
+        {b.pillar && (
+          <PillarCallout
+            pillar={b.pillar}
+            saju={ctx.saju}
+            partnerSaju={talk.partnerSaju}
+            partnerName={talk.partnerName}
+          />
+        )}
+        <ChatBubble
+          role="assistant"
+          content={b.text}
+          isFirstInTurn={turnFirst && bi === 0}
+          streaming={streaming && bi === bubbles.length - 1}
+        />
+      </div>
+    ));
   };
 
   return (
@@ -596,16 +734,25 @@ function ReadingInner() {
               ? (Object.entries(recoAttach) as [RecoProduct, number][])
                   .filter(([, idx]) => idx === i)
                   .map(([p]) => p)
-                  // 그리는 것만(사주엔 연장 칩만) — 구분선은 보일 카드가 있을 때만
-                  .filter((p) => !INCHAT_ONLY_PRODUCTS.includes(p) || p === "extend")
+                  // 그리는 것만(옛 사주엔 연장 칩만, 사주톡은 시기 더 짚기 칩도) — 구분선은 보일 카드가 있을 때만
+                  .filter(
+                    (p) =>
+                      !INCHAT_ONLY_PRODUCTS.includes(p) ||
+                      p === "extend" ||
+                      (p === "saju:timing" && !!ctx.talk?.canBuyTiming && !isEnded),
+                  )
               : [];
             return (
               <div key={i}>
-                <ChatBubble
-                  role={m.role}
-                  content={m.content}
-                  isFirstInTurn={isFirstAssistantInGroup(i)}
-                />
+                {ctx.talk && m.role === "assistant" && !m.ephemeral ? (
+                  renderTalkBubbles(m.content, ctx.talk, isFirstAssistantInGroup(i))
+                ) : (
+                  <ChatBubble
+                    role={m.role}
+                    content={m.content}
+                    isFirstInTurn={isFirstAssistantInGroup(i)}
+                  />
+                )}
                 {attachedProducts.length > 0 && <OfferDivider />}
                 {attachedProducts.map((product) => {
                   if (INCHAT_ONLY_PRODUCTS.includes(product)) {
@@ -615,6 +762,16 @@ function ReadingInner() {
                           key={product}
                           state={extendState}
                           onTap={() => void handleExtendTap()}
+                        />
+                      );
+                    }
+                    if (product === "saju:timing") {
+                      return (
+                        <TimingChip
+                          key={product}
+                          done={timingDone}
+                          disabled={isStreaming || timingBusy}
+                          onTap={handleTimingTap}
                         />
                       );
                     }
@@ -653,17 +810,25 @@ function ReadingInner() {
               </button>
             </div>
           )}
-          {isStreaming && (
-            <ChatBubble
-              role="assistant"
-              content={streamingText}
-              isFirstInTurn={
-                messages.length === 0 ||
-                messages[messages.length - 1].role !== "assistant"
-              }
-              streaming
-            />
-          )}
+          {isStreaming &&
+            (ctx.talk ? (
+              renderTalkBubbles(
+                streamingText,
+                ctx.talk,
+                messages.length === 0 || messages[messages.length - 1].role !== "assistant",
+                true,
+              )
+            ) : (
+              <ChatBubble
+                role="assistant"
+                content={streamingText}
+                isFirstInTurn={
+                  messages.length === 0 ||
+                  messages[messages.length - 1].role !== "assistant"
+                }
+                streaming
+              />
+            ))}
           {error && (
             <p className="text-12 text-red-500 text-center mt-2">{error}</p>
           )}
@@ -727,14 +892,35 @@ function ReadingInner() {
         onConfirm={handleRecoConfirm}
       />
 
+      {/* 사주톡 시기 더 짚기 — 별 확인창 */}
+      {timingConfirmOpen && (
+        <StarConfirmModal
+          cost={CLARIFIER_COST}
+          balance={timingBalance}
+          loading={timingBalance === null}
+          busy={timingBusy}
+          title="시기 더 짚기"
+          subtitle="올해·내년을 달별로 더 짚어 줄게. 대화당 한 번만 살 수 있어."
+          confirmLabel={timingBusy ? "짚는 중…" : "시기 더 짚기"}
+          surface={RECHARGE_SOURCE.inchat}
+          onConfirm={() => void handleTimingConfirm()}
+          onCharge={() => {
+            setTimingConfirmOpen(false);
+            setRechargeNeed(CLARIFIER_COST);
+            setRechargeSheetOpen(true);
+          }}
+          onClose={() => setTimingConfirmOpen(false)}
+        />
+      )}
+
       {/* 충전 시트 */}
       {ctx && (
         <RechargeSheet
           open={rechargeSheetOpen}
           source={RECHARGE_SOURCE.inchat}
           returnTo={`/saju/reading?id=${ctx.readingId}`}
-          need={EXTEND_COST}
-          pendingUpsell={{ readingId: ctx.readingId, type: "extend" }}
+          need={rechargeNeed}
+          pendingUpsell={rechargeNeed === EXTEND_COST ? { readingId: ctx.readingId, type: "extend" } : undefined}
           onClose={() => setRechargeSheetOpen(false)}
         />
       )}

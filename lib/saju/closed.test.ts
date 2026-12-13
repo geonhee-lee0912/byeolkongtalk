@@ -95,12 +95,13 @@ test("타로 이어가기는 그대로 지나간다", async () => {
   assert.equal(((await res.json()) as { error: string }).error, "parent_not_ended");
 });
 
-test("/saju · /saju/concern 은 사주 운세로 보낸다", () => {
-  for (const f of ["app/(consultations)/saju/page.tsx", "app/(consultations)/saju/concern/page.tsx"]) {
-    const s = readFileSync(f, "utf8");
-    assert.ok(!s.includes('"use client"'), f);
-    assert.match(s, /redirect\("\/fortune"\)/, f);
-  }
+test("/saju 는 첫 탭으로 보내고, /saju/concern 은 사주톡 입구다", () => {
+  const entry = readFileSync("app/(consultations)/saju/page.tsx", "utf8");
+  assert.ok(!entry.includes('"use client"'));
+  assert.match(entry, /redirect\("\/"\)/);
+  const concern = readFileSync("app/(consultations)/saju/concern/page.tsx", "utf8");
+  assert.ok(concern.includes("/api/consultations/saju/start"));
+  assert.ok(!concern.includes('redirect("/fortune")'));
 });
 
 test("지난 사주 결과에 새로 만드는 버튼이 없고, 마저 하기는 남는다", () => {
