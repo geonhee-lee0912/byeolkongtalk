@@ -64,3 +64,6 @@ const FIRST_ANSWER_CARDS: Record<SajuTalkDepth, number> = { light: 2, timing: 3,
 export function talkFirstAnswerRange(d: SajuTalkDepth): ReturnType<typeof firstAnswerRange> {
   return firstAnswerRange(FIRST_ANSWER_CARDS[d]);
 }
+
+/** 시기 더 짚기를 산 직후 화면이 보내는 말 — 채팅 라우트(Task 8)와 화면(Task 10)이 같이 쓴다 */
+export const SAJU_TIMING_REQUEST_TEXT = "시기 더 짚어 줘";
