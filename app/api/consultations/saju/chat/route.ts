@@ -37,6 +37,7 @@ import {
   talkThresholds,
 } from "@/lib/saju/talk/types";
 import { applyWrapBonuses } from "@/lib/tarot/thresholds";
+import { dropEndIfPurchasedSince } from "@/lib/tarot/reopen";
 import { readingMaterial, type TalkSajuData } from "@/lib/saju/talk/reading-material";
 import { isTimingOfferCandidate, timingOfferedBefore } from "@/lib/saju/talk/offer";
 import { visitForPrompt } from "@/lib/saju/talk/visit";
@@ -388,6 +389,23 @@ export async function POST(request: NextRequest) {
           const tail = "\n\n[END]";
           assistantText += tail;
           controller.enqueue(encoder.encode(tail));
+        }
+
+        // 다른 탭 경합 — 닫는 턴이면 저장 직전에 구매 횟수를 다시 읽는다(타로 채팅과 같은 처리). 스트림 도중 다른 탭에서
+        // '이어서 4턴'·'시기 더 짚기'를 샀으면 [END] 를 저장하지 않는다(산 턴이 닫힌 채 남지 않게) · 재조회가 실패하면 종전대로 저장한다
+        if (/\[END\]/i.test(assistantText)) {
+          const { data: now } = await supabase
+            .from("readings")
+            .select("extra_turns, clarifier_count")
+            .eq("id", reading.id)
+            .maybeSingle();
+          if (now) {
+            assistantText = dropEndIfPurchasedSince(
+              assistantText,
+              { extraTurns, clarifierCount: (reading.clarifier_count ?? 0) as number },
+              { extraTurns: now.extra_turns ?? 0, clarifierCount: now.clarifier_count ?? 0 },
+            );
+          }
         }
 
         // 스트림 완료 — user 마지막 메시지 + assistant 응답 둘 다 INSERT
