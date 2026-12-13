@@ -19,10 +19,14 @@ const SAJU_ICON: Partial<Record<SajuTalkConcern, FortuneType>> = {
   free: "nature_self",
 };
 
-function Title({ children, tag }: { children: string; tag?: string }) {
+/** 묶음 제목 — 앞 그림은 상품 그림을 빌려 쓴다(이모지 대신, 12-13 운영자) */
+function Title({ children, icon, tag }: { children: string; icon: string; tag?: string }) {
   return (
     <div className="flex items-center justify-between mb-3 px-1">
-      <p className="text-15 text-eye-purple font-bold">{children}</p>
+      <p className="text-15 text-eye-purple font-bold flex items-center gap-1.5">
+        <Image src={icon} alt="" width={24} height={24} className="object-contain flex-shrink-0" />
+        {children}
+      </p>
       {tag && <span className="text-11 font-bold text-accent bg-lilac-soft/60 px-2 py-0.5 rounded-full">{tag}</span>}
     </div>
   );
@@ -80,7 +84,7 @@ export default function HomeFeed({
     <>
       {/* ━━━ 타로 카드로 고민 털어놓기 ━━━ */}
       {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
-      <Title>🃏 타로 카드로 고민 털어놓기</Title>
+      <Title icon="/icons/fortune/tarot_counsel.webp">타로 카드로 고민 털어놓기</Title>
       <div className="flex flex-col gap-2.5 mb-2.5">
         {tarotLong.map((item) => {
           const option = byTag(item.tag);
@@ -123,7 +127,7 @@ export default function HomeFeed({
 
       {/* ━━━ 사주로 고민 털어놓기 ━━━ */}
       {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
-      <Title tag="NEW">🌙 사주로 고민 털어놓기</Title>
+      <Title icon="/icons/fortune/daily.webp" tag="NEW">사주로 고민 털어놓기</Title>
       <div className="flex flex-col gap-2.5 mb-2.5">
         {sajuLong.map((item) => (
           <LongRow
