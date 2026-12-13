@@ -105,3 +105,19 @@ test("prompt_visit_ignores_text_left_in_old_rows", () => {
   const first = visitForPrompt({ kind: "first", subjectIsSelf: false, sameMonth: false, prevQuestion: "옛 글" } as SajuTalkVisit, null, []);
   assert.deepEqual(first, { kind: "first", subjectIsSelf: false, sameMonth: false });
 });
+
+test("partner_same_concern_needs_same_partner", () => {
+  // '그 사람이랑 나' — 상대가 바뀌면 지난 상담을 '지난번엔'으로 잇지 않는다(다른 고민으로)
+  const prev: PrevSajuReading[] = [{ id: "a", emotion_tag: "saju_talk:partner", created_at: "2026-12-01T00:00:00Z", partner_profile_id: "pA" }];
+  assert.equal(resolveSajuTalkVisit(prev, "partner", NOW, true, "pB").kind, "other");
+  assert.equal(resolveSajuTalkVisit(prev, "partner", NOW, true, null).kind, "other");
+  const same = resolveSajuTalkVisit(prev, "partner", NOW, true, "pA");
+  assert.equal(same.kind, "same");
+  assert.equal(same.prevReadingId, "a");
+  // 상대 생일 모름끼리는 같은 상담으로 잇는다
+  const unknown: PrevSajuReading[] = [{ id: "b", emotion_tag: "saju_talk:partner", created_at: "2026-12-01T00:00:00Z", partner_profile_id: null }];
+  assert.equal(resolveSajuTalkVisit(unknown, "partner", NOW, true, null).kind, "same");
+  // 다른 고민은 상대를 보지 않는다
+  const love: PrevSajuReading[] = [{ id: "c", emotion_tag: "saju_talk:love", created_at: "2026-12-01T00:00:00Z" }];
+  assert.equal(resolveSajuTalkVisit(love, "love", NOW, true, null).kind, "same");
+});

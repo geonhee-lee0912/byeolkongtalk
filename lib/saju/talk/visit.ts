@@ -7,6 +7,8 @@ export interface PrevSajuReading {
   id: string;
   emotion_tag: string | null;
   created_at: string;
+  /** saju_data->partner->>profileId — '그 사람이랑 나'에서 상대가 같은지 본다(null = 상대 생일 모름) */
+  partner_profile_id?: string | null;
 }
 
 /** saju_data.talk.visit 에 저장되는 차례 — 참조만 담는다.
@@ -31,10 +33,16 @@ export function resolveSajuTalkVisit(
   concern: SajuTalkConcern,
   now: Date,
   subjectIsSelf: boolean,
+  /** '그 사람이랑 나'의 이번 상대(null = 생일 모름) — 상대가 다르면 같은 고민으로 잇지 않는다 */
+  partnerProfileId: string | null = null,
 ): SajuTalkVisit {
   if (prev.length === 0) return { kind: "first", subjectIsSelf, sameMonth: false };
   // 옛 7월 상담(talk 태그 아님)은 concernFromTag 가 null → 다른 고민으로 센다
-  const match = prev.find((p) => concernFromTag(p.emotion_tag) === concern);
+  const match = prev.find(
+    (p) =>
+      concernFromTag(p.emotion_tag) === concern &&
+      (concern !== "partner" || (p.partner_profile_id ?? null) === partnerProfileId),
+  );
   if (!match) return { kind: "other", subjectIsSelf, sameMonth: false };
   const a = kstYearMonth(new Date(match.created_at));
   const b = kstYearMonth(now);

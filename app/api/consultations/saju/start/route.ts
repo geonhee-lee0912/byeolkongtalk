@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
   // 차례에는 참조(prevReadingId)만 담는다 — 지난 고민 글·마무리는 채팅 라우트가 그때 읽는다(철회 삭제가 saju_data 를 안 본다)
   const { data: prevRows } = await supabase
     .from("readings")
-    .select("id, emotion_tag, created_at")
+    .select("id, emotion_tag, created_at, partner_profile_id:saju_data->partner->>profileId")
     .eq("user_id", userId)
     .eq("profile_id", profileId)
     .eq("consultation_type", "saju")
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
     await logError(err, { ...ctx, userId, extra: { stage: "visit_cleared_at" } });
   }
   const livePrev = ((prevRows ?? []) as PrevSajuReading[]).filter((r) => !isConversationDeleted(r, clearedAt));
-  const visit = resolveSajuTalkVisit(livePrev, concern, new Date(), me.is_primary === true);
+  const visit = resolveSajuTalkVisit(livePrev, concern, new Date(), me.is_primary === true, partnerProfileId);
 
   let sajuData: Record<string, unknown>;
   try {
