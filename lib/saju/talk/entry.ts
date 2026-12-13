@@ -1,4 +1,5 @@
 // 사주톡 입구 — 홈에서 누른 칸을 입구 화면에 넘기는 저장 키(타로의 TAROT_TAG_KEY 와 같은 역할)
+import { kstYearMonth, latestOnSaleYear } from "../../fortune/yearly.ts";
 import { isTalkConcern, type SajuTalkConcern } from "./types.ts";
 
 export const SAJU_CONCERN_KEY = "byeolkong:saju_concern";
@@ -16,3 +17,9 @@ export const SAJU_CONCERN_CARD: Record<SajuTalkConcern, { label: string; hint: s
   year: { label: "올해·내년 흐름", hint: null },
   free: { label: "직접 쓸게", hint: null },
 };
+
+/** '올해·내년 흐름' 칸 이름 — 연도 판이 바뀌는 12~1월(KST)엔 '2027년 흐름'처럼 연도로(설계 §2) */
+export function sajuYearTitle(now: Date): string {
+  const { month } = kstYearMonth(now);
+  return month === 12 || month === 1 ? `${latestOnSaleYear(now)}년 흐름` : "올해·내년 흐름";
+}

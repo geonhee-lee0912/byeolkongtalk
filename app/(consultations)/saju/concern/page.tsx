@@ -19,7 +19,7 @@ import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { concernSafetyMatch } from "@/lib/sensitive-patterns";
 import { handleConsentRequiredData } from "@/lib/consent/client";
 import { purchaseRequest } from "@/lib/tarot/purchase-request";
-import { SAJU_CONCERN_CARD, SAJU_CONCERN_KEY, readPendingSajuConcern } from "@/lib/saju/talk/entry";
+import { SAJU_CONCERN_CARD, SAJU_CONCERN_KEY, readPendingSajuConcern, sajuYearTitle } from "@/lib/saju/talk/entry";
 import { SAJU_TALK_PRICE, type SajuTalkConcern, type SajuTalkDepth } from "@/lib/saju/talk/types";
 import type { SajuResult } from "@/lib/saju/calc";
 
@@ -204,7 +204,7 @@ export default function SajuTalkEntrancePage() {
       {/* 홈에서 누른 칸 — 보여 주기만(다시 고르는 칩 없음) */}
       <div className="w-full max-w-md mx-auto px-5 mb-4">
         <div className="card p-3.5">
-          <p className="text-14 font-bold text-eye-purple">{card.label}</p>
+          <p className="text-14 font-bold text-eye-purple">{concern === "year" ? sajuYearTitle(new Date()) : card.label}</p>
           {card.hint && <p className="text-12 text-text-light mt-0.5">{card.hint}</p>}
         </div>
       </div>

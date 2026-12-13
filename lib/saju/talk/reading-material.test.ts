@@ -25,5 +25,5 @@ test("talk_reading_matches_direct_build", () => {
     saju, partner: null, concern: "love", depth: "timing", timingExtra: false,
     base: new Date(CREATED), birthYear: 1990, daeun: null,
   });
-  assert.deepEqual(got?.pillarKeys, want.pillarKeys);
+  assert.deepEqual(got, want);
 });

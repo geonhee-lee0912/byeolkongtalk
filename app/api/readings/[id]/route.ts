@@ -77,12 +77,18 @@ export async function GET(
     .maybeSingle();
 
   // 사주톡 — 별콩이가 [PILLAR:키] 로 밝힐 수 있는 기둥 목록(채팅 라우트와 같은 재료 계산). 사주톡이 아니면 null
-  const talkPillarKeys = readingMaterial({
-    saju_data: reading.saju_data,
-    saju_product: reading.saju_product as string | null,
-    created_at: reading.created_at as string,
-    clarifier_count: (reading.clarifier_count ?? 0) as number,
-  })?.pillarKeys ?? null;
+  // 화면 표시용 값이라 계산이 터져도 조회 전체를 500 으로 만들지 않는다(채팅 라우트는 엄격 그대로)
+  let talkPillarKeys: string[] | null = null;
+  try {
+    talkPillarKeys = readingMaterial({
+      saju_data: reading.saju_data,
+      saju_product: reading.saju_product as string | null,
+      created_at: reading.created_at as string,
+      clarifier_count: (reading.clarifier_count ?? 0) as number,
+    })?.pillarKeys ?? null;
+  } catch (err) {
+    await logError(err, { route: "/api/readings/[id]", userId, extra: { step: "talk_pillar_keys" } });
+  }
 
   return NextResponse.json({
     reading: {

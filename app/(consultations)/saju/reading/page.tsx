@@ -18,13 +18,14 @@ import { trackUiEvent, countUserTurns } from "@/lib/analytics/ui-events";
 import ExtendChip, { type ExtendChipState } from "@/components/upsell/ExtendChip";
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
-import { EXTEND_COST, CLARIFIER_COST } from "@/lib/upsell";
+import { CLARIFIER_COST } from "@/lib/upsell";
 import StarConfirmModal from "@/components/common/StarConfirmModal";
 import TimingChip from "@/components/saju/talk/TimingChip";
 import PillarCallout from "@/components/saju/talk/PillarCallout";
 import { parsePillarBubbles } from "@/lib/saju/talk/pillar-marker";
 import type { PillarKey } from "@/lib/saju/talk/material";
-import { SAJU_TIMING_REQUEST_TEXT, depthFromProduct } from "@/lib/saju/talk/types";
+import { SAJU_TIMING_REQUEST_TEXT, depthFromProduct, type SajuTalkDepth } from "@/lib/saju/talk/types";
+import { rechargePlan, timingCopy, type RechargeFor } from "@/lib/saju/talk/timing-ui";
 import { purchaseRequest } from "@/lib/tarot/purchase-request";
 import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
 import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
@@ -52,6 +53,7 @@ interface TalkCtx {
   partnerName?: string;
   /** 시기까지·가볍게에서만 시기 더 짚기를 판다(깊게는 이미 들어 있다) */
   canBuyTiming: boolean;
+  depth: SajuTalkDepth;
 }
 
 interface CurrentReading {
@@ -124,7 +126,7 @@ function ReadingInner() {
   const [extendState, setExtendState] = useState<ExtendChipState>("idle");
   // RechargeSheet
   const [rechargeSheetOpen, setRechargeSheetOpen] = useState(false);
-  const [rechargeNeed, setRechargeNeed] = useState(EXTEND_COST);
+  const [rechargeFor, setRechargeFor] = useState<RechargeFor>("extend");
   // 사주톡 시기 더 짚기 — 칩 → 별 확인창 → 구매 → 사용자 말로 요청
   const [timingConfirmOpen, setTimingConfirmOpen] = useState(false);
   const [timingBusy, setTimingBusy] = useState(false);
@@ -236,6 +238,7 @@ function ReadingInner() {
                   partnerSaju: reading.sajuData.partner?.saju ?? null,
                   partnerName: reading.sajuData.partner?.name,
                   canBuyTiming: talkDepth !== "deep",
+                  depth: talkDepth,
                 }
               : undefined,
           });
@@ -520,7 +523,7 @@ function ReadingInner() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 402) {
         setExtendState("idle");
-        setRechargeNeed(EXTEND_COST);
+        setRechargeFor("extend");
         setRechargeSheetOpen(true);
         return;
       }
@@ -554,6 +557,19 @@ function ReadingInner() {
       .catch(() => setTimingBalance(0));
   };
 
+  // 시기 더 짚기를 사면 서버 재료에 세운 줄이 늘어 밝힐 수 있는 기둥도 늘어난다 — 목록을 다시 받는다(실패하면 옛 목록 그대로)
+  const refreshPillarKeys = async () => {
+    if (!ctx?.talk) return;
+    try {
+      const r = await fetch(`/api/readings/${ctx.readingId}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const keys = (await r.json())?.reading?.talkPillarKeys as PillarKey[] | null | undefined;
+      if (keys) setCtx((c) => (c?.talk ? { ...c, talk: { ...c.talk, pillarKeys: keys } } : c));
+    } catch {
+      /* 표시용 목록이라 조용히 넘긴다 */
+    }
+  };
+
   const sendTimingRequest = () => {
     void sendMessage(SAJU_TIMING_REQUEST_TEXT, [...messages, { role: "user", content: SAJU_TIMING_REQUEST_TEXT }]);
   };
@@ -574,13 +590,14 @@ function ReadingInner() {
       );
       if (status === 402) {
         setTimingConfirmOpen(false);
-        setRechargeNeed(CLARIFIER_COST);
+        setRechargeFor("timing");
         setRechargeSheetOpen(true);
         return;
       }
       if (ok) {
         setTimingConfirmOpen(false);
         setTimingDone(true);
+        await refreshPillarKeys();
         sendTimingRequest();
         return;
       }
@@ -770,6 +787,7 @@ function ReadingInner() {
                         <TimingChip
                           key={product}
                           done={timingDone}
+                          depth={ctx.talk!.depth}
                           disabled={isStreaming || timingBusy}
                           onTap={handleTimingTap}
                         />
@@ -900,13 +918,13 @@ function ReadingInner() {
           loading={timingBalance === null}
           busy={timingBusy}
           title="시기 더 짚기"
-          subtitle="올해·내년을 달별로 더 짚어 줄게. 대화당 한 번만 살 수 있어."
+          subtitle={`${timingCopy(ctx?.talk?.depth ?? "light").buy}. 대화당 한 번만 살 수 있어.`}
           confirmLabel={timingBusy ? "짚는 중…" : "시기 더 짚기"}
           surface={RECHARGE_SOURCE.inchat}
           onConfirm={() => void handleTimingConfirm()}
           onCharge={() => {
             setTimingConfirmOpen(false);
-            setRechargeNeed(CLARIFIER_COST);
+            setRechargeFor("timing");
             setRechargeSheetOpen(true);
           }}
           onClose={() => setTimingConfirmOpen(false)}
@@ -919,8 +937,8 @@ function ReadingInner() {
           open={rechargeSheetOpen}
           source={RECHARGE_SOURCE.inchat}
           returnTo={`/saju/reading?id=${ctx.readingId}`}
-          need={rechargeNeed}
-          pendingUpsell={rechargeNeed === EXTEND_COST ? { readingId: ctx.readingId, type: "extend" } : undefined}
+          need={rechargePlan(rechargeFor, ctx.readingId).need}
+          pendingUpsell={rechargePlan(rechargeFor, ctx.readingId).pendingUpsell}
           onClose={() => setRechargeSheetOpen(false)}
         />
       )}
