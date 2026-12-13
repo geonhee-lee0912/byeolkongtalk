@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import { getCard, getCardImagePath } from "@/lib/tarot/cards";
 import type { DrawnCard, SpreadType } from "@/lib/tarot/spreads";
+import NightPanel from "@/components/consult/NightPanel";
 
 interface Props {
   drawnCards: DrawnCard[];
@@ -92,60 +93,7 @@ export default function CardSpreadView({
     );
   })();
 
-  if (header) {
-    return (
-      <div className="rounded-2xl bg-night overflow-hidden border border-lilac-mid/20">
-        <div className="border-b border-white/10">{header}</div>
-        <div className="relative p-5">
-          <BackgroundStars />
-          <div className="relative z-10">{inner}</div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative rounded-2xl bg-night p-5 overflow-hidden border border-lilac-mid/20">
-      <BackgroundStars />
-      <div className="relative z-10">{inner}</div>
-    </div>
-  );
-}
-
-const STAR_POSITIONS = [
-  { top: "10%", left: "8%", size: 3, delay: 0 },
-  { top: "18%", left: "88%", size: 2, delay: 0.6 },
-  { top: "32%", left: "18%", size: 2, delay: 1.2 },
-  { top: "28%", left: "72%", size: 3, delay: 0.3 },
-  { top: "48%", left: "4%", size: 2, delay: 1.8 },
-  { top: "52%", left: "94%", size: 2, delay: 0.9 },
-  { top: "66%", left: "12%", size: 3, delay: 2.1 },
-  { top: "72%", left: "82%", size: 2, delay: 0.4 },
-  { top: "86%", left: "32%", size: 2, delay: 1.5 },
-  { top: "82%", left: "60%", size: 3, delay: 0.7 },
-  { top: "14%", left: "48%", size: 2, delay: 2.3 },
-  { top: "92%", left: "8%", size: 2, delay: 1.0 },
-];
-
-function BackgroundStars() {
-  return (
-    <div className="absolute inset-0 pointer-events-none">
-      {STAR_POSITIONS.map((s, i) => (
-        <span
-          key={i}
-          className="absolute rounded-full bg-white"
-          style={{
-            top: s.top,
-            left: s.left,
-            width: `${s.size}px`,
-            height: `${s.size}px`,
-            boxShadow: `0 0 ${s.size * 2}px rgba(255,255,255,0.6)`,
-            animationDelay: `${s.delay}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
+  return <NightPanel header={header}>{inner}</NightPanel>;
 }
 
 const SIZE_MAP = {

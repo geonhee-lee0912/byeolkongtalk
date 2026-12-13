@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spreadAmountLine } from "../../tarot/spread-facts.ts";
 import {
   SAJU_TALK_PRICE,
   talkProduct,
@@ -7,6 +8,8 @@ import {
   talkEmotionTag,
   concernFromTag,
   depthLabel,
+  depthDesc,
+  talkAmountLine,
   talkThresholds,
   talkFirstAnswerRange,
   isTalkConcern,
@@ -69,5 +72,18 @@ test("talk_extend_sets_hardcap_to_abs", () => {
     const t = applyWrapBonuses(talkThresholds(d), 4, 0);
     assert.equal(t.hardCapTurn, t.absTurnCap);
     assert.equal(t.absTurnCap, talkThresholds(d).absTurnCap + 4);
+  }
+});
+
+// 풀이 고르기 깊이 카드 — 분량 줄은 같은 가격 타로 배열과 같은 말(가볍게=투카드 · 시기까지=쓰리카드 · 깊게=재회 5카드)
+test("talk_amount_line_matches_same_price_spread", () => {
+  assert.equal(talkAmountLine("light"), spreadAmountLine("two_card"));
+  assert.equal(talkAmountLine("timing"), spreadAmountLine("three_card"));
+  assert.equal(talkAmountLine("deep"), spreadAmountLine("relationship_5"));
+});
+
+test("depth_desc_every_cell_filled", () => {
+  for (const c of ["love", "partner", "work", "year", "free"] as const) {
+    for (const d of ["light", "timing", "deep"] as const) assert.ok(depthDesc(c, d).length > 0, `${c}/${d}`);
   }
 });

@@ -8,6 +8,8 @@ import {
   sajuYearTitle,
   SAJU_CONCERN_KEY,
   SAJU_TALK_DRAFT_KEY,
+  SAJU_TALK_MIN_LEN,
+  SAJU_TALK_MAX_LEN,
 } from "./entry.ts";
 
 const store = (v: string | null) => ({ getItem: (k: string) => (k === SAJU_CONCERN_KEY ? v : null) });
@@ -84,4 +86,13 @@ test("draft_cleared_on_logout_and_withdraw", () => {
   // 마이페이지 — 로그아웃·탈퇴 둘 다, 거부 시트의 탈퇴도(다른 계정이 같은 탭에서 이전 사람의 고민 글을 보지 않게)
   assert.equal((src("app/mypage/page.tsx").match(/clearSajuTalkDraft\(\s*sessionStorage\s*\)/g) ?? []).length, 2);
   assert.equal((src("components/consent/RefusalSheet.tsx").match(/clearSajuTalkDraft\(\s*sessionStorage\s*\)/g) ?? []).length, 1);
+});
+
+// ① 고민 적기 → ② 풀이 고르기 — ①에서 넘길 땐 깊이를 아직 안 골랐다(null). 글 길이 기준은 10~500
+test("draft_depth_may_be_unpicked", () => {
+  const s = memory();
+  saveSajuTalkDraft(s, { concern: "work", question: "이직해도 될까 고민이야", depth: null, partnerProfileId: undefined });
+  assert.deepEqual(readSajuTalkDraft(s, "work"), { question: "이직해도 될까 고민이야", depth: null, partnerProfileId: undefined });
+  assert.equal(SAJU_TALK_MIN_LEN, 10);
+  assert.equal(SAJU_TALK_MAX_LEN, 500);
 });

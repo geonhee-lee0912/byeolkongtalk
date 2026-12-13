@@ -23,6 +23,7 @@ const SUBS: [string, string, string][] = [
   ["/tarot/draw", "타로 카드 뽑기", "/"],
   ["/concern", "고민 적기", "/"],
   ["/saju/concern", "사주 고민 적기", "/"],
+  ["/saju/pick", "사주 풀이 고르기", "/"],
   ["/fortune/result", "운세 리포트", "/fortune"],
   ["/fortune/saju-mbti", "사주 MBTI", "/fortune"],
   ["/fortune/byeoljari/abc", "인연 별자리", "/fortune"],
@@ -107,5 +108,7 @@ test("하단탭은 타로 대화 화면에서만 숨긴다 — 결과 화면·�
   assert.equal(hidesBottomTab("/tarot/result"), false);
   assert.equal(hidesBottomTab("/tarot/draw"), false);
   assert.equal(hidesBottomTab("/tarot"), false);
-  assert.equal(hidesBottomTab("/saju/reading"), false);
+  assert.equal(hidesBottomTab("/saju/reading"), true); // 사주톡도 타로처럼 채팅방(12-13)
+  assert.equal(hidesBottomTab("/saju/result"), false);
+  assert.equal(hidesBottomTab("/saju/pick"), false);
 });

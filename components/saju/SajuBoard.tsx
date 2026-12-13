@@ -29,6 +29,8 @@ export interface SajuBoardProps {
   reveal?: boolean;
   /** 태어난 시간을 모르면 시주 칸을 그리지 않는다(사주톡 — 자정으로 계산한 가짜 시주를 보이지 않게) */
   hideUnknownHour?: boolean;
+  /** 밤하늘 판 위(사주톡 대화·결과) — 기둥 이름 글자를 밝게 */
+  onNight?: boolean;
 }
 
 const REVEAL_ORDER: Record<"year" | "month" | "day" | "hour", number> = { year: 0, month: 1, day: 2, hour: 3 };
@@ -58,6 +60,7 @@ export default function SajuBoard({
   compact = false,
   reveal = false,
   hideUnknownHour = false,
+  onNight = false,
 }: SajuBoardProps) {
   // 어드민에서 비-사주 reading(saju_data 가 SajuResult 형태가 아닌 경우 — 예: sim 의
   // today_letters 데이터)을 넘기면 elementCount 가 없어 Object.values 가 터진다.
@@ -91,7 +94,7 @@ export default function SajuBoard({
               }`}
               style={reveal ? { animationDelay: `${REVEAL_ORDER[key] * 450}ms` } : undefined}
             >
-              <div className="text-11 text-text-light text-center mb-1.5">
+              <div className={`text-11 text-center mb-1.5 ${onNight ? "text-white/70" : "text-text-light"}`}>
                 {label}
                 {isDayMaster && (
                   <span className="ml-1 text-gold font-bold"><Icon name="rate_on" size={16} /></span>
