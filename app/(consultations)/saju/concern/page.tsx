@@ -26,7 +26,11 @@ export default function SajuConcernPage() {
   const [concern, setConcern] = useState<SajuTalkConcern | null>(null);
   const [text, setText] = useState("");
   // ②에서 골랐던 깊이·상대 — 고민을 고치러 돌아와도 잃지 않게 들고만 있는다
-  const [kept, setKept] = useState<Pick<SajuTalkDraft, "depth" | "partnerProfileId">>({ depth: null, partnerProfileId: undefined });
+  // ②에서 고른 깊이·상대·누구 사주 — '고민 다시 적기'로 왔다 돌아가도 남게(Codex 리뷰 #156)
+  const [kept, setKept] = useState<Pick<SajuTalkDraft, "depth" | "partnerProfileId" | "subjectProfileId">>({
+    depth: null,
+    partnerProfileId: undefined,
+  });
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
@@ -40,7 +44,7 @@ export default function SajuConcernPage() {
     const draft = readSajuTalkDraft(sessionStorage, c);
     if (draft) {
       setText(draft.question);
-      setKept({ depth: draft.depth, partnerProfileId: draft.partnerProfileId });
+      setKept({ depth: draft.depth, partnerProfileId: draft.partnerProfileId, subjectProfileId: draft.subjectProfileId });
     }
   }, [router]);
 

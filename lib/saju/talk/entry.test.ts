@@ -105,3 +105,10 @@ test("draft_keeps_subject_profile", () => {
   saveSajuTalkDraft(s, { concern: "work", question: "엄마 일 고민이야", depth: "light", partnerProfileId: undefined });
   assert.equal(readSajuTalkDraft(s, "work")?.subjectProfileId, undefined);
 });
+
+// ② → '고민 다시 적기'(①) → ② 로 돌아와도 고른 사람이 남게 — ①이 임시 저장을 다시 쓸 때 함께 들고 간다(Codex 리뷰 #156)
+test("concern_page_keeps_subject_when_rewriting_draft", () => {
+  const s = noComments(readFileSync(new URL("../../../app/(consultations)/saju/concern/page.tsx", import.meta.url), "utf8"));
+  assert.match(s, /Pick<SajuTalkDraft, "depth" \| "partnerProfileId" \| "subjectProfileId">/);
+  assert.match(s, /subjectProfileId: draft\.subjectProfileId/);
+});
