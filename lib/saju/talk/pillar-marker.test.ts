@@ -38,3 +38,8 @@ test("trailing_partial_marker_hidden", () => {
 test("strip_pillar_markers", () => {
   assert.equal(stripPillarMarkers("a [PILLAR:day] b [PILLAR:zzz]"), "a  b ");
 });
+
+test("uppercase_marker_not_leaked", () => {
+  const b = parsePillarBubbles("[PILLAR:Day]\n배우자 자리", ALL);
+  assert.deepEqual(b, [{ text: "배우자 자리", pillar: "day" }]);
+});
