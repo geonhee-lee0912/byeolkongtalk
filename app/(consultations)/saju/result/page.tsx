@@ -9,7 +9,8 @@ import EmphasisText from "@/components/common/EmphasisText";
 import ChatBubble from "@/components/tarot/ChatBubble";
 import ConcernQuote from "@/components/tarot/ConcernQuote";
 import NightPanel from "@/components/consult/NightPanel";
-import { SajuConcernIcon, sajuConcernTitle } from "@/components/saju/talk/SajuConcernCard";
+import { sajuConcernTitle } from "@/components/saju/talk/SajuConcernCard";
+import DepthIcon from "@/components/saju/talk/DepthIcon";
 import Sheet from "@/components/common/Sheet";
 import OverlayCloseButton from "@/components/common/OverlayCloseButton";
 import { parseIntoBubbles } from "@/lib/tarot/bubbles";
@@ -18,6 +19,7 @@ import { homeSajuItem } from "@/lib/home/home-layout";
 import { latestOnSaleYear } from "@/lib/fortune/yearly";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
 import ResultUpsell from "@/components/upsell/ResultUpsell";
+import { tarotCounselCard } from "@/components/upsell/cross-cards";
 import RevisitSheet from "@/components/push/RevisitSheet";
 import SurveyResultCard from "@/components/survey/SurveyResultCard";
 import { extractClosingLine } from "@/lib/saju/closing";
@@ -60,6 +62,8 @@ interface FetchData {
     sajuProduct?: string | null;
     emotionTag?: string | null;
   };
+  /** 상담한 사주의 주인 — 다른 사람 사주로 본 상담이면 판 위에 이름(운영자 12-13) */
+  profile?: { display_name?: string | null } | null;
   messages: MessageRow[];
 }
 
@@ -154,9 +158,13 @@ function ResultPageInner() {
       ? (talkDepth ? stripPillarMarkers : (t: string) => t)(stripRecoMarkers(m.content.replace(/\[END\]\s*$/, ""))).trim()
       : m.content,
   }));
-  const closingLine = extractClosingLine(messages);
+  // 한마디는 타로 결과와 같은 규칙 — 끝인사·'다음엔 이어서 보자'·대답 말투를 떼고 요약 문단을(운영자 12-13)
+  const closingLine = extractClosingLine(messages, { excludeInvite: true });
   const saju = reading.sajuData;
   const partner = talkDepth ? (saju.partner ?? null) : null;
+  const subjectIsSelf = reading.sajuData.talk?.visit?.subjectIsSelf !== false;
+  // 다른 사람 사주로 본 상담 — 판이 누구 것인지 이름을 단다(프로필을 지웠으면 '그 사람')
+  const subjectName = talkDepth && !subjectIsSelf ? (data.profile?.display_name?.trim() || "그 사람") : null;
   // 끊긴 대화의 '이어서 대화하기'는 뺐다 — 타로 결과와 같다(결과 화면에 오면 결과로 끝, 사주톡 타로 흐름 12-13).
   // 끝나지 않은 상담도 마지막 답 뒤 6시간 안이면 보관함이 대화 화면으로 보낸다. 그 뒤엔 결과로 끝(타로와 같은 동작)
   const createdAt = new Date(reading.createdAt);
@@ -173,9 +181,10 @@ function ResultPageInner() {
       {/* 맨 위 — 타로 결과와 같은 짜임: 큰 칸 그림 · 칸 이름 · 날짜·깊이 한 줄 · 그날의 고민(사주톡 타로 흐름 12-13).
           칸이 없는 옛 사주 상담은 제목만 */}
       <div className="w-full max-w-md mx-auto px-5 mb-6">
-        {talkConcern && (
+        {/* 맨 위 그림 = 풀이 고르기의 깊이 그림(보관함 목록과 같다, 운영자 12-13) */}
+        {talkConcern && talkDepth && (
           <div className="flex justify-center mb-2">
-            <SajuConcernIcon concern={talkConcern} size={52} at={createdAt} />
+            <DepthIcon concern={talkConcern} depth={talkDepth} size={52} at={createdAt} />
           </div>
         )}
         <h1 className="font-display text-20 text-eye-purple text-center text-balance break-keep">
@@ -184,7 +193,7 @@ function ResultPageInner() {
         <p className="text-13 text-text-light text-center mt-1 mb-4">
           {`${createdAt.getMonth() + 1}월 ${createdAt.getDate()}일`}
           {talkConcern && talkDepth
-            ? ` · ${depthLabel(talkConcern, talkDepth, reading.sajuData.talk?.visit?.subjectIsSelf !== false)}`
+            ? ` · ${depthLabel(talkConcern, talkDepth, subjectIsSelf)}`
             : ""}
         </p>
         {reading.question && <ConcernQuote text={reading.question} />}
@@ -205,7 +214,10 @@ function ResultPageInner() {
               </div>
             </div>
           ) : (
-            <SajuBoard saju={saju} compact blankUnknownHour={!!talkDepth} onNight />
+            <>
+              {subjectName && <p className="text-11 font-bold text-white/70 text-center mb-2">{subjectName}</p>}
+              <SajuBoard saju={saju} compact blankUnknownHour={!!talkDepth} onNight />
+            </>
           )}
         </NightPanel>
       </div>
@@ -311,6 +323,7 @@ function ResultPageInner() {
               }
             : undefined
         }
+        also={talkConcern ? [tarotCounselCard("같은 고민, 이번엔 타로 카드 뽑아 별콩이랑 상담해봐")] : undefined}
       />
 
       <SurveyResultCard />

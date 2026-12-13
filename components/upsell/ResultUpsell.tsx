@@ -19,6 +19,7 @@ export default function ResultUpsell({
   topic,
   title,
   lead,
+  also,
 }: {
   variant: "counsel" | FortuneType;
   /** 타로 주제(counsel 일 때) — 주제 맞춤 사주 크로스셀용. */
@@ -28,9 +29,12 @@ export default function ResultUpsell({
   /** 묶음 맨 위에 같은 모양으로 얹는 카드 — 타로 결과의 '이 고민으로 카드 다시 뽑기'(lib/tarot/redraw).
    *  onClick 이 계측·이동 전 준비를 맡는다(크로스셀 계측은 붙지 않는다). */
   lead?: CrossCard & { onClick: () => void };
+  /** lead 바로 아래에 얹는 칸 — 사주 대화 결과의 '타로로 고민 상담'. 계측은 크로스셀과 같다 */
+  also?: CrossCard[];
 }) {
   const cards: (CrossCard & { onClick?: () => void })[] = [
     ...(lead ? [lead] : []),
+    ...(also ?? []),
     ...crossCards(variant, topic),
   ];
 
