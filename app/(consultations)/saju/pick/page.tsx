@@ -203,7 +203,8 @@ export default function SajuPickPage() {
         </div>
       </div>
 
-      <Divider>누구 사주로 볼까</Divider>
+      {/* '그 사람이랑 나'는 내 사주와 같이 볼 사람을 칸을 나눠 보여준다 — 한 목록처럼 보여 상대를 골라야 하는 줄 몰랐다(운영자 12-13) */}
+      <Divider>{partnerNeeded ? "내 사주" : "누구 사주로 볼까"}</Divider>
       <div className="w-full max-w-md mx-auto px-5 mb-5 flex flex-col gap-2.5">
         {selfReady && self?.saju ? (
           <div className="card p-3 flex items-center gap-3">
@@ -222,10 +223,17 @@ export default function SajuPickPage() {
             </BirthPromptButton>
           </div>
         )}
-        {partnerNeeded && selfReady && (
-          <PartnerPicker selfId={self?.id ?? null} value={partner} onChange={setPartner} disabled={submitting} />
-        )}
       </div>
+
+      {partnerNeeded && selfReady && (
+        <>
+          <Divider>같이 볼 사람</Divider>
+          <div className="w-full max-w-md mx-auto px-5 mb-5">
+            <p className="text-13 text-text-light text-center mb-3">그 사람 사주를 골라줘</p>
+            <PartnerPicker selfId={self?.id ?? null} value={partner} onChange={setPartner} disabled={submitting} />
+          </div>
+        </>
+      )}
 
       <Divider>풀이 깊이 고르기</Divider>
       <div className="w-full max-w-md mx-auto px-5">
@@ -243,13 +251,19 @@ export default function SajuPickPage() {
         </div>
       )}
 
-      {/* 시작 버튼 — 고르면 아래 탭 바로 위에 붙어 나타난다(타로와 같다). 누르면 별 확인 시트 */}
-      {ready && depth && (
+      {/* 시작 버튼 — 고르면 아래 탭 바로 위에 붙어 나타난다(타로와 같다). 누르면 별 확인 시트.
+          깊이만 고르고 같이 볼 사람을 안 골랐으면 버튼 자리에 그걸 알려준다(눌러도 아무 일 없어 보였다) */}
+      {selfReady && depth && (
         <>
           <div aria-hidden className="grow min-h-2" />
           <div className="cta-dock sticky z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] w-full max-w-md mx-auto px-5 py-3 bg-cream shadow-float-up animate-fade-in">
-            <button type="button" onClick={() => setConfirmOpen(true)} disabled={submitting} className="btn btn-primary btn-lg">
-              {`${depthLabel(concern, depth)}로 풀이 시작하기`}
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={submitting || !ready}
+              className="btn btn-primary btn-lg"
+            >
+              {ready ? `${depthLabel(concern, depth)}로 풀이 시작하기` : "같이 볼 사람을 골라줘"}
             </button>
           </div>
         </>
