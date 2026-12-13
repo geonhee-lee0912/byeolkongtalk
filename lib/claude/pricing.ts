@@ -54,6 +54,8 @@ export const RATES: Record<string, ModelRate | null> = {
   // OpenAI — tiering-cost-reanchor.mjs 의 PRICE_IN/PRICE_OUT
   "gpt-5.6-luna": oa(0.2, 1.2),
   "gpt-5-nano": oa(0.05, 0.4),
+  // OpenAI 가격표(2026-12-13 확인): $0.10 / 캐시 $0.01 / $0.50 — 캐시 0.1배라 oa() 배수와 맞다.
+  "gpt-6-luna": oa(0.1, 0.5),
   // ⚠️ gpt-5-mini 는 저 스크립트에 단가가 없다 — 사용자 확인 전까지 null.
   "gpt-5-mini": null,
 

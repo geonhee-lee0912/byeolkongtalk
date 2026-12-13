@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { costWon, RATES, USD_KRW, type Usage } from "./pricing.ts";
 import { providerOf } from "./model-registry.ts";
+import { BYEOLMARU_NARRATIVE_MODEL } from "../byeolmaru/narrative-prompt.ts";
+import { FORTUNE_CHEAP_MODEL } from "../fortune/model.ts";
 
 const zero: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -74,6 +76,16 @@ test("가격이 채워진 모델은 4개 요율을 전부 갖는다", () => {
       assert.equal(typeof r[k], "number", `${model}.${k} 가 숫자가 아니다`);
       assert.ok(r[k] >= 0, `${model}.${k} 가 음수다`);
     }
+  }
+});
+
+test("gpt-6-luna — 입력 8천·출력 1천은 ₩1.82, 별마루 서술·데일리 저가 모델이 이걸 쓴다", () => {
+  // 8000/1e6*0.10 + 1000/1e6*0.50 = 0.0013 → ×1400 = ₩1.82
+  const u: Usage = { ...zero, inputTokens: 8_000, outputTokens: 1_000 };
+  assert.deepEqual(costWon("gpt-6-luna", u), { status: "ok", won: 1.82 });
+  // 단가 없는 모델로 바꾸면 원가가 NULL 로 샌다 — 상수가 가리키는 모델에 단가가 있어야 한다
+  for (const m of [BYEOLMARU_NARRATIVE_MODEL, FORTUNE_CHEAP_MODEL]) {
+    assert.equal(costWon(m, u).status, "ok", `${m} 단가 없음`);
   }
 });
 
