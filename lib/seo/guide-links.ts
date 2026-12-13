@@ -48,6 +48,14 @@ export function questionsForSpread(type: SpreadType, all: Record<string, Questio
     .map(([slug, q]) => articleItem(slug, q));
 }
 
+/** 배열법 페이지 끝 상담 버튼 문구 — 그 고민의 배열 고르기(TAG_SPREADS)에 없는 배열이면 "이 배열로" 약속을 못 지키니 일반 문구 */
+export function spreadCtaCopy(type: SpreadType): { label: string; sub: string } {
+  const offered = (TAG_SPREADS[SPREAD_TAG[type]] ?? []).includes(type);
+  return offered
+    ? { label: "이 스프레드로 상담 받기", sub: "별콩이가 이 배열로 같이 봐 줄게" }
+    : { label: "고민 털어놓기", sub: "별콩이가 고민에 맞는 배열로 같이 봐 줄게" };
+}
+
 /** 배열법 2×2 = 고민 테마 · 같은 고민의 다른 배열(전용 먼저) · 사주 · 오늘의 카드 */
 export function nextForSpread(type: SpreadType, themes: Themes, publishedSpreads: Record<string, unknown>): RelatedLink[] {
   const tag = SPREAD_TAG[type];
