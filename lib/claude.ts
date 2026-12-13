@@ -6,6 +6,11 @@ import { join } from "path";
 import type { SajuResult, TemporalLuck } from "@/lib/saju/calc";
 import type { SajuProduct } from "@/lib/saju/products";
 import {
+  buildSajuTalkDynamic,
+  formatTalkSajuBoard,
+  type SajuTalkPromptInput,
+} from "@/lib/saju/talk/prompt";
+import {
   CONVERGE_START_TURN,
   CONVERGE_START_CHARS,
   HARD_CAP_TURN,
@@ -334,10 +339,26 @@ function continuationFirstTurnGuide(subject: "사주" | "카드"): string {
   return `\n\n## 첫 턴 가이드 — 이어가기 세션\n\n이번 턴은 지난 고민을 이어받는 첫 응답이야. (1) "지난번에 ~ 얘기 나눴었지" 식으로 지난 맥락을 가볍게 짚으며 연결 → (2) 그 위에서 이번 고민을 ${subject}로 풀이 (처음 만난 듯 새로 소개하지 말 것) → (3) §답 먼저 그대로 소신 있는 방향 답 → (4) 마무리는 「이번 턴 신호」대로(첫 풀이는 §턴 마무리 ①). 400~700자.`;
 }
 
-export interface SajuReadingContext {
+/**
+ * 옛 사주 상품(`sajuProduct`)과 사주톡(`talk`)은 둘 중 하나만 — 사주톡이면 상품 첫 턴 가이드·[오늘의 기운]·[사주 상품] 줄 대신
+ * buildSajuTalkDynamic 을 넣고 사주판은 한자 + 오행 판을 쓴다.
+ */
+export type SajuReadingContext = SajuReadingContextBase &
+  (
+    | {
+        /** 어떤 사주 상품인지 — 첫 턴 출력 구조 분기 */
+        sajuProduct: SajuProduct;
+        talk?: undefined;
+      }
+    | {
+        sajuProduct?: undefined;
+        /** 사주톡 재료·차례·제안 지시 (라우트가 상담 생성일 기준으로 계산) */
+        talk: SajuTalkPromptInput;
+      }
+  );
+
+interface SajuReadingContextBase {
   saju: SajuResult;
-  /** 어떤 사주 상품인지 — 첫 턴 출력 구조 분기 */
-  sajuProduct: SajuProduct;
   concernText: string;
   /** 사용자가 고른 감정 분류 — 별콩이 톤 조정용 (없으면 기본 톤) */
   emotionTag?: EmotionTag | string | null;
@@ -450,7 +471,8 @@ export function buildSystemMessage(ctx: SajuReadingContext): {
   const isLastConvergeTurn =
     mode === "converge" && (isAbsCapMinus1 || isHardcapMinus1NaturalPath);
 
-  const firstTurnGuide = isFirstTurn
+  // 사주톡은 첫 풀이 지시를 buildSajuTalkDynamic 이 넣는다(옛 상품 가이드 없음)
+  const firstTurnGuide = isFirstTurn && !ctx.talk
     ? ctx.continuation
       ? continuationFirstTurnGuide("사주")
       : SAJU_PRODUCT_FIRST_TURN_GUIDE[ctx.sajuProduct]
@@ -486,6 +508,33 @@ export function buildSystemMessage(ctx: SajuReadingContext): {
         : "";
 
   const emotionBlock = buildEmotionPersonaBlock(ctx.emotionTag);
+
+  if (ctx.talk) {
+    // 제안 지시는 라우트가 고른 후보 턴이어도 자유 구간 밖·위기·마무리 버튼이면 뺀다(타로 빌더와 같은 방어)
+    const talk: SajuTalkPromptInput = {
+      ...ctx.talk,
+      timingOfferCandidate:
+        ctx.talk.timingOfferCandidate && mode === "free" && !ctx.crisisActive && !ctx.forceEnd,
+    };
+    const talkDynamicPart = `---
+
+## 이번 세션 정보
+
+[고민 내용: ${ctx.concernText}]
+[지금까지 별콩이 턴 수: ${ctx.assistantTurnsSoFar}]
+
+### 사주 데이터
+
+${formatTalkSajuBoard(ctx.saju, talk.names.self)}
+
+### 사주톡
+
+${buildSajuTalkDynamic(talk, isFirstTurn)}
+
+---
+${emotionBlock}${wrapGuide}${ctx.crisisActive ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "사주판") : ""}`;
+    return { staticPart, dynamicPart: talkDynamicPart };
+  }
 
   const dynamicPart = `---
 

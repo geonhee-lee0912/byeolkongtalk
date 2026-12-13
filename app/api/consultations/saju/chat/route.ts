@@ -28,8 +28,20 @@ import {
   resolveSensitive,
   recordSensitiveAlert,
 } from "@/lib/sensitive";
-import type { SajuResult } from "@/lib/saju/calc";
+import type { DaeunPillar, SajuResult, TemporalLuck } from "@/lib/saju/calc";
 import { isSajuProduct } from "@/lib/saju/products";
+import {
+  SAJU_TIMING_REQUEST_TEXT,
+  depthFromProduct,
+  isTalkConcern,
+  talkThresholds,
+  type SajuTalkConcern,
+} from "@/lib/saju/talk/types";
+import type { SajuTalkVisit } from "@/lib/saju/talk/visit";
+import { buildTalkMaterial } from "@/lib/saju/talk/material";
+import { isTimingOfferCandidate, timingOfferedBefore } from "@/lib/saju/talk/offer";
+import type { SajuTalkPromptInput } from "@/lib/saju/talk/prompt";
+import { SELF_PROMPT_NAME, promptLabel, promptNameFor } from "@/lib/fortune/prompt-name";
 import {
   CONVERGE_START_TURN,
   CONVERGE_START_CHARS,
@@ -49,6 +61,14 @@ interface ChatBody {
   /** "대화 마무리" 버튼 — 이번 턴 그레이스풀 종료([END]) 강제 */
   forceEnd?: boolean;
 }
+
+/** 사주톡 시작 라우트(app/api/consultations/saju/start)가 저장하는 saju_data 모양 */
+type TalkSajuData = SajuResult & {
+  temporal?: TemporalLuck;
+  daeun?: DaeunPillar[];
+  partner?: { saju: SajuResult; name: string; profileId: string | null };
+  talk?: { concern: SajuTalkConcern; birthYear: number; visit: SajuTalkVisit };
+};
 
 const MAX_MESSAGES = 60; // 임시 상향. 클라가 최근 40개만 전송(slice)하므로 방어 여유. 구 30은 15왕복에서 대화가 영구 차단되던 값.
 const MAX_MESSAGE_LEN = 8000;
@@ -124,7 +144,7 @@ export async function POST(request: NextRequest) {
   // readings 조회 + 소유권 확인
   const { data: reading, error: rErr } = await supabase
     .from("readings")
-    .select("id, user_id, question, saju_data, emotion_tag, saju_product, previous_reading_id, continuation_mode, extra_turns, has_sensitive")
+    .select("id, user_id, profile_id, question, saju_data, emotion_tag, saju_product, previous_reading_id, continuation_mode, extra_turns, clarifier_count, has_sensitive, created_at")
     .eq("id", body.readingId)
     .maybeSingle();
 
@@ -136,6 +156,14 @@ export async function POST(request: NextRequest) {
   }
   if (reading.user_id !== userId) {
     return NextResponse.json({ error: "not_authorized" }, { status: 403 });
+  }
+
+  // 사주톡(saju_product talk_*)이면 새 경로 — 아니면 옛 사주 상품 경로 그대로
+  const talkDepth = depthFromProduct(reading.saju_product as string | null);
+  const sajuData = reading.saju_data as TalkSajuData;
+  if (talkDepth && (!sajuData?.talk || !isTalkConcern(sajuData.talk.concern))) {
+    // 시작 라우트가 항상 채운다 — 없으면 스트림·DB 쓰기 전에 명시적으로 실패
+    return NextResponse.json({ error: "talk_data_missing" }, { status: 500 });
   }
 
   // 누적 assistant turn 수 + chars 계산 (DB 의 messages 기준)
@@ -183,10 +211,19 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 업셀 보정 임계치 — extra_turns(연장) 반영 (사주엔 clarifier 없음)
+  // 업셀 보정 임계치 — extra_turns(연장) 반영 (옛 사주엔 clarifier 없음)
+  // 사주톡은 깊이별 타로 배열 기준(talkThresholds) + extra_turns — 시기 더 짚기(clarifier_count)는 대화 길이를 늘리지 않는다
   const extraTurns = (reading.extra_turns ?? 0) as number;
-  const thresholdOverride =
-    extraTurns > 0
+  const talkBase = talkDepth ? talkThresholds(talkDepth) : null;
+  const thresholdOverride = talkBase
+    ? {
+        convergeStartTurn: talkBase.convergeStartTurn + extraTurns,
+        convergeStartChars: talkBase.convergeStartChars,
+        hardCapTurn: talkBase.hardCapTurn + extraTurns,
+        hardCapChars: talkBase.hardCapChars,
+        absTurnCap: talkBase.absTurnCap + extraTurns,
+      }
+    : extraTurns > 0
       ? {
           convergeStartTurn: CONVERGE_START_TURN + extraTurns,
           convergeStartChars: CONVERGE_START_CHARS,
@@ -228,11 +265,62 @@ export async function POST(request: NextRequest) {
     isFirstTurn: assistantTurnsSoFar === 0,
   });
 
-  const systemMessage = buildSystemMessage({
+  // 사주톡 — 재료는 상담 생성일(KST) 기준으로 매 턴 다시 계산(결정적). 시기 더 짚기를 샀으면 한 단계 위 시기 재료
+  let talk: SajuTalkPromptInput | undefined;
+  if (talkDepth && sajuData.talk) {
+    const { concern, birthYear, visit } = sajuData.talk;
+    const clarifierCount = (reading.clarifier_count ?? 0) as number;
+    const isFirstTurn = assistantTurnsSoFar === 0;
+    // 다른 사람 사주면 그 사람 이름으로(프로필이 지워졌으면 '이 사람') — 본인은 "너"
+    let selfName = SELF_PROMPT_NAME;
+    if (!visit.subjectIsSelf) {
+      const { data: profile } = reading.profile_id
+        ? await supabase
+            .from("user_profiles")
+            .select("display_name, is_primary, relation_type")
+            .eq("id", reading.profile_id)
+            .eq("user_id", userId)
+            .maybeSingle()
+        : { data: null };
+      selfName = profile ? promptLabel(promptNameFor(profile), "이 사람") : "이 사람";
+    }
+    talk = {
+      concern,
+      depth: talkDepth,
+      visit,
+      material: buildTalkMaterial({
+        saju: sajuData,
+        partner: sajuData.partner?.saju ?? null,
+        concern,
+        depth: talkDepth,
+        timingExtra: clarifierCount >= 1,
+        base: new Date(reading.created_at as string),
+        birthYear,
+        daeun: sajuData.daeun ?? null,
+      }),
+      names: { self: selfName, partner: sajuData.partner?.name },
+      // 첫 풀이 턴의 사용자 말은 고민 본문이라 후보로 보지 않는다(타로와 같음). 마무리 버튼 턴도 제외
+      timingOfferCandidate:
+        !isFirstTurn &&
+        body.forceEnd !== true &&
+        isTimingOfferCandidate({
+          userText: lastMessage.content,
+          depth: talkDepth,
+          clarifierCount,
+          mode: wrapMode,
+          crisis: crisisActive,
+          alreadyOffered: timingOfferedBefore(
+            (pastMessages ?? []).filter((m) => m.role === "assistant").map((m) => m.content)
+          ),
+        }),
+      timingJustOpened: clarifierCount === 1 && lastMessage.content.trim() === SAJU_TIMING_REQUEST_TEXT,
+      todayPillarHanja: sajuData.temporal?.day.hanja ?? "",
+      thisMonthPillarHanja: sajuData.temporal?.month.hanja ?? "",
+    };
+  }
+
+  const baseCtx = {
     saju: reading.saju_data as SajuResult,
-    sajuProduct: isSajuProduct(reading.saju_product)
-      ? reading.saju_product
-      : "today_letters",
     concernText: reading.question ?? "",
     emotionTag: reading.emotion_tag as string | null,
     turnSignals,
@@ -243,7 +331,17 @@ export async function POST(request: NextRequest) {
     continuation,
     extendAvailable,
     thresholdOverride,
-  });
+  };
+  const systemMessage = buildSystemMessage(
+    talk
+      ? { ...baseCtx, talk }
+      : {
+          ...baseCtx,
+          sajuProduct: isSajuProduct(reading.saju_product)
+            ? reading.saju_product
+            : "today_letters",
+        }
+  );
 
   const responseHeaders: Record<string, string> = {
     "Content-Type": "text/plain; charset=utf-8",
