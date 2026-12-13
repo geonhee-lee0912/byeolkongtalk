@@ -123,6 +123,8 @@ export default function SajuPickPage() {
   const self = profiles.find((p) => p.isPrimary) ?? null;
   const selfReady = !!self && !!self.saju && !!self.birthDate;
   const partnerNeeded = concern === "partner";
+  // 혼자 보는 고민에서 다른 사람을 골랐으면 깊이 이름을 '그 사람' 쪽으로
+  const subjectIsSelf = partnerNeeded || !subject || subject === self?.id;
   const ready = selfReady && depth !== null && (!partnerNeeded || partner !== undefined);
   const cost = depth ? SAJU_TALK_PRICE[depth] : 0;
   const now = new Date();
@@ -253,7 +255,7 @@ export default function SajuPickPage() {
 
       <Divider>풀이 깊이 고르기</Divider>
       <div className="w-full max-w-md mx-auto px-5">
-        <DepthPicker concern={concern} value={depth} onChange={setDepth} disabled={submitting} />
+        <DepthPicker concern={concern} subjectIsSelf={subjectIsSelf} value={depth} onChange={setDepth} disabled={submitting} />
       </div>
 
       {(closed || error) && (
@@ -279,7 +281,7 @@ export default function SajuPickPage() {
               disabled={submitting || !ready}
               className="btn btn-primary btn-lg"
             >
-              {ready ? `${depthLabel(concern, depth)}로 풀이 시작하기` : "같이 볼 사람을 골라줘"}
+              {ready ? `${depthLabel(concern, depth, subjectIsSelf)}로 풀이 시작하기` : "같이 볼 사람을 골라줘"}
             </button>
           </div>
         </>
@@ -287,7 +289,7 @@ export default function SajuPickPage() {
 
       {confirmOpen && depth && (
         <StarConfirmModal
-          spreadLabel={depthLabel(concern, depth)}
+          spreadLabel={depthLabel(concern, depth, subjectIsSelf)}
           cost={cost}
           balance={balance}
           loading={false}

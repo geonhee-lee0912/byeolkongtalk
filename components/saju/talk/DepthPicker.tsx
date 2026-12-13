@@ -20,8 +20,11 @@ export default function DepthPicker({
   value,
   onChange,
   disabled,
+  subjectIsSelf = true,
 }: {
   concern: SajuTalkConcern;
+  /** 다른 사람 사주로 볼 때 false — '나에게 맞는 일'을 '그 사람에게 맞는 일'로 */
+  subjectIsSelf?: boolean;
   value: SajuTalkDepth | null;
   onChange: (d: SajuTalkDepth) => void;
   disabled?: boolean;
@@ -57,14 +60,14 @@ export default function DepthPicker({
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mb-1">
-                <span className="text-15 font-extrabold text-eye-purple whitespace-nowrap">{depthLabel(concern, d)}</span>
+                <span className="text-15 font-extrabold text-eye-purple whitespace-nowrap">{depthLabel(concern, d, subjectIsSelf)}</span>
                 <span className="text-11 font-bold text-text-light whitespace-nowrap">
                   <Icon name="star" size={14} className="inline align-[-2px] mr-0.5" />
                   {SAJU_TALK_PRICE[d]}별
                 </span>
               </div>
               <p className="text-11 font-medium text-eye-purple/85 mb-1">{talkAmountLine(d)}</p>
-              <p className="text-12 text-text-light leading-snug">{depthDesc(concern, d)}</p>
+              <p className="text-12 text-text-light leading-snug">{depthDesc(concern, d, subjectIsSelf)}</p>
             </div>
           </button>
         );

@@ -87,3 +87,19 @@ test("depth_desc_every_cell_filled", () => {
     for (const d of ["light", "timing", "deep"] as const) assert.ok(depthDesc(c, d).length > 0, `${c}/${d}`);
   }
 });
+
+// 다른 사람 사주로 볼 때 — '나·내'가 든 이름·설명만 '그 사람'으로, 나머지는 그대로(운영자 12-13)
+test("depth_names_for_other_subject", () => {
+  assert.equal(depthLabel("work", "light", false), "그 사람에게 맞는 일");
+  assert.equal(depthLabel("love", "light", false), "그 사람 인연의 결");
+  assert.equal(depthLabel("work", "light"), "나에게 맞는 일");
+  assert.equal(depthLabel("work", "timing", false), depthLabel("work", "timing"));
+  assert.equal(depthDesc("work", "light", false), "그 사람 강점과 잘 맞는 일하는 방식");
+  assert.equal(depthDesc("love", "light", false), "잘 맞는 사람, 그 사람이 사랑하는 방식");
+  for (const c of ["love", "work", "year", "free"] as const) {
+    for (const d of ["light", "timing", "deep"] as const) {
+      assert.ok(!/(^|\s)(나|내)(에게|와|가|\s)/.test(depthLabel(c, d, false)), `${c}.${d} label`);
+      assert.ok(!/(^|\s)(나|내)(에게|와|가|\s)/.test(depthDesc(c, d, false)), `${c}.${d} desc`);
+    }
+  }
+});
