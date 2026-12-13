@@ -30,8 +30,8 @@ export interface Usage {
 }
 
 // OpenAI 계열 파생 요율 — tiering-cost-reanchor.mjs 와 같은 배수.
-// ⚠️ cacheWrite 는 현재 도달하지 않는다 — OpenAI·Gemini 어댑터가 cacheWriteTokens 를 항상 0 으로
-//    보고한다(자동 캐싱이라 쓰기 청구가 없다). 요율만 정의해두고 곱해지진 않는다.
+// ⚠️ OpenAI 는 GPT-5.6 계열부터 캐시 쓰기를 보고·청구한다(1.25배) — 운영 타로톡은 2026-12-13 까지
+//    입력 거의 전부가 쓰기였다(openai.ts openaiSystemContent 주석). Gemini 어댑터는 여전히 0 을 보고한다.
 const OA_WRITE_MULT = 1.25;
 const OA_READ_MULT = 0.1;
 const oa = (inp: number, out: number): ModelRate => ({
@@ -54,6 +54,8 @@ export const RATES: Record<string, ModelRate | null> = {
   // OpenAI — tiering-cost-reanchor.mjs 의 PRICE_IN/PRICE_OUT
   "gpt-5.6-luna": oa(0.2, 1.2),
   "gpt-5-nano": oa(0.05, 0.4),
+  // OpenAI 가격표(2026-12-13 확인): $0.10 / 캐시 $0.01 / $0.50 — 캐시 0.1배라 oa() 배수와 맞다.
+  "gpt-6-luna": oa(0.1, 0.5),
   // ⚠️ gpt-5-mini 는 저 스크립트에 단가가 없다 — 사용자 확인 전까지 null.
   "gpt-5-mini": null,
 

@@ -58,7 +58,9 @@ export function buildNarrativeSystem(saju: SajuResult, cell: DayCell, todayGanji
 }
 
 export const NARRATIVE_KICKOFF = "오늘 내 흐름 풀어줘.";
-export const BYEOLMARU_NARRATIVE_MODEL = "gpt-5-nano"; // 원가 최소 — 나/우리 오늘 서술 전용. daily 리포트·카드 리포트(luna)와는 별개 정책(P6-2)
+// 나 오늘 서술 전용 저가 모델. daily 리포트·카드 리포트(luna)와는 별개 정책(P6-2).
+// 2026-12-13 gpt-5-nano → gpt-6-luna: OpenAI 가 nano 를 종료하며 대체로 권한 모델.
+export const BYEOLMARU_NARRATIVE_MODEL = "gpt-6-luna";
 export const NARRATIVE_MAX_TOKENS = 900;
 
 // 우리 오늘 서술 — ②-a buildNarrativeSystem 미러(나 1인 → 나+상대 2인). loadCore/formatPillars 공용.
@@ -149,7 +151,7 @@ export const PAIR_NARRATIVE_KICKOFF = "오늘 우리 사이 흐름 풀어줘.";
  *    레지스터로 넘어갔고 nano 가 그걸 못 눌렀다. 프롬프트를 더 세게 쓰는 대신 모델을 맞췄다.
  * 🔴 원가: 입력 4배·출력 3배($0.05/0.4 → $0.2/1.2 per 1M)지만 실액은 생성당 ₩0.7→₩2.3,
  *    구독자 1명 30일 +₩48 수준이다(메모리 실측 "nano 전체가 매출의 4%" 대비 감당 가능).
- * 🔴 `BYEOLMARU_NARRATIVE_MODEL`(nano)은 **나 1인 서술 전용으로 남는다** — 그쪽은 자유 줄글
+ * 🔴 `BYEOLMARU_NARRATIVE_MODEL`(당시 nano, 지금 gpt-6-luna)은 **나 1인 서술 전용으로 남는다** — 그쪽은 자유 줄글
  *    ~600자라 레지스터가 안 흔들렸다. 둘을 다시 한 상수로 합치지 말 것(용도가 갈렸다). */
 export const PAIR_REPORT_MODEL = FORTUNE_REPORT_MODEL;
 
@@ -253,7 +255,7 @@ export function buildCardReportSystem(i: CardReportPromptInput): string {
   ].join("\n");
 }
 export const CARD_REPORT_KICKOFF = "오늘 내 카드 풀어줘.";
-/** 오늘 타로는 사주 daily 와 같은 유료 리포트 모델(luna). pair/self 서술의 BYEOLMARU_NARRATIVE_MODEL(nano)과 별개. */
+/** 오늘 타로는 사주 daily 와 같은 유료 리포트 모델(luna). pair/self 서술의 BYEOLMARU_NARRATIVE_MODEL(gpt-6-luna)과 별개. */
 export const CARD_REPORT_MODEL = FORTUNE_REPORT_MODEL;
 /** 목표 1,800자(스펙 §6-2 글자수 고정값 — 문장 수(39)에서 파생시키지 말 것, p6-2-length-probe.ts
  *  상단 함정 설명 참조) JSON + 헤드룸. 실측(2026-09-20, P6-2 Task10 조정 후) 평균 ~1,836자·

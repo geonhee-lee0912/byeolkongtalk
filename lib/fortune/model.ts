@@ -7,7 +7,8 @@
 import type { FortuneType } from "./types.ts";
 
 // 무료 데일리 저가 모델 — 남은 사용처는 비활성 tarot_daily 뿐.
-export const FORTUNE_CHEAP_MODEL = "gpt-5-nano";
+// 2026-12-13 gpt-5-nano → gpt-6-luna(OpenAI 가 nano 종료 때 권한 대체).
+export const FORTUNE_CHEAP_MODEL = "gpt-6-luna";
 // 유료 리포트 모델 — 2026-08-29 sonnet→luna 이관. chat 의 CHAT_MODEL 과 우연히 같은 값이나 의미가 달라 별도 상수.
 export const FORTUNE_REPORT_MODEL = "gpt-5.6-luna";
 
