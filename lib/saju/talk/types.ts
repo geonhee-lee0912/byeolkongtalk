@@ -74,6 +74,25 @@ export function depthDesc(c: SajuTalkConcern, d: SajuTalkDepth, subjectIsSelf = 
   return (!subjectIsSelf && OTHER_DESC[c]?.[d]) || DEPTH_DESC[c][d];
 }
 
+/** 깊이 칸 그림 — 기존 운세 그림(public/icons/fortune) 중 칸 이름에 맞는 것(운영자 12-13).
+ *  "year" = 그때 파는 연도 판 그림(띠 — 화면이 FortuneIcon saju_2027 + 연도로 그린다) */
+export type DepthIconKey =
+  | "love_self" | "love_year" | "marriage"
+  | "compat" | "compat_social"
+  | "talent_path" | "career_timing" | "life_graph"
+  | "monthly" | "daily" | "good_days" | "life_full"
+  | "year";
+const DEPTH_ICON: Record<SajuTalkConcern, Record<SajuTalkDepth, DepthIconKey>> = {
+  love: { light: "love_self", timing: "love_year", deep: "marriage" },
+  partner: { light: "compat", timing: "love_year", deep: "compat_social" },
+  work: { light: "talent_path", timing: "career_timing", deep: "life_graph" },
+  year: { light: "year", timing: "monthly", deep: "life_graph" },
+  free: { light: "daily", timing: "good_days", deep: "life_full" },
+};
+export function depthIcon(c: SajuTalkConcern, d: SajuTalkDepth): DepthIconKey {
+  return DEPTH_ICON[c][d];
+}
+
 /** 깊이 카드의 분량 줄("첫 풀이 ~N자 · 질문 N번 이상") — 대화 길이 기준이 같은 타로 배열의 말 그대로 */
 export function talkAmountLine(d: SajuTalkDepth): string {
   return spreadAmountLine(d === "light" ? "two_card" : d === "timing" ? "three_card" : "relationship_5");
