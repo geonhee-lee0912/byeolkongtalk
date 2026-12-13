@@ -48,7 +48,7 @@ export default function DepthPicker({
               {Array.from({ length: n }).map((_, i) => (
                 <div
                   key={i}
-                  className="w-[18px] h-[34px] rounded-md bg-night border border-gold ring-1 ring-white flex flex-col items-center justify-center gap-1"
+                  className="w-[18px] h-[34px] rounded-lg bg-night border border-gold ring-1 ring-white flex flex-col items-center justify-center gap-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-gold/80" />
                   <span className="w-1.5 h-1.5 rounded-full bg-gold/50" />
