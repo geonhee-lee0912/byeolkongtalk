@@ -6,12 +6,13 @@ import { BRANCH_ELEMENT, STEM_ELEMENT } from "../pairing.ts";
 import { formatTalkMaterial, type TalkMaterial } from "./material.ts";
 import { timingOfferGuide } from "./offer.ts";
 import { depthLabel, talkFirstAnswerRange, type SajuTalkConcern, type SajuTalkDepth } from "./types.ts";
-import type { SajuTalkVisit } from "./visit.ts";
+import type { SajuTalkPromptVisit } from "./visit.ts";
 
 export interface SajuTalkPromptInput {
   concern: SajuTalkConcern;
   depth: SajuTalkDepth;
-  visit: SajuTalkVisit;
+  /** 채팅 라우트가 지난 상담을 읽어 만든 차례(visitForPrompt) */
+  visit: SajuTalkPromptVisit;
   material: TalkMaterial;
   names: { self: string; partner?: string };
   /** 서버가 고른 시기 더 짚기 제안 후보 턴(isTimingOfferCandidate) */

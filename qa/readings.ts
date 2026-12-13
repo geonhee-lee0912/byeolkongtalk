@@ -1,6 +1,6 @@
 // qa/readings.ts — 타로 reading 은 실제 API 로 생성, 사주는 계산만 API 로 하고 DB 에 심는다(상담 종료로 만드는 API 가 410).
 import { postJson } from "./client.ts";
-import { seedSajuReading, seedSajuTalkReading } from "./seed.ts";
+import { seedAssistantMessage, seedSajuReading, seedSajuTalkReading } from "./seed.ts";
 import type { Case } from "./types.ts";
 import type { ProfileInput } from "../lib/saju/profile-input.ts";
 import { baseDateForKst, calcDaeun, calcSaju, calcTemporalLuck, type SajuInput } from "../lib/saju/calc.ts";
@@ -127,7 +127,7 @@ function toSajuInput(p: ProfileInput): SajuInput {
   };
 }
 
-/** 같은 고민 다시 — 지난 상담 행 없이 차례만 심는다(시작 라우트가 지난 상담에서 읽어 오는 두 줄) */
+/** 같은 고민 다시 — 지난 상담 행을 먼저 심고 차례엔 그 id 만 담는다(채팅 라우트가 지난 상담에서 이 두 줄을 읽는다) */
 const SAME_VISIT_PREV = {
   prevQuestion: "올해 안에 좋은 사람 만날 수 있을까?",
   prevClosing: "다음엔 네 주변에서 새로 눈에 들어온 사람이 있는지부터 같이 보자.",
@@ -147,13 +147,20 @@ export async function createSajuTalkReading(c: Case): Promise<CreatedReading> {
     sajuData.partner = { saju: calcSaju(toSajuInput(partner)), name: partner.displayName, profileId: null };
   }
   const kind = c.product.visit ?? "first";
-  const visit: SajuTalkVisit =
-    kind === "same"
-      ? { kind, subjectIsSelf: true, sameMonth: false, ...SAME_VISIT_PREV }
-      : { kind, subjectIsSelf: true, sameMonth: false };
+  const sajuProduct = talkProduct(depth);
+  let visit: SajuTalkVisit = { kind, subjectIsSelf: true, sameMonth: false };
+  if (kind === "same") {
+    const prevId = await seedSajuTalkReading({
+      sajuData: { ...sajuData, talk: { concern, depth, birthYear: myInput.year, visit: { kind: "first", subjectIsSelf: true, sameMonth: false } } },
+      question: SAME_VISIT_PREV.prevQuestion,
+      emotionTag: talkEmotionTag(concern),
+      sajuProduct,
+    });
+    await seedAssistantMessage(prevId, SAME_VISIT_PREV.prevClosing);
+    visit = { ...visit, prevReadingId: prevId };
+  }
   sajuData.talk = { concern, depth, birthYear: myInput.year, visit };
 
-  const sajuProduct = talkProduct(depth);
   const readingId = await seedSajuTalkReading({
     sajuData,
     question: c.seedConcern,

@@ -1,6 +1,6 @@
 // 사주톡 시작 — 서버가 저장된 프로필로 사주를 계산하고 readings 한 행을 만든 뒤 깊이별 별을 뺀다.
 // (옛 /api/readings 사주 경로는 클라가 보낸 사주를 믿었다 — 여기선 프로필 id 만 받는다.)
-// 순서: 세션 → 동의 → 스위치 → body → 프로필(소유·생일) → 잔액 → 중복 → 지난 상담·차례 → insert → 차감(실패면 행 삭제).
+// 순서: 세션 → 동의 → 스위치 → body → 프로필(소유·생일) → 잔액 → 중복 → 지난 상담·차례(참조만) → insert → 차감(실패면 행 삭제).
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { requireConsent } from "@/lib/consent/require";
@@ -10,7 +10,7 @@ import { findRecentDuplicateReading } from "@/lib/reading-dedupe";
 import { calcSaju, calcTemporalLuck, calcDaeun, baseDateForKst } from "@/lib/saju/calc";
 import { profileRowToSajuInput } from "@/lib/saju/profile-input";
 import { promptNameFor } from "@/lib/fortune/prompt-name";
-import { extractClosingLine } from "@/lib/saju/closing";
+import { conversationsClearedAt, isConversationDeleted } from "@/lib/consent/conversations";
 import { kstDate } from "@/lib/admin-time";
 import { PROMPT_VERSION } from "@/lib/prompt-version";
 import { logError, ctxFromRequest } from "@/lib/logger";
@@ -101,25 +101,27 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 지난 사주 상담(운세 리포트 제외) — NULL 태그 행이 not.like 에 버려지지 않게 is.null 을 같이 건다
+  // 지난 사주 상담(운세 리포트 제외) — NULL 태그 행이 not.like 에 버려지지 않게 is.null 을 같이 건다.
+  // 동의 철회로 대화를 지운 상담은 빼고 센다(지워진 대화를 "지난번엔 ~" 으로 꺼내지 않게).
+  // 차례에는 참조(prevReadingId)만 담는다 — 지난 고민 글·마무리는 채팅 라우트가 그때 읽는다(철회 삭제가 saju_data 를 안 본다)
   const { data: prevRows } = await supabase
     .from("readings")
-    .select("id, emotion_tag, question, created_at")
+    .select("id, emotion_tag, created_at")
     .eq("user_id", userId)
     .eq("profile_id", profileId)
     .eq("consultation_type", "saju")
     .or("emotion_tag.is.null,emotion_tag.not.like.fortune:*")
     .order("created_at", { ascending: false })
     .limit(20);
-  const visit = resolveSajuTalkVisit((prevRows ?? []) as PrevSajuReading[], concern, new Date(), me.is_primary === true);
-  if (visit.kind === "same" && visit.prevReadingId) {
-    const { data: prevMsgs } = await supabase
-      .from("messages")
-      .select("role, content")
-      .eq("reading_id", visit.prevReadingId)
-      .order("created_at", { ascending: true });
-    visit.prevClosing = extractClosingLine((prevMsgs ?? []) as { role: "user" | "assistant"; content: string }[]);
+  let clearedAt: string | null = null;
+  try {
+    clearedAt = await conversationsClearedAt(supabase, userId);
+  } catch (err) {
+    // 차례 판정만 흐려진다 — 채팅 라우트가 지워진 고민 글을 읽으면 '다른 고민'으로 내린다
+    await logError(err, { ...ctx, userId, extra: { stage: "visit_cleared_at" } });
   }
+  const livePrev = ((prevRows ?? []) as PrevSajuReading[]).filter((r) => !isConversationDeleted(r, clearedAt));
+  const visit = resolveSajuTalkVisit(livePrev, concern, new Date(), me.is_primary === true);
 
   let sajuData: Record<string, unknown>;
   try {

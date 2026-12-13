@@ -39,6 +39,7 @@ import {
 import { applyWrapBonuses } from "@/lib/tarot/thresholds";
 import { readingMaterial, type TalkSajuData } from "@/lib/saju/talk/reading-material";
 import { isTimingOfferCandidate, timingOfferedBefore } from "@/lib/saju/talk/offer";
+import { visitForPrompt } from "@/lib/saju/talk/visit";
 import type { SajuTalkPromptInput } from "@/lib/saju/talk/prompt";
 import { SELF_PROMPT_NAME, promptLabel, promptNameFor } from "@/lib/fortune/prompt-name";
 import {
@@ -253,9 +254,31 @@ export async function POST(request: NextRequest) {
   // 사주톡 — 재료는 상담 생성일(KST) 기준으로 매 턴 다시 계산(결정적). 시기 더 짚기를 샀으면 한 단계 위 시기 재료
   let talk: SajuTalkPromptInput | undefined;
   if (talkDepth && sajuData.talk) {
-    const { concern, visit } = sajuData.talk;
+    const { concern, visit: storedVisit } = sajuData.talk;
     const clarifierCount = (reading.clarifier_count ?? 0) as number;
     const isFirstTurn = assistantTurnsSoFar === 0;
+    // 같은 고민 다시 — 지난 고민 글·마무리 한 줄은 saju_data 에 없다(참조만). 같은 회원의 지난 상담에서 지금 읽는다.
+    // 동의 철회로 지워졌으면 question 이 비어 visitForPrompt 가 '다른 고민'으로 내린다. 위기 신호가 있던 상담은 마무리를 안 읽는다
+    let prev: { question: string | null; has_sensitive: boolean | null } | null = null;
+    let prevMsgs: { role: "user" | "assistant"; content: string }[] = [];
+    if (storedVisit.kind === "same" && storedVisit.prevReadingId) {
+      const { data: prevRow } = await supabase
+        .from("readings")
+        .select("question, has_sensitive")
+        .eq("id", storedVisit.prevReadingId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      prev = prevRow ?? null;
+      if (prev?.question?.trim() && !prev.has_sensitive) {
+        const { data: msgs } = await supabase
+          .from("messages")
+          .select("role, content")
+          .eq("reading_id", storedVisit.prevReadingId)
+          .order("created_at", { ascending: true });
+        prevMsgs = (msgs ?? []) as { role: "user" | "assistant"; content: string }[];
+      }
+    }
+    const visit = visitForPrompt(storedVisit, prev, prevMsgs);
     // 다른 사람 사주면 그 사람 이름으로(프로필이 지워졌으면 '이 사람') — 본인은 "너"
     let selfName = SELF_PROMPT_NAME;
     if (!visit.subjectIsSelf) {

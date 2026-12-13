@@ -11,6 +11,8 @@ export const state = {
   profiles: [] as Row[],
   prevReadings: [] as Row[],
   messages: [] as Row[],
+  /** consent_cleanups.done_at — 마지막으로 대화를 지운 시각(없으면 null) */
+  clearedAt: null as string | null,
   balance: 1000,
   spendOk: true,
   dup: null as { id: string; starsSpent: number } | null,
@@ -26,6 +28,7 @@ export function reset(): void {
   state.profiles = [];
   state.prevReadings = [];
   state.messages = [];
+  state.clearedAt = null;
   state.balance = 1000;
   state.spendOk = true;
   state.dup = null;
@@ -61,6 +64,7 @@ export function getServiceSupabase() {
       let op = "select";
       let ids: unknown[] | null = null;
       let readingId: unknown = null;
+      let userId: unknown = undefined; // .eq("user_id") 를 안 걸면 남의 행도 돌려준다 — 라우트의 소유 필터를 잠근다
       const q = {
         select: (_c?: string) => q,
         insert: (row: Row) => {
@@ -81,16 +85,25 @@ export function getServiceSupabase() {
         eq: (c: string, v: unknown) => {
           if (op === "delete" && c === "id") state.deleted.push(String(v));
           if (c === "reading_id") readingId = v;
+          if (c === "user_id") userId = v;
           return q;
         },
         or: () => q,
         order: () => q,
         limit: () => q,
         single: async () => ({ data: { id: "new-reading" }, error: null }),
+        maybeSingle: async () => {
+          state.calls.push(`maybeSingle:${table}`);
+          if (table === "consent_cleanups") return { data: state.clearedAt ? { done_at: state.clearedAt } : null, error: null };
+          return { data: null, error: null };
+        },
         then: (resolve: (v: { data: unknown; error: null }) => void) => {
           if (op !== "select") return resolve({ data: null, error: null });
           state.calls.push(`select:${table}`);
-          if (table === "user_profiles") return resolve({ data: state.profiles.filter((r) => !ids || ids.includes(r.id)), error: null });
+          if (table === "user_profiles") {
+            const rows = state.profiles.filter((r) => (!ids || ids.includes(r.id)) && (userId === undefined || r.user_id === userId));
+            return resolve({ data: rows, error: null });
+          }
           if (table === "readings") return resolve({ data: state.prevReadings, error: null });
           if (table === "messages") return resolve({ data: state.messages.filter((m) => m.reading_id === readingId), error: null });
           return resolve({ data: [], error: null });

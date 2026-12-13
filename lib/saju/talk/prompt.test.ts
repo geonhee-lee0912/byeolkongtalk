@@ -5,7 +5,7 @@ import { firstAnswerRange } from "../../tarot/spread-facts.ts";
 import { buildSystemMessage } from "../../claude.ts";
 import { buildTalkMaterial } from "./material.ts";
 import { buildSajuTalkDynamic, type SajuTalkPromptInput } from "./prompt.ts";
-import type { SajuTalkVisit } from "./visit.ts";
+import { visitForPrompt, type SajuTalkPromptVisit } from "./visit.ts";
 import type { SajuTalkConcern, SajuTalkDepth } from "./types.ts";
 import { TIMING_OFFER_MARKER } from "./offer.ts";
 
@@ -16,14 +16,14 @@ const noHour = calcSaju({ ...INPUT, hour: null });
 const partnerSaju = calcSaju({ year: 1992, month: 9, day: 3, hour: 9, minute: 0, gender: "male" });
 const temporal = calcTemporalLuck(BASE, 1990);
 const daeun = calcDaeun(INPUT, 9);
-const FIRST: SajuTalkVisit = { kind: "first", subjectIsSelf: true, sameMonth: false };
+const FIRST: SajuTalkPromptVisit = { kind: "first", subjectIsSelf: true, sameMonth: false };
 
 function input(
   o: Partial<{
     s: SajuResult;
     concern: SajuTalkConcern;
     depth: SajuTalkDepth;
-    visit: SajuTalkVisit;
+    visit: SajuTalkPromptVisit;
     timingExtra: boolean;
     timingOfferCandidate: boolean;
     timingJustOpened: boolean;
@@ -74,7 +74,7 @@ test("first_turn_has_range_for_depth", () => {
 });
 
 test("same_visit_has_prev_lines", () => {
-  const visit: SajuTalkVisit = {
+  const visit: SajuTalkPromptVisit = {
     kind: "same",
     subjectIsSelf: true,
     prevReadingId: "r1",
@@ -90,8 +90,21 @@ test("same_visit_has_prev_lines", () => {
   assert.ok(buildSajuTalkDynamic(input({ visit: { ...visit, prevClosing: null } }), true).includes("(기록 없음)"));
 });
 
+test("purged_prev_reads_as_other_without_quote", () => {
+  // 동의 철회로 지난 상담의 고민 글이 지워졌으면 '같은 고민 다시'의 인용 줄을 만들지 않고 다른 고민으로
+  const visit = visitForPrompt(
+    { kind: "same", subjectIsSelf: true, prevReadingId: "r1", sameMonth: true },
+    { question: null, has_sensitive: false },
+    [],
+  );
+  const text = buildSajuTalkDynamic(input({ visit }), true);
+  assert.ok(text.includes("[이번 상담 차례: 다른 고민]"));
+  assert.ok(!text.includes("같은 고민 다시"));
+  assert.ok(!text.includes("지난 고민 한 줄") && !text.includes("지난번엔"));
+});
+
 test("same_month_uses_today_pillar", () => {
-  const visit: SajuTalkVisit = { kind: "same", subjectIsSelf: true, prevQuestion: "q", prevClosing: null, sameMonth: true };
+  const visit: SajuTalkPromptVisit = { kind: "same", subjectIsSelf: true, prevQuestion: "q", prevClosing: null, sameMonth: true };
   const text = buildSajuTalkDynamic(input({ visit }), true);
   assert.ok(text.includes("이번 달 기운이 지난번과 같으니 오늘의 두 글자를 바뀐 재료로"));
   assert.ok(text.includes(temporal.day.hanja));
@@ -140,7 +153,7 @@ test("no_korean_ganji_in_dynamic", () => {
   const BRANCH_KR = ["자", "축", "인", "묘", "진", "사", "오", "미", "신", "유", "술", "해"];
   const ganji: string[] = [];
   for (let i = 0; i < 60; i++) ganji.push(STEM_KR[i % 10] + BRANCH_KR[i % 12]);
-  const visits: SajuTalkVisit[] = [
+  const visits: SajuTalkPromptVisit[] = [
     FIRST,
     { kind: "first", subjectIsSelf: false, sameMonth: false },
     { kind: "same", subjectIsSelf: true, prevQuestion: "q", prevClosing: "c", sameMonth: true },

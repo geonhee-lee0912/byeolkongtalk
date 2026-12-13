@@ -109,6 +109,13 @@ export async function seedSajuTalkReading(input: {
   return data.id as string;
 }
 
+/** 상담에 별콩이 말 한 줄을 심는다 — 사주톡 '같은 고민 다시' QA 의 지난 상담 마무리용 */
+export async function seedAssistantMessage(readingId: string, content: string): Promise<void> {
+  const db = getServiceSupabase();
+  const { error } = await db.from("messages").insert({ reading_id: readingId, role: "assistant", content });
+  if (error) throw new Error(`[seed] 메시지 심기 실패: ${error.message}`);
+}
+
 export async function getBalance(): Promise<number> {
   const db = getServiceSupabase();
   const { data } = await db

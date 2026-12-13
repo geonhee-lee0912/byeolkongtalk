@@ -49,6 +49,7 @@ const post = (body: unknown) =>
 
 const profile = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
+  user_id: "u1",
   display_name: id === "me" ? "나" : "상대",
   is_primary: id === "me",
   relation_type: id === "me" ? "self" : "partner",
@@ -188,7 +189,7 @@ test("spend_failure_rolls_back_row", async () => {
   assert.deepEqual(fakes.state.deleted, ["new-reading"]);
 });
 
-test("visit_same_fills_closing", async () => {
+test("visit_same_stores_reference_only", async () => {
   const { fakes, POST } = await setup();
   fakes.state.prevReadings = [
     { id: "r-old", emotion_tag: null, question: "옛 상담", created_at: "2026-01-01T00:00:00Z" },
@@ -204,7 +205,69 @@ test("visit_same_fills_closing", async () => {
   assert.equal(visit.kind, "same");
   assert.equal(visit.prevReadingId, "r-prev");
   assert.equal(visit.subjectIsSelf, true);
-  assert.equal(visit.prevClosing, "천천히 와도 괜찮아.");
+  // 지난 고민 글·마무리는 saju_data 에 복사하지 않는다 — 동의 철회 삭제가 saju_data 를 안 봐서 남는다. 채팅 때 참조로 읽는다
+  assert.equal("prevQuestion" in visit, false);
+  assert.equal("prevClosing" in visit, false);
+  const stored = JSON.stringify(fakes.state.inserted[0].saju_data);
+  assert.ok(!stored.includes("지난번 질문") && !stored.includes("천천히 와도 괜찮아"));
+  assert.ok(!fakes.state.calls.includes("select:messages"));
+});
+
+test("visit_skips_conversations_deleted_by_consent_purge", async () => {
+  // 정리(12-05) 전 상담은 대화·고민 글이 지워졌다 — "지난번엔 ~" 을 말하지 않게 차례에서 뺀다
+  const { fakes, POST } = await setup();
+  fakes.state.clearedAt = "2026-12-05T00:00:00Z";
+  fakes.state.prevReadings = [
+    { id: "r-gone", emotion_tag: "saju_talk:love", question: null, created_at: "2026-12-01T00:00:00Z" },
+  ];
+  let res = await POST(post(base));
+  assert.equal(res.status, 200);
+  let visit = (fakes.state.inserted[0].saju_data as { talk: { visit: Record<string, unknown> } }).talk.visit;
+  assert.equal(visit.kind, "first");
+  assert.equal(visit.prevReadingId, undefined);
+
+  // 정리 뒤에 만든 상담은 그대로 센다
+  const again = await setup();
+  again.fakes.state.clearedAt = "2026-12-05T00:00:00Z";
+  again.fakes.state.prevReadings = [
+    { id: "r-new", emotion_tag: "saju_talk:love", question: "정리 뒤 질문", created_at: "2026-12-06T00:00:00Z" },
+    { id: "r-gone", emotion_tag: "saju_talk:love", question: null, created_at: "2026-12-01T00:00:00Z" },
+  ];
+  res = await again.POST(post(base));
+  visit = (again.fakes.state.inserted[0].saju_data as { talk: { visit: Record<string, unknown> } }).talk.visit;
+  assert.equal(visit.kind, "same");
+  assert.equal(visit.prevReadingId, "r-new");
+});
+
+const noInsertNoSpend = (calls: string[]) => {
+  assert.ok(!calls.includes("insert:readings"), calls.join(","));
+  assert.ok(!calls.includes("spendStars"), calls.join(","));
+};
+
+test("foreign_partner_404_no_spend", async () => {
+  // 남의 프로필 id 를 상대로 넣어도 내 프로필로 걸러져 404 — 별을 빼기 전에
+  const { fakes, POST } = await setup();
+  fakes.state.profiles = [profile("me"), profile("p2", { user_id: "u2" })];
+  const res = await POST(post({ ...base, concern: "partner", partnerProfileId: "p2" }));
+  assert.equal(res.status, 404);
+  assert.equal((await res.json()).error, "profile_not_found");
+  noInsertNoSpend(fakes.state.calls);
+});
+
+test("foreign_self_404_no_spend", async () => {
+  const { fakes, POST } = await setup();
+  fakes.state.profiles = [profile("me", { user_id: "u2" })];
+  const res = await POST(post(base));
+  assert.equal(res.status, 404);
+  assert.equal((await res.json()).error, "profile_not_found");
+  noInsertNoSpend(fakes.state.calls);
+
+  // 없는 프로필도 같다
+  const none = await setup();
+  none.fakes.state.profiles = [];
+  const r2 = await none.POST(post(base));
+  assert.equal(r2.status, 404);
+  noInsertNoSpend(none.fakes.state.calls);
 });
 
 test("work_deep_stores_daeun", async () => {
