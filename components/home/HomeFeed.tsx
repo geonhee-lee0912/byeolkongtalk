@@ -5,22 +5,28 @@ import type { FortuneType } from "@/lib/fortune/types";
 import type { SajuTalkConcern } from "@/lib/saju/talk/types";
 import { HOME_SAJU_ITEMS, HOME_TAROT_ITEMS, homeSajuYearTitle } from "@/lib/home/home-layout";
 import { FortuneIcon } from "@/components/fortune/FortuneIcon";
+import { latestOnSaleYear } from "@/lib/fortune/yearly";
 
 export type HomeSection = "tarot" | "saju";
 
 const byTag = (tag: EmotionTag): EmotionOption => EMOTION_OPTIONS.find((o) => o.tag === tag)!;
 
-/** 사주 칸 그림 — 긴 줄 3칸만(나란히 칸은 글자만). 사주 상품 아이콘을 빌려 쓴다 */
+/** 사주 칸 그림 — 사주 상품 아이콘을 빌려 쓴다. 올해·내년 칸은 연도 판 그림이라 따로(마운트 뒤 연도로) */
 const SAJU_ICON: Partial<Record<SajuTalkConcern, FortuneType>> = {
   love: "love_self",
   partner: "compat",
   work: "career_timing",
+  free: "nature_self",
 };
 
-function Title({ children, tag }: { children: string; tag?: string }) {
+/** 묶음 제목 — 앞 그림은 상품 그림을 빌려 쓴다(이모지 대신, 12-13 운영자) */
+function Title({ children, icon, tag }: { children: string; icon: string; tag?: string }) {
   return (
     <div className="flex items-center justify-between mb-3 px-1">
-      <p className="text-15 text-eye-purple font-bold">{children}</p>
+      <p className="text-15 text-eye-purple font-bold flex items-center gap-1.5">
+        <Image src={icon} alt="" width={24} height={24} className="object-contain flex-shrink-0" />
+        {children}
+      </p>
       {tag && <span className="text-11 font-bold text-accent bg-lilac-soft/60 px-2 py-0.5 rounded-full">{tag}</span>}
     </div>
   );
@@ -38,10 +44,15 @@ function LongRow({ icon, title, desc, onClick }: { icon: React.ReactNode; title:
   );
 }
 
-function HalfCell({ title, onClick }: { title: string; onClick: () => void }) {
+/** 나란히 칸 — 긴 줄을 반으로 줄인 상품 칸(그림 옆 · 이름 · 설명 한 줄). 설명은 짧게 둬서 360 폭에서도 안 잘린다 */
+function HalfCell({ icon, title, desc, onClick }: { icon: React.ReactNode; title: string; desc: string | null; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="bg-white rounded-2xl shadow-card px-3 py-3.5 text-center transition-all">
-      <p className="font-bold text-eye-purple text-14 leading-tight break-keep">{title}</p>
+    <button onClick={onClick} className="bg-white rounded-2xl shadow-card px-2 py-2.5 flex items-center gap-2 min-w-0 transition-all text-left group">
+      {icon}
+      <div className="flex-1 min-w-0">
+        <p className="font-bold text-eye-purple text-14 leading-tight truncate">{title}</p>
+        {desc && <p className="text-11 text-text-light mt-0.5 truncate">{desc}</p>}
+      </div>
     </button>
   );
 }
@@ -57,7 +68,12 @@ export default function HomeFeed({
 }) {
   // '올해·내년 흐름' 이름은 날짜에 따라 바뀐다 — 홈은 빌드 때 HTML 을 미리 만들어서, 마운트 뒤에 맞춘다(하이드레이션 불일치 방지)
   const [yearTitle, setYearTitle] = useState<string | null>(null);
-  useEffect(() => setYearTitle(homeSajuYearTitle(new Date())), []);
+  const [yearArt, setYearArt] = useState<number | null>(null);
+  useEffect(() => {
+    const now = new Date();
+    setYearTitle(homeSajuYearTitle(now));
+    setYearArt(latestOnSaleYear(now));
+  }, []);
 
   const tarotLong = HOME_TAROT_ITEMS.filter((i) => i.size === "long");
   const tarotHalf = HOME_TAROT_ITEMS.filter((i) => i.size === "half");
@@ -68,7 +84,7 @@ export default function HomeFeed({
     <>
       {/* ━━━ 타로 카드로 고민 털어놓기 ━━━ */}
       {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
-      <Title>🃏 타로 카드로 고민 털어놓기</Title>
+      <Title icon="/icons/tarot.png">타로 카드로 고민 털어놓기</Title>
       <div className="flex flex-col gap-2.5 mb-2.5">
         {tarotLong.map((item) => {
           const option = byTag(item.tag);
@@ -92,13 +108,26 @@ export default function HomeFeed({
       </div>
       <div className="grid grid-cols-2 gap-2.5 mb-7">
         {tarotHalf.map((item) => (
-          <HalfCell key={item.tag} title={item.title} onClick={() => onSelectTarot(item.tag, "tarot")} />
+          <HalfCell
+            key={item.tag}
+            title={item.title}
+            desc={item.desc}
+            onClick={() => onSelectTarot(item.tag, "tarot")}
+            icon={
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
+                style={{ background: EMOTION_GRADIENTS[item.tag] }}
+              >
+                <Image src={byTag(item.tag).icon} alt="" width={30} height={30} className="object-contain group-hover:scale-110 transition-transform" />
+              </div>
+            }
+          />
         ))}
       </div>
 
       {/* ━━━ 사주로 고민 털어놓기 ━━━ */}
       {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
-      <Title tag="NEW">🌙 사주로 고민 털어놓기</Title>
+      <Title icon="/icons/saju/nature.png" tag="NEW">사주로 고민 털어놓기</Title>
       <div className="flex flex-col gap-2.5 mb-2.5">
         {sajuLong.map((item) => (
           <LongRow
@@ -119,7 +148,18 @@ export default function HomeFeed({
           <HalfCell
             key={item.concern}
             title={item.concern === "year" ? (yearTitle ?? item.title) : item.title}
+            desc={item.desc}
             onClick={() => onSelectSaju(item.concern)}
+            icon={
+              <div className="w-9 h-9 rounded-xl bg-lilac-soft flex items-center justify-center flex-shrink-0 overflow-hidden">
+                {item.concern === "year" ? (
+                  // 연도 판 그림 — 마운트 전엔 비워 둔다(빌드 때 연도와 지금 연도가 다를 수 있다)
+                  yearArt != null && <FortuneIcon type="saju_2027" year={yearArt} size={30} />
+                ) : (
+                  <FortuneIcon type={SAJU_ICON[item.concern] ?? null} size={30} />
+                )}
+              </div>
+            }
           />
         ))}
       </div>
