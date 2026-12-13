@@ -61,3 +61,7 @@ test("seasonal_banner_first_in_dec_jan", () => {
   assert.deepEqual(visibleCards("anon", dec).slice(1).map((c) => c.id), ["intro", "gonghap"]);
   assert.deepEqual(visibleCards("returning", dec).slice(1).map((c) => c.id), ["charge", "gonghap", "survey"]);
 });
+
+test("visibleCards — 날짜가 아직 없으면(마운트 전) 계절 장 없이", () => {
+  assert.deepEqual(visibleCards("anon", null).map((c) => c.id), ["intro", "gonghap"]);
+});

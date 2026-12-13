@@ -115,7 +115,11 @@ export default function Home() {
 
   // 사주톡 — 누른 칸을 입구 화면에 넘기고(sessionStorage) 입구로. 비로그인은 로그인 뒤 입구로
   const handleSelectSaju = (concern: SajuTalkConcern) => {
-    sessionStorage.setItem(SAJU_CONCERN_KEY, concern);
+    try {
+      sessionStorage.setItem(SAJU_CONCERN_KEY, concern);
+    } catch {
+      // 저장이 막힌 웹뷰여도 이동은 한다(입구는 칸을 못 받으면 칸 없이 열린다)
+    }
     trackUiEvent("home_saju_talk_clicked", { meta: { concern } });
     let loggedIn = false;
     try {

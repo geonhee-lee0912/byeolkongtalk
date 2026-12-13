@@ -50,7 +50,8 @@ export function seasonalCards(now: Date): Card[] {
 }
 
 // 관객별 노출 카드. null(로딩 중)이면 전체를 보여준다(기존 동작 유지 — 판정 전 깜빡임 최소화). 계절 장은 맨 앞.
-export function visibleCards(audience: Audience | null, now: Date): Card[] {
+export function visibleCards(audience: Audience | null, now: Date | null): Card[] {
   const base = audience === null ? CARDS : CARDS.filter((c) => c.audiences.includes(audience));
-  return [...seasonalCards(now), ...base];
+  // now 가 null 이면(마운트 전) 계절 장 없이 — 빌드한 날과 방문한 날이 달라도 서버 HTML 과 첫 렌더가 같다
+  return [...(now ? seasonalCards(now) : []), ...base];
 }
