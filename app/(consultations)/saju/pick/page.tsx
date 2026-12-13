@@ -54,6 +54,8 @@ export default function SajuPickPage() {
   const [question, setQuestion] = useState("");
   const [depth, setDepth] = useState<SajuTalkDepth | null>(null);
   const [partner, setPartner] = useState<PartnerChoice>(undefined);
+  // 혼자 보는 고민 — 누구 사주로 볼지. 없으면 내 사주
+  const [subject, setSubject] = useState<string | undefined>(undefined);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -87,6 +89,7 @@ export default function SajuPickPage() {
     setQuestion(draft.question);
     setDepth(draft.depth);
     setPartner(draft.partnerProfileId);
+    setSubject(draft.subjectProfileId);
     void (async () => {
       const me = await fetch("/api/auth/me", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
@@ -106,8 +109,8 @@ export default function SajuPickPage() {
   // 고른 것이 바뀔 때마다 임시 저장 — 충전하러 다녀오거나 고민을 고치러 ①에 갔다 와도 남게
   useEffect(() => {
     if (!concern) return;
-    saveSajuTalkDraft(sessionStorage, { concern, question, depth, partnerProfileId: partner });
-  }, [concern, question, depth, partner]);
+    saveSajuTalkDraft(sessionStorage, { concern, question, depth, partnerProfileId: partner, subjectProfileId: subject });
+  }, [concern, question, depth, partner, subject]);
 
   if (!concern || profiles === null) {
     return (
@@ -120,6 +123,8 @@ export default function SajuPickPage() {
   const self = profiles.find((p) => p.isPrimary) ?? null;
   const selfReady = !!self && !!self.saju && !!self.birthDate;
   const partnerNeeded = concern === "partner";
+  // 혼자 보는 고민에서 다른 사람을 골랐으면 깊이 이름을 '그 사람' 쪽으로
+  const subjectIsSelf = partnerNeeded || !subject || subject === self?.id;
   const ready = selfReady && depth !== null && (!partnerNeeded || partner !== undefined);
   const cost = depth ? SAJU_TALK_PRICE[depth] : 0;
   const now = new Date();
@@ -134,7 +139,8 @@ export default function SajuPickPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          profileId: self.id,
+          // '그 사람이랑 나'는 늘 내 사주 + 상대. 혼자 보는 고민은 고른 사람(기본 내 사주)
+          profileId: partnerNeeded ? self.id : (subject ?? self.id),
           partnerProfileId: partnerNeeded ? (partner ?? null) : undefined,
           concern,
           depth,
@@ -207,9 +213,22 @@ export default function SajuPickPage() {
       <Divider>{partnerNeeded ? "내 사주" : "누구 사주로 볼까"}</Divider>
       <div className="w-full max-w-md mx-auto px-5 mb-5 flex flex-col gap-2.5">
         {selfReady && self?.saju ? (
-          <div className="card p-3 flex items-center gap-3">
-            <SajuIdentityRow saju={self.saju} title="내 사주" caption={sajuCaption(self.saju, self)} />
-          </div>
+          partnerNeeded ? (
+            <div className="card p-3 flex items-center gap-3">
+              <SajuIdentityRow saju={self.saju} title="내 사주" caption={sajuCaption(self.saju, self)} />
+            </div>
+          ) : (
+            // 혼자 보는 고민도 누구 사주로 볼지 고른다 — 내 사주가 맨 위·기본, 새로 넣기도(운영자 12-13)
+            <PartnerPicker
+              includeSelf
+              selfId={self.id}
+              value={subject ?? self.id}
+              onChange={(v) => {
+                if (typeof v === "string") setSubject(v);
+              }}
+              disabled={submitting}
+            />
+          )
         ) : (
           <div className="card p-4 text-center">
             <p className="text-13 text-eye-purple mb-3">내 사주를 보려면 생일이 필요해</p>
@@ -229,7 +248,6 @@ export default function SajuPickPage() {
         <>
           <Divider>같이 볼 사람</Divider>
           <div className="w-full max-w-md mx-auto px-5 mb-5">
-            <p className="text-13 text-text-light text-center mb-3">그 사람 사주를 골라줘</p>
             <PartnerPicker selfId={self?.id ?? null} value={partner} onChange={setPartner} disabled={submitting} />
           </div>
         </>
@@ -237,7 +255,7 @@ export default function SajuPickPage() {
 
       <Divider>풀이 깊이 고르기</Divider>
       <div className="w-full max-w-md mx-auto px-5">
-        <DepthPicker concern={concern} value={depth} onChange={setDepth} disabled={submitting} />
+        <DepthPicker concern={concern} subjectIsSelf={subjectIsSelf} value={depth} onChange={setDepth} disabled={submitting} />
       </div>
 
       {(closed || error) && (
@@ -263,7 +281,7 @@ export default function SajuPickPage() {
               disabled={submitting || !ready}
               className="btn btn-primary btn-lg"
             >
-              {ready ? `${depthLabel(concern, depth)}로 풀이 시작하기` : "같이 볼 사람을 골라줘"}
+              {ready ? `${depthLabel(concern, depth, subjectIsSelf)}로 풀이 시작하기` : "같이 볼 사람을 골라줘"}
             </button>
           </div>
         </>
@@ -271,7 +289,7 @@ export default function SajuPickPage() {
 
       {confirmOpen && depth && (
         <StarConfirmModal
-          spreadLabel={depthLabel(concern, depth)}
+          spreadLabel={depthLabel(concern, depth, subjectIsSelf)}
           cost={cost}
           balance={balance}
           loading={false}

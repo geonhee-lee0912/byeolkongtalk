@@ -47,8 +47,19 @@ const DEPTH_LABEL: Record<SajuTalkConcern, Record<SajuTalkDepth, string>> = {
   year: { light: "한 해 큰 그림", timing: "달별 흐름", deep: "달별 + 3년" },
   free: { light: "가볍게", timing: "시기까지", deep: "깊게" },
 };
-export function depthLabel(c: SajuTalkConcern, d: SajuTalkDepth): string {
-  return DEPTH_LABEL[c][d];
+/** 다른 사람 사주로 볼 때 — '나·내'가 든 이름·설명만 '그 사람'으로 바꾼다. 나머지는 원래 이름 그대로(운영자 12-13) */
+const OTHER_LABEL: Partial<Record<SajuTalkConcern, Partial<Record<SajuTalkDepth, string>>>> = {
+  love: { light: "그 사람 인연의 결" },
+  work: { light: "그 사람에게 맞는 일" },
+};
+const OTHER_DESC: Partial<Record<SajuTalkConcern, Partial<Record<SajuTalkDepth, string>>>> = {
+  love: { light: "잘 맞는 사람, 그 사람이 사랑하는 방식" },
+  work: { light: "그 사람 강점과 잘 맞는 일하는 방식" },
+};
+
+/** subjectIsSelf=false — 내 사주가 아닌 다른 사람 사주로 보는 상담 */
+export function depthLabel(c: SajuTalkConcern, d: SajuTalkDepth, subjectIsSelf = true): string {
+  return (!subjectIsSelf && OTHER_LABEL[c]?.[d]) || DEPTH_LABEL[c][d];
 }
 
 /** 풀이 고르기 깊이 카드의 한 줄 설명 — 이름(depthLabel)이 '무엇'이면 이건 '무엇을 보는지'(타로 스프레드 카드 설명줄과 같은 자리) */
@@ -59,8 +70,8 @@ const DEPTH_DESC: Record<SajuTalkConcern, Record<SajuTalkDepth, string>> = {
   year: { light: "한 해의 큰 흐름과 조심할 것", timing: "달마다 짚어 보는 한 해", deep: "달별 흐름에 앞으로 3년까지" },
   free: { light: "고민에 맞춰 짧고 가볍게", timing: "고민에 시기까지 더해서", deep: "고민을 깊고 길게" },
 };
-export function depthDesc(c: SajuTalkConcern, d: SajuTalkDepth): string {
-  return DEPTH_DESC[c][d];
+export function depthDesc(c: SajuTalkConcern, d: SajuTalkDepth, subjectIsSelf = true): string {
+  return (!subjectIsSelf && OTHER_DESC[c]?.[d]) || DEPTH_DESC[c][d];
 }
 
 /** 깊이 카드의 분량 줄("첫 풀이 ~N자 · 질문 N번 이상") — 대화 길이 기준이 같은 타로 배열의 말 그대로 */

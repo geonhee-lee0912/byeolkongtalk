@@ -37,6 +37,8 @@ export interface SajuTalkDraft {
   depth: SajuTalkDepth | null;
   /** string = 고른 사람 · null = 상대 생일 모름 · undefined = 아직 안 고름 */
   partnerProfileId: string | null | undefined;
+  /** 누구 사주로 볼지(혼자 보는 고민) — 없으면 내 사주 */
+  subjectProfileId?: string;
 }
 
 export function saveSajuTalkDraft(storage: Pick<Storage, "setItem">, d: SajuTalkDraft & { concern: SajuTalkConcern }): void {
@@ -61,6 +63,7 @@ export function readSajuTalkDraft(storage: Pick<Storage, "getItem">, concern: Sa
     question: o.question.slice(0, SAJU_TALK_MAX_LEN),
     depth: o.depth === null ? null : o.depth,
     partnerProfileId: typeof p === "string" || p === null ? p : undefined,
+    ...(typeof o.subjectProfileId === "string" && o.subjectProfileId ? { subjectProfileId: o.subjectProfileId } : {}),
   };
 }
 

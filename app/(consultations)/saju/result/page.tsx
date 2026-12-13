@@ -50,7 +50,10 @@ interface FetchData {
   reading: {
     id: string;
     question: string;
-    sajuData: SajuResult & { partner?: { saju: SajuResult; name: string } };
+    sajuData: SajuResult & {
+      partner?: { saju: SajuResult; name: string };
+      talk?: { visit?: { subjectIsSelf?: boolean } };
+    };
     starsSpent: number;
     hasSensitive: boolean;
     createdAt: string;
@@ -180,7 +183,9 @@ function ResultPageInner() {
         </h1>
         <p className="text-13 text-text-light text-center mt-1 mb-4">
           {`${createdAt.getMonth() + 1}월 ${createdAt.getDate()}일`}
-          {talkConcern && talkDepth ? ` · ${depthLabel(talkConcern, talkDepth)}` : ""}
+          {talkConcern && talkDepth
+            ? ` · ${depthLabel(talkConcern, talkDepth, reading.sajuData.talk?.visit?.subjectIsSelf !== false)}`
+            : ""}
         </p>
         {reading.question && <ConcernQuote text={reading.question} />}
       </div>

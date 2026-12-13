@@ -96,3 +96,19 @@ test("draft_depth_may_be_unpicked", () => {
   assert.equal(SAJU_TALK_MIN_LEN, 10);
   assert.equal(SAJU_TALK_MAX_LEN, 500);
 });
+
+// 혼자 보는 고민도 누구 사주로 볼지 고른다(내 사주가 기본) — 충전하러 다녀와도 고른 사람이 남게(운영자 12-13)
+test("draft_keeps_subject_profile", () => {
+  const s = memory();
+  saveSajuTalkDraft(s, { concern: "work", question: "엄마 일 고민이야", depth: "light", partnerProfileId: undefined, subjectProfileId: "p9" });
+  assert.equal(readSajuTalkDraft(s, "work")?.subjectProfileId, "p9");
+  saveSajuTalkDraft(s, { concern: "work", question: "엄마 일 고민이야", depth: "light", partnerProfileId: undefined });
+  assert.equal(readSajuTalkDraft(s, "work")?.subjectProfileId, undefined);
+});
+
+// ② → '고민 다시 적기'(①) → ② 로 돌아와도 고른 사람이 남게 — ①이 임시 저장을 다시 쓸 때 함께 들고 간다(Codex 리뷰 #156)
+test("concern_page_keeps_subject_when_rewriting_draft", () => {
+  const s = noComments(readFileSync(new URL("../../../app/(consultations)/saju/concern/page.tsx", import.meta.url), "utf8"));
+  assert.match(s, /Pick<SajuTalkDraft, "depth" \| "partnerProfileId" \| "subjectProfileId">/);
+  assert.match(s, /subjectProfileId: draft\.subjectProfileId/);
+});
