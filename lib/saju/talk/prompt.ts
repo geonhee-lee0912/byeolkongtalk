@@ -5,6 +5,7 @@ import type { SajuResult } from "../calc.ts";
 import { BRANCH_ELEMENT, STEM_ELEMENT } from "../pairing.ts";
 import { formatTalkMaterial, type TalkMaterial } from "./material.ts";
 import { timingOfferGuide } from "./offer.ts";
+import { sajuYearTitle } from "./entry.ts";
 import { depthLabel, talkFirstAnswerRange, type SajuTalkConcern, type SajuTalkDepth } from "./types.ts";
 import type { SajuTalkPromptVisit } from "./visit.ts";
 
@@ -23,6 +24,8 @@ export interface SajuTalkPromptInput {
   todayPillarHanja: string;
   /** 상담을 만든 날의 월건(한자 두 글자) */
   thisMonthPillarHanja: string;
+  /** 머리줄 고민 이름(talkConcernLabel) — 없으면 고정 이름 */
+  concernLabel?: string;
 }
 
 const CONCERN_LABEL: Record<SajuTalkConcern, string> = {
@@ -32,6 +35,11 @@ const CONCERN_LABEL: Record<SajuTalkConcern, string> = {
   year: "올해·내년",
   free: "직접 쓴 고민",
 };
+
+/** 머리줄 고민 이름 — 올해·내년 칸은 손님이 본 칸 이름대로(12·1월엔 '2027년', 재료의 해와 같다). 상담을 만든 날 기준 */
+export function talkConcernLabel(concern: SajuTalkConcern, createdAt: Date): string {
+  return concern === "year" ? sajuYearTitle(createdAt).replace(/ 흐름$/, "") : CONCERN_LABEL[concern];
+}
 
 // 한자 간지 → "천간 오행·지지 오행"
 const STEM_HANJA_ELEMENT: Record<string, string> = {
@@ -122,7 +130,7 @@ const JUST_OPENED_GUIDE = `\n\n## 이번 턴: 시기 더 짚기를 막 열었어
 
 export function buildSajuTalkDynamic(i: SajuTalkPromptInput, isFirstTurn: boolean): string {
   return [
-    `[사주톡: ${CONCERN_LABEL[i.concern]} · ${depthLabel(i.concern, i.depth)}]`,
+    `[사주톡: ${i.concernLabel ?? CONCERN_LABEL[i.concern]} · ${depthLabel(i.concern, i.depth)}]`,
     visitBlock(i),
     "",
     formatTalkMaterial(i.material, i.names),

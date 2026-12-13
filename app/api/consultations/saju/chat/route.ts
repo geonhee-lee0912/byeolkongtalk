@@ -41,7 +41,7 @@ import { dropEndIfPurchasedSince } from "@/lib/tarot/reopen";
 import { readingMaterial, type TalkSajuData } from "@/lib/saju/talk/reading-material";
 import { isTimingOfferCandidate, timingOfferedBefore } from "@/lib/saju/talk/offer";
 import { visitForPrompt } from "@/lib/saju/talk/visit";
-import type { SajuTalkPromptInput } from "@/lib/saju/talk/prompt";
+import { talkConcernLabel, type SajuTalkPromptInput } from "@/lib/saju/talk/prompt";
 import { SELF_PROMPT_NAME, promptLabel, promptNameFor } from "@/lib/fortune/prompt-name";
 import {
   CONVERGE_START_TURN,
@@ -323,6 +323,7 @@ export async function POST(request: NextRequest) {
       timingJustOpened: clarifierCount === 1 && lastMessage.content.trim() === SAJU_TIMING_REQUEST_TEXT,
       todayPillarHanja: sajuData.temporal?.day.hanja ?? "",
       thisMonthPillarHanja: sajuData.temporal?.month.hanja ?? "",
+      concernLabel: talkConcernLabel(concern, new Date(reading.created_at as string)),
     };
   }
 

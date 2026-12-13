@@ -4,7 +4,7 @@ import { calcSaju, calcTemporalLuck, calcDaeun, type SajuInput, type SajuResult 
 import { firstAnswerRange } from "../../tarot/spread-facts.ts";
 import { buildSystemMessage } from "../../claude.ts";
 import { buildTalkMaterial } from "./material.ts";
-import { buildSajuTalkDynamic, type SajuTalkPromptInput } from "./prompt.ts";
+import { buildSajuTalkDynamic, talkConcernLabel, type SajuTalkPromptInput } from "./prompt.ts";
 import { visitForPrompt, type SajuTalkPromptVisit } from "./visit.ts";
 import type { SajuTalkConcern, SajuTalkDepth } from "./types.ts";
 import { TIMING_OFFER_MARKER } from "./offer.ts";
@@ -270,4 +270,14 @@ test("old_closing_unchanged", () => {
   });
   assert.ok(dynamicPart.includes("이 고민 이어가기"));
   assert.ok(!dynamicPart.includes("같은 고민으로 다시 보기"));
+});
+
+test("year_label_follows_card_title_in_december", () => {
+  // 12월엔 칸이 '2027년 흐름' — 머리줄도 '올해·내년'이 아니라 그 해로(별콩이가 2027년을 '올해'라 부르지 않게)
+  assert.equal(talkConcernLabel("year", new Date(2026, 11, 13)), "2027년");
+  assert.equal(talkConcernLabel("year", new Date(2026, 5, 1)), "올해·내년");
+  assert.equal(talkConcernLabel("love", new Date(2026, 11, 13)), "인연·결혼");
+  const out = buildSajuTalkDynamic({ ...input({ concern: "year" }), concernLabel: "2027년" }, false);
+  assert.ok(out.startsWith("[사주톡: 2027년 · "), out.slice(0, 40));
+  assert.ok(buildSajuTalkDynamic(input({ concern: "year" }), false).startsWith("[사주톡: 올해·내년 · "));
 });
