@@ -95,15 +95,20 @@ test("타로 이어가기는 그대로 지나간다", async () => {
   assert.equal(((await res.json()) as { error: string }).error, "parent_not_ended");
 });
 
-test("/saju 는 첫 탭으로 보내고, /saju/concern 은 사주톡 입구다", () => {
+test("/saju 는 첫 탭으로 보내고, /saju/concern → /saju/pick 이 사주톡 입구다", () => {
   const entry = readFileSync("app/(consultations)/saju/page.tsx", "utf8");
   assert.ok(!entry.includes('"use client"'));
   assert.match(entry, /redirect\("\/"\)/);
+  // 고민 적기(①) → 풀이 고르기(②)에서 시작한다(사주톡 타로 흐름 12-13)
   const concern = readFileSync("app/(consultations)/saju/concern/page.tsx", "utf8");
-  assert.ok(concern.includes("/api/consultations/saju/start"));
-  assert.ok(!concern.includes('redirect("/fortune")'));
-  // 입구가 옛 사주 상담 생성 라우트를 부르면 안 된다
-  assert.ok(!/["`']\/api\/readings["`']/.test(concern));
+  assert.ok(concern.includes('"/saju/pick"'));
+  const pick = readFileSync("app/(consultations)/saju/pick/page.tsx", "utf8");
+  assert.ok(pick.includes("/api/consultations/saju/start"));
+  for (const s of [concern, pick]) {
+    assert.ok(!s.includes('redirect("/fortune")'));
+    // 입구가 옛 사주 상담 생성 라우트를 부르면 안 된다
+    assert.ok(!/["`']\/api\/readings["`']/.test(s));
+  }
 });
 
 test("지난 사주 결과에 새로 만드는 버튼이 없고, 마저 하기는 남는다", () => {
