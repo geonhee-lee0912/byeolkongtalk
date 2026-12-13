@@ -84,7 +84,7 @@ export default function HomeFeed({
     <>
       {/* ━━━ 타로 카드로 고민 털어놓기 ━━━ */}
       {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
-      <Title icon="/icons/fortune/tarot_counsel.webp">타로 카드로 고민 털어놓기</Title>
+      <Title icon="/icons/tarot.png">타로 카드로 고민 털어놓기</Title>
       <div className="flex flex-col gap-2.5 mb-2.5">
         {tarotLong.map((item) => {
           const option = byTag(item.tag);
@@ -127,7 +127,7 @@ export default function HomeFeed({
 
       {/* ━━━ 사주로 고민 털어놓기 ━━━ */}
       {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
-      <Title icon="/icons/fortune/daily.webp" tag="NEW">사주로 고민 털어놓기</Title>
+      <Title icon="/icons/saju/nature.png" tag="NEW">사주로 고민 털어놓기</Title>
       <div className="flex flex-col gap-2.5 mb-2.5">
         {sajuLong.map((item) => (
           <LongRow
