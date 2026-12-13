@@ -8,7 +8,7 @@ describe("fortuneModel", () => {
   it("daily(별마루 유료 오늘 사주)는 luna — 다른 유료 리포트와 같은 모델(P6-2 스펙 §6-1 정합성 복구)", () => {
     assert.equal(fortuneModel("daily"), FORTUNE_REPORT_MODEL);
   });
-  it("tarot_daily(비활성 무료 잔재)만 저가 모델(nano)", () => {
+  it("tarot_daily(비활성 무료 잔재)만 저가 모델", () => {
     assert.equal(fortuneModel("tarot_daily"), FORTUNE_CHEAP_MODEL);
   });
   it("유료 리포트 5종은 luna 리포트 모델", () => {

@@ -92,6 +92,7 @@ export const openaiAdapter: ProviderAdapter = {
       // 별콩이는 thinking OFF 상당 → reasoning 최소화(anthropic 어댑터의 thinking:disabled 와 대응).
       // ⚠️ 값은 모델별로 다르다(계정 실호출 확인): gpt-5-mini/nano 는 "minimal"·"low" 만, gpt-5.6-luna
       //   는 "none"·"low" 만 지원("minimal"→400). 셋 다 되는 유일한 값이 "low" 라 이걸 쓴다.
+      //   gpt-6-luna(2026-12-13 nano 대체)도 "low" 를 받는다 — 실호출 확인.
       reasoning_effort: "low",
       stream: true,
       // usage 는 이 옵션을 켜야 **마지막 청크**에 실려 온다(기본은 안 준다).
