@@ -34,7 +34,8 @@ export default function PillarCallout({
   const board = isPartner ? partnerSaju : saju;
   if (!board) return null;
   return (
-    <div className="mb-2 max-w-[92%]">
+    // 판은 화면 가운데에(운영자 12-13 — 왼쪽에 붙어 말풍선과 어긋나 보였다)
+    <div className="mb-2 mx-auto max-w-[92%]">
       <div className="card p-3">
         {isPartner && <p className="text-11 text-text-light text-center mb-2">{partnerName ? `${partnerName}의 사주` : "그 사람 사주"}</p>}
         <SajuBoard saju={board} compact highlight={pillar} blankUnknownHour />
