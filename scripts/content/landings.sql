@@ -1,4 +1,4 @@
--- 콘텐츠(검색·인스타 자연·쇼츠)로 처음 온 사람 → 로그인 → 리딩. 지난 7일(KST), 읽기 전용.
+-- 콘텐츠(검색·인스타 자연·쇼츠·네이버 블로그)로 처음 온 사람 → 로그인 → 리딩. 지난 7일(KST), 읽기 전용.
 -- 실행: weekly-report.ts 가 이 파일을 읽어 지인 제외 목록(env CONTENT_EXCLUDED_USER_PREFIXES)을 끼워 돌린다.
 --   공개 저장소라 회원번호 앞자리는 여기 적지 않는다 — 이 파일만 run-prod-query 로 돌리면 자리표시 때문에 실패한다.
 -- 지인 6명(user_id 앞 8자리)은 방문자(anon_id) 단위로 통째로 뺀다 — 로그인 표시만 지우면 사람 수에는 남는다.
@@ -21,7 +21,7 @@ this_week as (
 src as (
   select *,
     case
-      when lower(utm_source) in ('ig_organic', 'yt_shorts') then lower(utm_source)
+      when lower(utm_source) in ('ig_organic', 'yt_shorts', 'naver_blog') then lower(utm_source)
       when referrer ~* 'naver\.' then 'naver'
       when referrer ~* 'google\.' then 'google'
       when referrer ~* 'daum\.' then 'daum'
