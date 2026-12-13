@@ -9,8 +9,9 @@ export interface StorageSummaryProps {
 }
 
 const ITEMS: { key: ReadingCategory; icon: string; label: string }[] = [
-  { key: "tarot", icon: "/icons/fortune/tarot_counsel.webp", label: "타로톡" },
-  { key: "fortune", icon: "/icons/fortune/saju_full.webp", label: "사주·운세" },
+  // 고민 상담 = 타로·사주 대화, 사주 운세 = 리포트(운영자 12-13 — 하단 탭과 같은 이름)
+  { key: "consult", icon: "/icons/fortune/tarot_counsel.webp", label: "고민 상담" },
+  { key: "fortune", icon: "/icons/fortune/saju_full.webp", label: "사주 운세" },
 ];
 
 export default function StorageSummary({ counts }: StorageSummaryProps) {

@@ -3,12 +3,10 @@
 // 사주톡 풀이 깊이 고르기 — 타로 리딩 방법 카드(SpreadPicker)와 같은 모양(사주톡 타로 흐름 12-13).
 // 그림(고민·깊이마다 — depthIcon, 운영자 12-13) · 이름(고민 칸마다 다름, 설계 §6) · 별 · 분량 줄 · 한 줄 설명. 처음엔 아무것도 안 고른 상태.
 import Icon from "@/components/common/Icon";
-import { FortuneIcon } from "@/components/fortune/FortuneIcon";
-import { latestOnSaleYear } from "@/lib/fortune/yearly";
+import DepthIcon from "@/components/saju/talk/DepthIcon";
 import {
   SAJU_TALK_PRICE,
   depthDesc,
-  depthIcon,
   depthLabel,
   talkAmountLine,
   type SajuTalkConcern,
@@ -35,7 +33,6 @@ export default function DepthPicker({
     <div role="radiogroup" aria-label="풀이 깊이 고르기" className="flex flex-col gap-2.5">
       {DEPTHS.map((d) => {
         const on = value === d;
-        const icon = depthIcon(concern, d);
         return (
           <button
             key={d}
@@ -50,11 +47,7 @@ export default function DepthPicker({
           >
             {/* 칸 그림 — 고민 칸 그림과 같은 연보라 상자 */}
             <span className="w-14 h-14 rounded-xl bg-lilac-soft flex items-center justify-center overflow-hidden flex-shrink-0" aria-hidden>
-              {icon === "year" ? (
-                <FortuneIcon type="saju_2027" year={latestOnSaleYear(new Date())} size={44} />
-              ) : (
-                <FortuneIcon type={icon} size={44} />
-              )}
+              <DepthIcon concern={concern} depth={d} size={44} />
             </span>
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mb-1">
