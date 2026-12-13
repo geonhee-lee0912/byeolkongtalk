@@ -118,6 +118,14 @@ function ReadingInner() {
   const typedRef = useRef(0);
   const streamDoneRef = useRef(false);
   const [typed, setTyped] = useState(0);
+  // 화면을 떠나면 글자 효과 기다림을 끊는다(타이머·대화 확정이 남지 않게)
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isEnded, setIsEnded] = useState(false);
   const [input, setInput] = useState("");
@@ -452,9 +460,11 @@ function ReadingInner() {
       // 글자 효과가 다 보여 줄 때까지 기다렸다가 답을 확정한다(그동안 입력은 잠긴 그대로)
       streamDoneRef.current = true;
       await new Promise<void>((resolve) => {
-        const check = () => (typedRef.current >= rawRef.current.length ? resolve() : setTimeout(check, TYPING_SPEED));
+        const check = () =>
+          !aliveRef.current || typedRef.current >= rawRef.current.length ? resolve() : setTimeout(check, TYPING_SPEED);
         check();
       });
+      if (!aliveRef.current) return;
 
       const ended = END_MARKER.test(accumulated);
       const finalText = stripRecoMarkers(accumulated.replace(END_MARKER, "")).trim();

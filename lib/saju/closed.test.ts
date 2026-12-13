@@ -116,7 +116,7 @@ test("지난 사주 결과에 옛 사주 상담을 새로 만드는 버튼이 �
   for (const gone of ["RechargeBlock", "ContinuationModal", 'href="/saju"', "새 사주"]) {
     assert.ok(!s.includes(gone), gone);
   }
-  // '이어서 대화하기'는 타로 결과처럼 뺐다(사주톡 타로 흐름 12-13) — 끝나지 않은 상담은 보관함이 대화 화면으로 보낸다
+  // '이어서 대화하기'는 타로 결과처럼 뺐다(사주톡 타로 흐름 12-13) — 끝나지 않은 상담은 6시간 안이면 보관함이 대화 화면으로 보낸다
   assert.ok(!s.includes("/saju/reading?id=${reading.id}"));
   assert.ok(readFileSync("app/readings/page.tsx", "utf8").includes("/saju/reading?id=${r.id}&from=history"));
 });

@@ -155,7 +155,7 @@ function ResultPageInner() {
   const saju = reading.sajuData;
   const partner = talkDepth ? (saju.partner ?? null) : null;
   // 끊긴 대화의 '이어서 대화하기'는 뺐다 — 타로 결과와 같다(결과 화면에 오면 결과로 끝, 사주톡 타로 흐름 12-13).
-  // 끝나지 않은 상담은 보관함이 대화 화면으로 바로 보낸다
+  // 끝나지 않은 상담도 마지막 답 뒤 6시간 안이면 보관함이 대화 화면으로 보낸다. 그 뒤엔 결과로 끝(타로와 같은 동작)
   const createdAt = new Date(reading.createdAt);
 
   // 다시 볼 날(앱) — 타로 결과와 같은 자리: 한마디 카드 맨 아래, 한마디가 없으면 다시보기 아래 혼자(운영자 11-22).
