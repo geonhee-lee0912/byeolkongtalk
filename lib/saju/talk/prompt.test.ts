@@ -206,3 +206,55 @@ test("old_product_path_unchanged", () => {
   assert.ok(dynamicPart.includes("[오늘의 기운]"));
   assert.ok(!dynamicPart.includes("[사주톡:"));
 });
+
+// 시기 더 짚기를 산 직후 턴 — 타로 '한 장 더' 재개 턴처럼 마무리 가이드를 싣지 않는다
+test("just_opened_turn_has_no_close_guide", () => {
+  const sys = (justOpened: boolean, over: object = {}) =>
+    buildSystemMessage({
+      saju: { ...saju, temporal },
+      talk: input({ timingExtra: true, timingJustOpened: justOpened }),
+      concernText: "q",
+      assistantTurnsSoFar: 7,
+      cumulativeAssistantChars: 9000,
+      thresholdOverride: { convergeStartTurn: 7, convergeStartChars: 0, hardCapTurn: 9, hardCapChars: 0, absTurnCap: 12 },
+      ...over,
+    }).dynamicPart;
+  // 보너스 없이는 수렴 모드였던 자리
+  assert.ok(sys(false).includes("## 수렴 모드"));
+  const text = sys(true);
+  assert.ok(text.includes("방금 시기를 더 열었어"));
+  for (const marker of ["## 수렴 모드", "## 마무리 단계", "## ⚠️ 마무리 의무", "그레이스풀 마무리"]) {
+    assert.ok(!text.includes(marker), marker);
+  }
+  // 자연 마무리선 위에서도 마찬가지, 절대 턴캡·마무리 버튼은 그대로 닫는다
+  const nat = sys(true, { assistantTurnsSoFar: 8 });
+  assert.ok(!nat.includes("## 마무리 단계"));
+  assert.ok(sys(true, { assistantTurnsSoFar: 11 }).includes("## ⚠️ 마무리 의무"));
+  assert.ok(sys(true, { forceEnd: true }).includes("## ⚠️ 마무리 의무"));
+});
+
+test("talk_closing_mentions_same_concern_again", () => {
+  const talkHard = buildSystemMessage({
+    saju: { ...saju, temporal },
+    talk: input(),
+    concernText: "q",
+    assistantTurnsSoFar: 3,
+    cumulativeAssistantChars: 1000,
+    forceEnd: true,
+  }).dynamicPart;
+  assert.ok(talkHard.includes("같은 고민으로 다시 보기"));
+  assert.ok(!talkHard.includes("이 고민 이어가기"));
+});
+
+test("old_closing_unchanged", () => {
+  const { dynamicPart } = buildSystemMessage({
+    saju: { ...saju, temporal },
+    sajuProduct: "today_letters",
+    concernText: "q",
+    assistantTurnsSoFar: 3,
+    cumulativeAssistantChars: 1000,
+    forceEnd: true,
+  });
+  assert.ok(dynamicPart.includes("이 고민 이어가기"));
+  assert.ok(!dynamicPart.includes("같은 고민으로 다시 보기"));
+});

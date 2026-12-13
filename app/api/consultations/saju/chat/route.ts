@@ -36,6 +36,7 @@ import {
   isTalkConcern,
   talkThresholds,
 } from "@/lib/saju/talk/types";
+import { applyWrapBonuses } from "@/lib/tarot/thresholds";
 import { readingMaterial, type TalkSajuData } from "@/lib/saju/talk/reading-material";
 import { isTimingOfferCandidate, timingOfferedBefore } from "@/lib/saju/talk/offer";
 import type { SajuTalkPromptInput } from "@/lib/saju/talk/prompt";
@@ -202,17 +203,11 @@ export async function POST(request: NextRequest) {
   }
 
   // 업셀 보정 임계치 — extra_turns(연장) 반영 (옛 사주엔 clarifier 없음)
-  // 사주톡은 깊이별 타로 배열 기준(talkThresholds) + extra_turns — 시기 더 짚기(clarifier_count)는 대화 길이를 늘리지 않는다
+  // 사주톡은 깊이별 타로 배열 기준(talkThresholds) + 보너스 — 연장(extra_turns)·시기 더 짚기(clarifier_count +2턴/800자)는 타로와 같은 식(applyWrapBonuses)
   const extraTurns = (reading.extra_turns ?? 0) as number;
   const talkBase = talkDepth ? talkThresholds(talkDepth) : null;
   const thresholdOverride = talkBase
-    ? {
-        convergeStartTurn: talkBase.convergeStartTurn + extraTurns,
-        convergeStartChars: talkBase.convergeStartChars,
-        hardCapTurn: talkBase.hardCapTurn + extraTurns,
-        hardCapChars: talkBase.hardCapChars,
-        absTurnCap: talkBase.absTurnCap + extraTurns,
-      }
+    ? applyWrapBonuses(talkBase, extraTurns, (reading.clarifier_count ?? 0) as number)
     : extraTurns > 0
       ? {
           convergeStartTurn: CONVERGE_START_TURN + extraTurns,

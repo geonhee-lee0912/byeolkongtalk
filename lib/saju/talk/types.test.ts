@@ -14,6 +14,7 @@ import {
 } from "./types.ts";
 import { WRAP_THRESHOLDS } from "../../tarot/constants.ts";
 import { firstAnswerRange } from "../../tarot/spread-facts.ts";
+import { applyWrapBonuses } from "../../tarot/thresholds.ts";
 
 test("가격 15/25/40", () => assert.deepEqual(SAJU_TALK_PRICE, { light: 15, timing: 25, deep: 40 }));
 test("깊이 ↔ saju_product 왕복", () => {
@@ -46,4 +47,27 @@ test("대화 길이·분량 = 같은 가격 타로", () => {
 test("타입 가드", () => {
   assert.ok(isTalkConcern("free") && !isTalkConcern("money") && !isTalkConcern(1));
   assert.ok(isTalkDepth("deep") && !isTalkDepth("x") && !isTalkDepth(null));
+});
+
+// 시기 더 짚기 = 대화 +2턴(타로 '한 장 더'와 같은 식) — 식은 lib/tarot/thresholds.ts applyWrapBonuses 한 곳
+test("talk_timing_purchase_adds_two_turns", () => {
+  for (const d of ["light", "timing"] as const) {
+    const b = talkThresholds(d);
+    assert.deepEqual(applyWrapBonuses(b, 0, 1), {
+      convergeStartTurn: b.convergeStartTurn + 2,
+      convergeStartChars: b.convergeStartChars + 800,
+      hardCapTurn: b.hardCapTurn + 2,
+      hardCapChars: b.hardCapChars + 800,
+      absTurnCap: b.absTurnCap + 2,
+    });
+    assert.deepEqual(applyWrapBonuses(b, 0, 0), b);
+  }
+});
+
+test("talk_extend_sets_hardcap_to_abs", () => {
+  for (const d of ["light", "timing", "deep"] as const) {
+    const t = applyWrapBonuses(talkThresholds(d), 4, 0);
+    assert.equal(t.hardCapTurn, t.absTurnCap);
+    assert.equal(t.absTurnCap, talkThresholds(d).absTurnCap + 4);
+  }
 });
