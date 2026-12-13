@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
 
   const balance = await getStarBalance(userId);
   if (balance < CLARIFIER_COST) {
-    return NextResponse.json({ error: "INSUFFICIENT_STARS", balance, required: CLARIFIER_COST }, { status: 402 });
+    return NextResponse.json({ error: "Insufficient stars", code: "INSUFFICIENT_STARS", balance, required: CLARIFIER_COST }, { status: 402 });
   }
 
   // 슬롯 원자 선점 — 0 일 때만 1. 0행이면 다른 요청이 먼저 샀다(더블탭) → 차감 없이 409
@@ -89,25 +89,29 @@ export async function POST(request: NextRequest) {
       .from("readings")
       .update({ clarifier_count: 0 })
       .eq("id", readingId)
+      .eq("user_id", userId)
       .eq("clarifier_count", 1);
     if (error) await logError(error, { route: ROUTE, userId, extra: { stage: "slot_rollback", readingId } });
   };
 
   const spend = await spendStars(userId, CLARIFIER_COST, { readingId, source: "saju_timing" });
   if (!spend.success) {
-    await revertSlot();
     if (spend.reason === "insufficient") {
+      await revertSlot();
       return NextResponse.json(
-        { error: "INSUFFICIENT_STARS", balance: spend.balance, required: CLARIFIER_COST },
+        { error: "Insufficient stars", code: "INSUFFICIENT_STARS", balance: spend.balance, required: CLARIFIER_COST },
         { status: 402 },
       );
     }
-    await logError(new Error(`spend_failed: ${spend.reason ?? "no reason"}`), {
+    // 확정 부족이 아닌 실패(rpc_error 등) — 결과 불명: 차감이 커밋됐을 수 있다. 연장·보조 카드와 같이 사용자에게 유리하게 열어 둔 채 성공 처리하고,
+    // star_transactions 와 대조할 수 있게 ERROR 로그를 남긴다(안 커밋됐다면 공짜 구매 — 드물어 받아들인다).
+    console.error("[saju-timing] 차감 결과 불명 → 성공 처리(spend_unknown_granted) — star_transactions 대조 필요:", { readingId, userId, reason: spend.reason });
+    await logError(new Error(`spend_unknown_granted: ${spend.reason ?? "no reason"}`), {
       route: ROUTE,
       userId,
-      extra: { stage: "spend", readingId, reason: spend.reason ?? null },
+      extra: { stage: "spend_unknown_granted", readingId, source: "saju_timing", cost: CLARIFIER_COST, reason: spend.reason ?? null },
     });
-    return NextResponse.json({ error: "spend_failed" }, { status: 500 });
+    return NextResponse.json({ success: true, balance: await getStarBalance(userId) });
   }
 
   return NextResponse.json({ success: true, balance: spend.balance });

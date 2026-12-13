@@ -74,6 +74,7 @@ interface Setup {
   /** 차감 직전에 잔액을 이 값으로 바꾼다(잔액 확인은 통과했는데 차감 때 모자란 경합) */
   balanceAtSpend?: number;
   open?: boolean;
+  spendError?: boolean;
   bodies?: unknown[];
 }
 
@@ -97,6 +98,7 @@ async function run(s: Setup) {
     spends: [],
     errors: [],
     warns: [],
+    spendError: s.spendError,
     gate: (reqId, op) => {
       if (op === "spend" && s.balanceAtSpend !== undefined) world.balances[USER] = s.balanceAtSpend;
       return new Promise<void>((go) => void waiting.set(reqId, go));
@@ -174,7 +176,7 @@ test("concurrent_double_click_one_spend", async () => {
 test("insufficient_reverts_slot", async () => {
   const r = await run({ balance: 100, balanceAtSpend: 3 });
   assert.equal(r.outcomes[0].status, 402);
-  assert.deepEqual(r.outcomes[0].body, { error: "INSUFFICIENT_STARS", balance: 3, required: CLARIFIER_COST });
+  assert.deepEqual(r.outcomes[0].body, { error: "Insufficient stars", code: "INSUFFICIENT_STARS", balance: 3, required: CLARIFIER_COST });
   assert.equal(r.row.clarifier_count, 0, "슬롯이 되돌려져야 한다");
   assert.equal(r.world.spends.length, 0);
 });
@@ -182,7 +184,7 @@ test("insufficient_reverts_slot", async () => {
 test("insufficient_precheck_no_slot_touch", async () => {
   const r = await run({ balance: 4 });
   assert.equal(r.outcomes[0].status, 402);
-  assert.equal(r.outcomes[0].body.error, "INSUFFICIENT_STARS");
+  assert.equal(r.outcomes[0].body.code, "INSUFFICIENT_STARS");
   assert.equal(r.row.clarifier_count, 0);
 });
 
@@ -226,4 +228,20 @@ test("bad_body_400", async () => {
     assert.equal(r.outcomes[0].status, 400);
     assert.equal(r.world.spends.length, 0);
   }
+});
+
+test("spend_rpc_error_keeps_slot", async () => {
+  const r = await run({ spendError: true });
+  assert.equal(r.outcomes[0].status, 200);
+  assert.equal(r.outcomes[0].body.success, true);
+  assert.equal(r.row.clarifier_count, 1, "결과 불명이면 되돌리지 않는다");
+  assert.equal(r.world.errors.length, 1);
+  assert.match(String(r.world.errors[0].err), /spend_unknown_granted/);
+});
+
+test("sensitive_403_no_spend", async () => {
+  const r = await run({ row: reading({ has_sensitive: true }) });
+  assert.equal(r.outcomes[0].status, 403);
+  assert.equal(r.world.spends.length, 0);
+  assert.equal(r.row.clarifier_count, 0);
 });
