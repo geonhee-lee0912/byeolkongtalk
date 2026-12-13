@@ -790,15 +790,15 @@ function ReadingInner() {
               <div className="flex flex-col gap-4">
                 <div>
                   <p className="text-11 font-bold text-white/70 text-center mb-2">나</p>
-                  <SajuBoard saju={ctx.saju} compact hideUnknownHour onNight />
+                  <SajuBoard saju={ctx.saju} compact blankUnknownHour onNight />
                 </div>
                 <div>
                   <p className="text-11 font-bold text-white/70 text-center mb-2">{ctx.talk?.partnerName ?? "그 사람"}</p>
-                  <SajuBoard saju={partnerSaju} compact hideUnknownHour onNight />
+                  <SajuBoard saju={partnerSaju} compact blankUnknownHour onNight />
                 </div>
               </div>
             ) : (
-              <SajuBoard saju={ctx.saju} compact hideUnknownHour={!!ctx.talk} onNight />
+              <SajuBoard saju={ctx.saju} compact blankUnknownHour={!!ctx.talk} onNight />
             )}
           </NightPanel>
 

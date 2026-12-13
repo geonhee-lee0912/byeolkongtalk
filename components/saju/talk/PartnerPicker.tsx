@@ -19,6 +19,20 @@ interface PickerProfile {
   saju: SajuResult | null;
 }
 
+/** 고르는 동그라미 — 상대 줄마다 붙여 '하나 고르는 칸'으로 읽히게(운영자 12-13) */
+function RadioDot({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
+        on ? "border-accent" : "border-lilac-mid"
+      }`}
+    >
+      {on && <span className="w-2.5 h-2.5 rounded-full bg-accent" />}
+    </span>
+  );
+}
+
 const RELATION_LABEL: Record<string, string> = { family: "가족", friend: "친구", partner: "연인", other: "기타" };
 
 /** undefined = 아직 안 골랐다 · null = 그 사람 생일 몰라(내 사주로만) · 문자열 = 저장된 프로필 id */
@@ -91,7 +105,7 @@ export default function PartnerPicker({
   const unknownOn = value === null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div role="radiogroup" aria-label="같이 볼 사람" className="flex flex-col gap-2">
       {!adding &&
         profiles.map((p) => {
           const usable = !!p.saju && !!p.birthDate;
@@ -100,6 +114,8 @@ export default function PartnerPicker({
             <button
               key={p.id}
               type="button"
+              role="radio"
+              aria-checked={on}
               disabled={disabled || !usable}
               onClick={() => onChange(p.id)}
               className={`card p-3 flex items-center gap-3 text-left transition disabled:opacity-60 ${
@@ -119,9 +135,26 @@ export default function PartnerPicker({
                   <div className="text-11 text-text-light mt-0.5">생일 미입력</div>
                 </div>
               )}
+              <RadioDot on={on} />
             </button>
           );
         })}
+
+      {/* '생일 몰라'는 저장된 사람 바로 아래 — 새로 넣기보다 먼저 보이게, 높이도 사람 줄과 같게(운영자 12-13).
+          저장된 사람이 없어 넣기 칸이 열려 있어도 늘 보인다 */}
+      <button
+        type="button"
+        role="radio"
+        aria-checked={unknownOn}
+        disabled={disabled}
+        onClick={() => onChange(null)}
+        className={`card p-3 min-h-[4.25rem] flex items-center gap-3 text-13 font-bold text-eye-purple text-left transition disabled:opacity-60 ${
+          unknownOn ? "outline-2 outline-accent -outline-offset-2" : ""
+        }`}
+      >
+        <span className="flex-1 min-w-0">그 사람 생일은 몰라 — 내 사주로만 볼게</span>
+        <RadioDot on={unknownOn} />
+      </button>
 
       {adding ? (
         <div className="card p-3">
@@ -143,17 +176,6 @@ export default function PartnerPicker({
           + 새로 넣기
         </button>
       )}
-
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange(null)}
-        className={`card p-3 text-13 font-bold text-eye-purple text-left transition disabled:opacity-60 ${
-          unknownOn ? "outline-2 outline-accent -outline-offset-2" : ""
-        }`}
-      >
-        그 사람 생일은 몰라 — 내 사주로만 볼게
-      </button>
     </div>
   );
 }

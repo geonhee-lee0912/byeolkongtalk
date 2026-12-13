@@ -37,7 +37,7 @@ export default function PillarCallout({
     <div className="mb-2 max-w-[92%]">
       <div className="card p-3">
         {isPartner && <p className="text-11 text-text-light text-center mb-2">{partnerName ? `${partnerName}의 사주` : "그 사람 사주"}</p>}
-        <SajuBoard saju={board} compact highlight={pillar} hideUnknownHour />
+        <SajuBoard saju={board} compact highlight={pillar} blankUnknownHour />
       </div>
     </div>
   );

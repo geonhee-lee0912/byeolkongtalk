@@ -192,15 +192,15 @@ function ResultPageInner() {
             <div className="flex flex-col gap-4">
               <div>
                 <p className="text-11 font-bold text-white/70 text-center mb-2">나</p>
-                <SajuBoard saju={saju} compact hideUnknownHour onNight />
+                <SajuBoard saju={saju} compact blankUnknownHour onNight />
               </div>
               <div>
                 <p className="text-11 font-bold text-white/70 text-center mb-2">{partner.name}</p>
-                <SajuBoard saju={partner.saju} compact hideUnknownHour onNight />
+                <SajuBoard saju={partner.saju} compact blankUnknownHour onNight />
               </div>
             </div>
           ) : (
-            <SajuBoard saju={saju} compact hideUnknownHour={!!talkDepth} onNight />
+            <SajuBoard saju={saju} compact blankUnknownHour={!!talkDepth} onNight />
           )}
         </NightPanel>
       </div>

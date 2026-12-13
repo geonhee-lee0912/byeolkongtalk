@@ -27,8 +27,9 @@ export interface SajuBoardProps {
   compact?: boolean;
   /** 사주톡 입구 — 네 기둥이 연주부터 하나씩 놓인다 */
   reveal?: boolean;
-  /** 태어난 시간을 모르면 시주 칸을 그리지 않는다(사주톡 — 자정으로 계산한 가짜 시주를 보이지 않게) */
-  hideUnknownHour?: boolean;
+  /** 태어난 시간을 모르면 시주 자리에 흐린 '모름' 칸을 둔다(사주톡 — 자정으로 계산한 가짜 시주를 보이지 않게.
+   *  예전엔 칸을 빼 셋만 보였는데, 왜 셋인지 헷갈려 자리를 남겼다 — 운영자 12-13) */
+  blankUnknownHour?: boolean;
   /** 밤하늘 판 위(사주톡 대화·결과) — 기둥 이름 글자를 밝게 */
   onNight?: boolean;
 }
@@ -59,7 +60,7 @@ export default function SajuBoard({
   highlight = null,
   compact = false,
   reveal = false,
-  hideUnknownHour = false,
+  blankUnknownHour = false,
   onNight = false,
 }: SajuBoardProps) {
   // 어드민에서 비-사주 reading(saju_data 가 SajuResult 형태가 아닌 경우 — 예: sim 의
@@ -69,16 +70,32 @@ export default function SajuBoard({
   const maxCount = Math.max(...Object.values(saju.elementCount));
   const hl = highlight === "partner_day" ? "day" : highlight;
   const hl4 = hl === "year" || hl === "month" || hl === "day" || hl === "hour" ? hl : null;
-  const hideHour = hideUnknownHour && !saju.input.hourKnown;
-  const labels = hideHour ? PILLAR_LABELS.filter((p) => p.key !== "hour") : PILLAR_LABELS;
+  const blankHour = blankUnknownHour && !saju.input.hourKnown;
 
   return (
     <div className={`w-full max-w-md mx-auto ${compact ? "px-0" : "px-5"}`}>
       {/* 4기둥 그리드 */}
-      <div
-        className={`grid ${labels.length === 3 ? "grid-cols-3 max-w-[270px]" : "grid-cols-4 max-w-[360px]"} gap-2.5 ${compact ? "mb-0" : "mb-6"} mx-auto`}
-      >
-        {labels.map(({ key, label }) => {
+      <div className={`grid grid-cols-4 max-w-[360px] gap-2.5 ${compact ? "mb-0" : "mb-6"} mx-auto`}>
+        {PILLAR_LABELS.map(({ key, label }) => {
+          if (key === "hour" && blankHour) {
+            // 시간 모름 — 글자 대신 '?'·'모름'. 위아래 두 칸 모양은 다른 기둥과 같게
+            const cell = `${compact ? "py-2" : "py-3"} px-2 flex flex-col items-center border border-dashed ${
+              onNight ? "border-white/25 bg-night text-white/45" : "border-lilac-mid bg-lilac-soft/30 text-text-light"
+            }`;
+            return (
+              <div key={key} className={`flex flex-col${hl4 ? " opacity-60" : ""}`}>
+                <div className={`text-11 text-center mb-1.5 ${onNight ? "text-white/70" : "text-text-light"}`}>{label}</div>
+                <div className={`rounded-t-xl ${cell}`}>
+                  <div className={`${compact ? "text-22" : "text-28"} font-bold leading-none font-sans`}>?</div>
+                  <div className="text-11 mt-1 font-bold">모름</div>
+                </div>
+                <div className={`rounded-b-xl border-t-0 ${cell}`}>
+                  <div className={`${compact ? "text-22" : "text-28"} font-bold leading-none font-sans`}>?</div>
+                  <div className="text-11 mt-1 font-bold">모름</div>
+                </div>
+              </div>
+            );
+          }
           const pillar = saju.pillars[key];
           const stemEl = getStemElement(pillar.stem);
           const branchEl = getBranchElement(pillar.branch);
@@ -135,7 +152,7 @@ export default function SajuBoard({
       </div>
 
       {/* 시주 모름 안내 */}
-      {!compact && !hideHour && !saju.input.hourKnown && (
+      {!compact && !blankHour && !saju.input.hourKnown && (
         <p className="text-11 text-text-light text-center mb-4 -mt-3">
           시간을 몰라 시주는 참고용으로 봐줘
         </p>
