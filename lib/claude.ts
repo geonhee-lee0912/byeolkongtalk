@@ -846,6 +846,7 @@ const TAROT_KEEP_OPEN_GUIDE = `\n\n## 대화 열어 두기 (유저가 아직 이
 // 2026-11-30 운영 대화 판독 — 손님이 같은 걱정을 모양만 바꿔 되물으면 별콩이가 같은 행동 조언을 처음부터 다시 풀었다.
 // 코어(정적·캐시) 규칙 한 줄로는 실제 답이 안 바뀌어서(재생으로 확인) 턴마다 붙는 동적 지시로 둔다. 셋째 답부터 · 위기·마무리 턴 제외(그때는 핵심을 다시 짚는 게 맞다).
 // 2026-12-14 설문·대화 대조 — 마무리선 뒤 '대화 열어 두기' 턴은 닫는 턴이 아니라 손님 질문에 답하는 턴이라 여기서 되풀이가 샜다 → 그 턴에도 붙인다.
+// 단 마무리선에서 카드를 한 장 더 산 뒤의 재개 턴은 뺀다(새 카드 풀이가 짧아지지 않게 — 이전 동작 그대로).
 const TAROT_NO_REPEAT_GUIDE = `
 
 ## 이번 턴: 앞에서 한 말 되풀이 금지
@@ -957,7 +958,7 @@ ${formatKstTodayLine(ctx.now ?? new Date())}
 ${formatDrawnCardsBlock(ctx.drawnCards)}
 
 ---
-${emotionBlock}${firstTurnGuide}${wrapGuide}${ctx.crisisActive || keepOpenSelected ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.assistantTurnsSoFar >= 2 && !ctx.crisisActive && !ctx.forceEnd && (mode !== "hardcap" || keepOpenSelected) ? TAROT_NO_REPEAT_GUIDE : ""}${ctx.crisisActive || ctx.forceEnd ? "" : ctx.cardRequest === "offer" && ctx.clarifierCandidate && mode === "free" ? TAROT_CARD_REQUEST_OFFER_GUIDE : ctx.cardRequest ? TAROT_CARD_REQUEST_REDIRECT_GUIDE : ctx.clarifierCandidate && mode === "free" && ctx.turnSignals?.turnClose !== "settle" ? TAROT_CLARIFIER_OFFER_GUIDE : ""}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "카드") : ""}`;
+${emotionBlock}${firstTurnGuide}${wrapGuide}${ctx.crisisActive || keepOpenSelected ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.assistantTurnsSoFar >= 2 && !ctx.crisisActive && !ctx.forceEnd && (mode !== "hardcap" || (keepOpenSelected && !ctx.clarifierReopenTurn)) ? TAROT_NO_REPEAT_GUIDE : ""}${ctx.crisisActive || ctx.forceEnd ? "" : ctx.cardRequest === "offer" && ctx.clarifierCandidate && mode === "free" ? TAROT_CARD_REQUEST_OFFER_GUIDE : ctx.cardRequest ? TAROT_CARD_REQUEST_REDIRECT_GUIDE : ctx.clarifierCandidate && mode === "free" && ctx.turnSignals?.turnClose !== "settle" ? TAROT_CLARIFIER_OFFER_GUIDE : ""}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "카드") : ""}`;
 
   return { staticPart, dynamicPart };
 }

@@ -245,7 +245,7 @@ test("clarifierReopenTurn — 연장 뒤 '한 장 더': 투카드(연장 4 + 보
   assert.ok(!next.includes(KEEP_OPEN_HEAD));
 });
 
-test("clarifierReopenTurn — 자유·수렴·마지막 수렴·자연 마무리선 어디서든 열어 두기 가이드가 이기고, 자연 마무리선에선 keepOpen 과 바이트까지 같다", () => {
+test("clarifierReopenTurn — 자유·수렴·마지막 수렴·자연 마무리선 어디서든 열어 두기 가이드가 이기고, 자연 마무리선에선 keepOpen 과 바이트까지 같다(되풀이 금지 블록만 빼고 — 12-14)", () => {
   const modes: Array<[string, Ctx]> = [
     ["자유 구간", freeCtx],
     ["수렴(마지막 아님)", midConvergeCtx],
@@ -259,7 +259,11 @@ test("clarifierReopenTurn — 자유·수렴·마지막 수렴·자연 마무리
       assert.ok(!d.includes(head), `${name}: '${head}' 가 새면 안 된다`);
     }
   }
-  assert.equal(dyn({ ...ctxBase, clarifierReopenTurn: true }), dyn({ ...ctxBase, keepOpen: true }));
+  // 12-14: 열어 두기 턴엔 되풀이 금지가 붙지만, 카드 한 장 더 산 뒤의 재개 턴은 새 카드 풀이가 짧아지지 않게 뺀다 — 차이는 그 블록뿐.
+  const keep = dyn({ ...ctxBase, keepOpen: true });
+  const cut = keep.indexOf("\n\n" + NO_REPEAT_HEAD);
+  assert.ok(cut > 0, "열어 두기 턴엔 되풀이 금지가 붙는다");
+  assert.equal(dyn({ ...ctxBase, clarifierReopenTurn: true }), keep.slice(0, cut));
 });
 
 test("clarifierReopenTurn 은 forceEnd·위기·강제 종료선 앞에서 물러난다 — 마무리 의무/위기 블록이 나오고 플래그 없을 때와 바이트까지 같다", () => {

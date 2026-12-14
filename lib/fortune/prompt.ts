@@ -278,8 +278,11 @@ export function passedPeriodLine(type: FortuneType, year: number | undefined, no
   const Y = year ?? ed.year;
   const { year: y, month: m } = kstYearMonth(now);
   if (y !== Y || m < 2) return null;
-  const rest = m === 12 ? "남은 12월 한 달과 다음 해로 넘어가는 길목" : `남은 ${m}~12월`;
-  return `오늘은 ${Y}년 ${m}월이야 — 이 리포트의 ${Y}년 중 1~${m - 1}월은 이미 지났어. 이미 지난 기간에 해당하는 칸(상반기·지난 분기·지난 시기)은 "지나온 ~엔 이런 흐름이었을 거야"처럼 돌아보는 말투로 짧게 짚고, ${rest}을 앞으로의 흐름으로 풀어. 이미 지난 달을 앞으로 올 일처럼 쓰지 마. 칸 제목·개수는 그대로.`;
+  const rest = m === 12 ? "남은 12월 한 달" : `남은 ${m}~12월`;
+  const passedMonths = m === 2 ? "1월은" : `1~${m - 1}월은`;
+  // 연애·재물·이직 판의 tone 엔 "오늘 날짜와 상관없이" 가 있다(다음 해 판을 미리 살 때용) — 그해 판에선 이 줄이 이긴다고 못박는다. 사주 연간 판엔 그 문장이 없다.
+  const priority = ed.base === "saju_full" ? "" : `위의 "오늘 날짜와 상관없이"는 다음 해 판을 미리 살 때 얘기야 — 이 리포트엔 이 줄이 먼저야. `;
+  return `${priority}오늘은 ${Y}년 ${m}월이야 — 이 리포트의 ${Y}년 중 ${passedMonths} 이미 지났어. 이미 지난 기간에 해당하는 칸(상반기·지난 분기·지난 시기)은 "지나온 ~엔 이런 흐름이었을 거야"처럼 돌아보는 말투로 짧게 짚고, ${rest}을 앞으로의 흐름으로 풀어. 이미 지난 달을 앞으로 올 일처럼 쓰지 마. 칸 제목·개수는 그대로.`;
 }
 
 /** 연도별 판의 지시문 — 판 연도가 없거나 연도별 상품이 아니면 null(고정 지시문 SECTION_GUIDE 를 쓴다). */

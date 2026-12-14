@@ -33,6 +33,8 @@ test("실제로 닫는 턴엔 되풀이 금지 블록 대신 '정리는 한 줄�
     assert.ok(!d.includes(NO_REPEAT_HEAD), `${name}: 닫는 턴엔 블록 없음`);
     assert.ok(d.includes(closing), `${name}: 정리 한 줄 규칙`);
   }
+  const reopen = dyn({ ...base, clarifierReopenTurn: true });
+  assert.ok(reopen.includes("## 대화 열어 두기") && !reopen.includes(NO_REPEAT_HEAD), "카드 한 장 더 산 뒤 재개 턴은 새 카드 풀이가 짧아지지 않게 뺀다");
   const crisis = dyn({ ...base, keepOpen: true, crisisActive: true });
   assert.ok(!crisis.includes(NO_REPEAT_HEAD), "위기 턴은 안전 안내를 다시 짚는다");
 });
@@ -46,6 +48,7 @@ test("'한 장 더' 제안 판단 — 슬픈 말 직후엔 제안하지 않는�
 test("코어 §티키타카 — 여러 질문은 하나씩 다 답, 실제 위협 없으면 상대를 위험인물로 몰지 않는다", () => {
   const p = buildTarotSystemMessage(base).staticPart;
   assert.ok(p.includes("한 메시지에 질문이 여럿이면 하나도 빠뜨리지 마"));
-  assert.ok(p.includes("상대를 위험한 사람으로 몰지 말고"));
-  assert.ok(p.includes("실제 위협이 있으면 안전이 먼저야"), "실제 위협은 안전 우선 그대로");
+  assert.ok(p.includes("자기 마음이 두렵다는 거면 상대를 위험한 사람으로 몰지 말고"), "몰지 말기는 자기 마음이 두려울 때만");
+  assert.ok(p.includes("상대가 무섭다고 하면 그 말을 믿어"));
+  assert.ok(p.includes("폰 검사·연락 감시·친구를 못 만나게 하기 같은 통제도 위협이야"), "통제·감시도 위협");
 });
