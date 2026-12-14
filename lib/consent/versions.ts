@@ -12,8 +12,8 @@ export const CONSENT_VERSIONS: Record<ConsentItem, string> = {
   sensitive: "2026-12-14",
 };
 
-// 시행 시각 = 시행일 0시(KST) — 문서의 '12월 14일 이후 가입한 회원'과 같은 경계.
-export const CONSENT_EFFECTIVE_AT = new Date("2026-12-14T00:00:00+09:00");
+// 시행 시각 = 시행일 오전 10시(KST) — 운영 배포(09:52) 직후. 그 전 옛 화면으로 가입한 회원은 기존 회원으로 본다(운영자 12-14).
+export const CONSENT_EFFECTIVE_AT = new Date("2026-12-14T10:00:00+09:00");
 
 // 미동의 기존 회원 대화 일괄 삭제 시각 = 시행 + 3개월.
 export const BULK_CLEANUP_AT: Date = (() => {
