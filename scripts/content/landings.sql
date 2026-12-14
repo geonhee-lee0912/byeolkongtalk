@@ -22,6 +22,7 @@ src as (
   select *,
     case
       when lower(utm_source) in ('ig_organic', 'yt_shorts', 'naver_blog') then lower(utm_source)
+      when referrer ~* 'blog\.naver\.' then 'naver_blog'  -- 꼬리표 없는 블로그 링크(프로필·이웃 글)도 블로그로
       when referrer ~* 'naver\.' then 'naver'
       when referrer ~* 'google\.' then 'google'
       when referrer ~* 'daum\.' then 'daum'
