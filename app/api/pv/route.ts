@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
 import {
+  detectAppOs,
   detectBrowserEnv,
   isBotUserAgent,
   normalizePath,
@@ -85,6 +86,9 @@ export async function POST(req: NextRequest) {
       is_bot: isBotUserAgent(ua),
       // 인앱 브라우저 판별 — /login 게이트 이탈(30.8%)의 원인 분리용
       browser_env: detectBrowserEnv(ua),
+      // 앱 OS(ios·android, 앱 아니면 null) — 대시보드 '오늘' 칸을 iOS·안드로 나눈다.
+      // 🔴 칸은 마이그레이션 20261214050000 이 만든다. 그게 적용되기 전에 이 코드가 뜨면 insert 가 실패한다
+      app_os: detectAppOs(ua),
     };
 
     const supa = getServiceSupabase();

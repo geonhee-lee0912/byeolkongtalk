@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectBrowserEnv, isBotUserAgent, normalizePath } from "./pageview.ts";
+import { detectAppOs, detectBrowserEnv, isBotUserAgent, normalizePath } from "./pageview.ts";
 import { parseAppUserAgent } from "../app-bridge/protocol.ts";
 
 test("isBotUserAgent — UA 없으면 봇 취급", () => {
@@ -194,4 +194,19 @@ test("detectBrowserEnv — app 판정 = 서버 관문 판정(경계값 포함)",
     const ua = `${base} ${tail}`;
     assert.equal(detectBrowserEnv(ua) === "app", parseAppUserAgent(ua) !== null, tail);
   }
+});
+
+// 대시보드 '오늘' 칸 iOS·안드 나누기 — 앱 UA 꼬리에서만 OS 를 읽는다. browser_env 가 'app' 인 것과 짝이 맞아야 한다
+test("detectAppOs — 우리 앱 UA 꼬리의 OS, 앱이 아니면 null", () => {
+  const ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ByeolkongApp/1.0.1 (ios)";
+  const android = "Mozilla/5.0 (Linux; Android 14; SM-S921N Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 ByeolkongApp/1.0.1 (android)";
+  assert.equal(detectAppOs(ios), "ios");
+  assert.equal(detectAppOs(android), "android");
+  assert.equal(detectBrowserEnv(ios), "app");
+  assert.equal(detectBrowserEnv(android), "app");
+  // 앱이 아닌 것 — 인스타 인앱·일반 브라우저·UA 없음
+  assert.equal(detectAppOs("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Instagram 302.0.0.23.113"), null);
+  assert.equal(detectAppOs("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"), null);
+  assert.equal(detectAppOs(null), null);
+  assert.equal(detectAppOs(""), null);
 });

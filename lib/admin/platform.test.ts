@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel } from "./platform.ts";
+import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel, trafficSplit } from "./platform.ts";
 
 test("platformCounts 문자열 숫자 변환·빈 행 0", () => {
   const c = platformCounts({ uv_app: "3", won_toss: "4900" });
@@ -89,4 +89,34 @@ test("paymentChannel — 애플·구글은 앱, 그 외(토스·모르는 값·n
   assert.equal(paymentChannel("google"), "앱(구글)");
   assert.equal(paymentChannel("tosspayments"), "웹");
   assert.equal(paymentChannel(null), "웹");
+});
+
+// 대시보드 '오늘' 칸 iOS·안드 나누기(20261214050000) — withOs 를 켠 칸만 os 를 싣는다
+test("dashboardSplits withOs — ios·android 를 싣고, 끈 칸(누적·구독)은 옛 모양 그대로", () => {
+  const s = dashboardSplits([
+    { metric: "tarot", win: "today", web: "30", app: "7", ios: "4", android: "2" },
+    { metric: "signups", win: "all", web: 900, app: 3, ios: 1, android: 0 },
+  ]);
+  assert.deepEqual(s.get("tarot", "today", true), { web: 30, app: 7, os: { ios: 4, android: 2 } });
+  assert.deepEqual(s.get("signups", "all"), { web: 900, app: 3 });
+  // 옛 RPC(ios·android 열 없음)·없는 조합은 0
+  assert.deepEqual(s.get("saju", "today", true), { web: 0, app: 0, os: { ios: 0, android: 0 } });
+  assert.deepEqual(dashboardSplits([{ metric: "tarot", win: "today", web: 1, app: 2 }]).get("tarot", "today", true),
+    { web: 1, app: 2, os: { ios: 0, android: 0 } });
+});
+
+test("dashboardSplits.sum withOs — 별마루 3종 OS 까지 합", () => {
+  const s = dashboardSplits([
+    { metric: "bm_report", win: "today", web: 2, app: 3, ios: 1, android: 1 },
+    { metric: "bm_card", win: "today", web: 3, app: 1, ios: 0, android: 1 },
+  ]);
+  assert.deepEqual(s.sum(["bm_report", "bm_card", "bm_pair"], "today", true), { web: 5, app: 4, os: { ios: 1, android: 2 } });
+  assert.deepEqual(s.sum(["bm_report", "bm_card"], "today"), { web: 5, app: 4 });
+});
+
+test("trafficSplit — UV·PV 를 OS 까지, 새 열 없으면 0", () => {
+  const c = platformCounts({ uv_app: 5, uv_web: 100, pv_app: 20, pv_web: 900, uv_ios: 3, uv_android: 1, pv_ios: 12, pv_android: 6 });
+  assert.deepEqual(trafficSplit(c, "uv"), { web: 100, app: 5, os: { ios: 3, android: 1 } });
+  assert.deepEqual(trafficSplit(c, "pv"), { web: 900, app: 20, os: { ios: 12, android: 6 } });
+  assert.deepEqual(trafficSplit(platformCounts({ uv_app: 2, uv_web: 9 }), "uv"), { web: 9, app: 2, os: { ios: 0, android: 0 } });
 });
