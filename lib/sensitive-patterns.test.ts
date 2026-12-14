@@ -102,6 +102,26 @@ test("애매한 말은 null 이 아니라 medium — 스트림 전 AI 2차 판�
   }
 });
 
+// 설문·대화 대조(12-14): "…일주일을 버티다 죽을까 고민도 했어" 류(죽을 생각을 했다는 말)가 null 이라 위기 기록·종료 억제가 안 걸렸다.
+// 일상 과장("배고파 죽을까")도 같은 꼴이라 high 는 아니고 medium — AI 2차 판정이 가린다. "죽을까 봐"(걱정)는 후보도 아니다(합성문)
+test("'죽을까·죽어 버릴까·죽으려고' 는 medium — 놓치지 않고 AI 2차 판정으로", () => {
+  for (const text of [
+    "헤어지고 일주일을 버티다가 죽을까 고민도 했었어",
+    "그냥 죽을까.고민했어",
+    "차라리 죽어버릴까 싶었어",
+    "죽으려고 한 적도 있어",
+    "한때 죽으려 했었어",
+  ]) {
+    const m = detectSensitiveSync(text);
+    assert.equal(m?.certainty, "medium", `medium 이어야 한다: ${text}`);
+    assert.equal(m?.category, "suicide", `카테고리: ${text}`);
+  }
+  for (const text of ["걔가 다칠까 봐 아니 죽을까 봐 걱정돼", "강아지가 아파서 죽을까봐 무서워"]) {
+    assert.equal(detectSensitiveSync(text), null, `걱정 표현은 후보가 아니다: ${text}`);
+  }
+  assert.equal(concernSafetyMatch("죽을까 고민했어"), null, "medium 이라 고민 쓰기 배너는 안 뜬다");
+});
+
 test("'목을 매' 는 집착 관용구로도 흔하다 — 행위·의도가 붙을 때만 high", () => {
   assert.equal(certaintyOf("그 사람한테 목을 매는 내가 싫어"), "medium"); // 옛 패턴은 '을' 이 끼면 못 잡았다 — 새로 high 가 되면 안 된다
   assert.equal(certaintyOf("목을 매달고 싶다는 생각까지 했어"), "high");
