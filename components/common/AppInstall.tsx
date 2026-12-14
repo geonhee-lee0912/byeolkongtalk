@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
 import { getAppInfo } from "@/lib/app-context";
+import Icon from "@/components/common/Icon";
 import {
   APP_INSTALL_COPY, hideStrip, isStripHidden, storeTarget, storeUrl,
   type AppInstallSlot, type StoreOs,
@@ -29,7 +30,7 @@ function AppIcon() {
   return (
     <span
       aria-hidden
-      className="flex-none w-10 h-10 rounded-[10px] flex items-center justify-center bg-[linear-gradient(160deg,#FFF8F0,#E8DEF5)] shadow-[0_0_0_1px_rgba(90,62,140,.08)]"
+      className="flex-none w-10 h-10 rounded-xl flex items-center justify-center bg-lilac-soft"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- 25px 아이콘 하나, 최적화 불필요 */}
       <img src="/icon.png" alt="" width={25} height={25} />
@@ -51,14 +52,14 @@ export function AppInstallStrip() {
     setHidden(true);
   };
   return (
-    <div className="web-only w-full bg-white border-b border-[#EDE8F5] flex items-center gap-2 py-2.5 pr-3.5 pl-2 animate-strip-open">
+    <div className="web-only w-full bg-white border-b border-lilac-mid/35 flex items-center gap-2 py-2.5 pr-3.5 pl-2 animate-strip-open">
       <button
         type="button"
         aria-label="닫기"
         onClick={close}
-        className="flex-none w-7 h-7 flex items-center justify-center text-text-faint text-[18px] leading-none"
+        className="flex-none w-7 h-7 flex items-center justify-center text-text-faint"
       >
-        ✕
+        <Icon name="close" size={18} />
       </button>
       <AppIcon />
       <div className="flex-1 min-w-0">
@@ -85,7 +86,7 @@ export function AppInstallCard({ slot }: { slot: "web_tarot_result" | "web_fortu
   if (!os) return null;
   return (
     <div className="web-only w-full max-w-md mx-auto px-5 mt-4">
-      <div className="flex items-center gap-3 rounded-2xl bg-white shadow-[0_2px_12px_rgba(90,62,140,.08)] py-3.5 pr-3 pl-3.5">
+      <div className="flex items-center gap-3 rounded-2xl bg-white shadow-card py-3.5 pr-3 pl-3.5">
         <AppIcon />
         <div className="flex-1 min-w-0">
           <p className="text-13 font-bold text-eye-purple leading-tight">{APP_INSTALL_COPY.title}</p>
