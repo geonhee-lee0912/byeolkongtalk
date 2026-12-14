@@ -145,7 +145,7 @@ export const ROADMAP_KPIS: readonly KpiDef[] = [
     baseline: 65,
     floor: 55,
     direction: "up",
-    rule: "<55% 면 결과 화면 회귀.",
+    rule: "<55% 면 결과 화면 회귀. 고정한 판정 정의라 결과 화면이 없는 첫 리딩(사주 운세 리포트·연애 상담)도 분모에 넣는다 — 그걸 빼는 1층 '결과 열람'보다 낮게 나온다.",
     group: "guardrail",
   },
   {
