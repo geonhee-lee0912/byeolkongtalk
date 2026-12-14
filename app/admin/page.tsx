@@ -625,9 +625,10 @@ export default async function AdminDashboard() {
             split={s.split?.signups.all}
             sub={
               <>
+                {/* 신규 = 시행 뒤 가입하고 동의 완료 · 기존 회원 = 시행 전 가입하고 새 약관에 다시 동의(운영자 12-14) */}
                 <div>
-                  동의 완료 {s.consented ? s.consented.all.toLocaleString() : "—"} · 시행{" "}
-                  {CONSENT_EFFECTIVE_AT.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 뒤 동의한 수
+                  동의 완료 신규 {s.consented ? s.consented.all.new.toLocaleString() : "—"} · 기존 회원{" "}
+                  {s.consented ? s.consented.all.existing.toLocaleString() : "—"}
                 </div>
                 <div>
                   동의 안 함 {s.consented ? s.consented.notDone.all.toLocaleString() : "—"} · 가입 취소{" "}
