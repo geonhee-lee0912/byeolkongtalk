@@ -9,8 +9,9 @@
 --     20261128000000_admin_platform_split.sql 과 같은 정의). 기기 = 그 회원의 가장 이른 app_refresh_tokens 행의
 --     platform(앱이 로그인 때 보낸다). 행이 없거나 NULL 이면 app_unknown
 --   ios_existing_first · android_existing_first · existing_unknown
---     그 회원의 가장 이른 app_refresh_tokens.created_at 이 그날이고 가입이 그보다 10분 넘게 앞선 사람
---     (기존 회원의 첫 앱 로그인). 앱 가입으로 이미 센 사람은 빼서 한 사람은 한 줄에만 들어간다
+--     그 회원의 가장 이른 app_refresh_tokens.created_at 이 그날이고 위 앱 가입으로 세지 않은 사람
+--     (기존 회원의 첫 앱 로그인 — 웹으로 가입하고 몇 분 뒤 앱에 들어온 사람 포함). 한 사람은 한 줄에만 들어간다.
+--     앱으로 가입했는데 24시간 안 방문 기록이 없는 드문 경우도 여기 든다(어드민도 앱 가입으로 안 센다)
 --   ios_new_mature7 · ios_new_payers7 · ios_new_won7 · ios_new_return7
 --     ios_new 중 가입 뒤 7일이 지난 사람 · 그중 7일 안 completed 결제가 있는 사람 · 그 금액(수단 무관, 스토어 수수료 전)
 --     · 가입한 KST 날짜와 다른 날짜에 7일 안 방문(봇 제외, 앱·웹 무관)이 있는 사람. 7일이 안 지난 사람은 분모에서 뺀다
@@ -66,7 +67,6 @@ cls as (
   join users u on u.id = fl.user_id
   cross join win
   where fl.first_at >= win.t0 and fl.first_at < win.t1
-    and u.created_at < fl.first_at - interval '10 minutes'
     and not exists (select 1 from app_new a where a.user_id = fl.user_id)
 ),
 cohort as (
