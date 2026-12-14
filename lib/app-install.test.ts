@@ -54,3 +54,9 @@ test("7일 숨김 — 경계·막힌 저장소·깨진 값", () => {
 test("문구 — 세 자리 같은 글", () => {
   assert.deepEqual(APP_INSTALL_COPY, { title: "별콩톡 앱이 나왔어", sub: "매일 아침 별 흐름, 앱으로 받아봐", cta: "앱 받기" });
 });
+
+test("기본 링크 — 애플은 운영자가 준 캠페인 토큰으로 자리별 출처가 붙는다", () => {
+  // pt 는 App Store Connect 캠페인 링크에서 받은 공개 값(개발자 계정 번호). 비우면 자리별 출처가 사라진다
+  assert.equal(storeUrl("ios", "web_home"), "https://apps.apple.com/app/apple-store/id6838188783?pt=129704696&ct=web_home&mt=8");
+  assert.equal(storeUrl("ios", "web_fortune_result"), "https://apps.apple.com/app/apple-store/id6838188783?pt=129704696&ct=web_fortune_result&mt=8");
+});

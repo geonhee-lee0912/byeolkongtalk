@@ -13,9 +13,9 @@ export const APP_INSTALL_COPY = {
 export type AppInstallSlot = "web_home" | "web_tarot_result" | "web_fortune_result";
 export type StoreOs = "ios" | "android";
 
-/** App Store Connect 캠페인 링크의 제공자 토큰(pt). 운영 배포 전에 운영자가 준 값으로 채운다(설계 4-4).
- *  누구나 보는 공개 링크에 실리는 값이라 키가 아니다. 비어 있으면 캠페인 없이 앱 링크만 쓴다 */
-export const APP_STORE_CAMPAIGN_PT = "";
+/** App Store Connect 캠페인 링크의 제공자 토큰(pt) — 운영자가 만든 캠페인 링크에서 받은 값(설계 4-4).
+ *  개발자 계정 번호라 캠페인마다 같고, 누구나 보는 공개 링크에 실리는 값이라 키가 아니다. 비우면 캠페인 없이 앱 링크만 쓴다 */
+export const APP_STORE_CAMPAIGN_PT = "129704696";
 
 const APP_STORE_ID = "6838188783"; // mobile/eas.json ascAppId(운영 앱)
 const PLAY_PACKAGE = "com.byeolkongtalk.app"; // 운영 번들 — 개발용 .dev 로 보내면 안 된다
