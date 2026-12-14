@@ -7,7 +7,7 @@ import { startOfTodayKstIso, daysAgoKstIso } from "@/lib/admin-time";
 import { addDays, kstToday } from "@/lib/ads/meta-insights";
 import { CREATIVE_ALIASES, canonicalCreative } from "@/lib/analytics/creative-alias";
 import { adSyncAlert, filterActiveCreatives, nonAdSignups, payRateLines, sumSpendClicksByCreative, summarizeSpends, type PayRateDay } from "./daily";
-import { platformCounts, periodPayerLines, payersWindowLabel } from "./platform";
+import { appInstallClicks, platformCounts, periodPayerLines, payersWindowLabel } from "./platform";
 
 // 접힌 블록이라 미확인을 거의 다 보여준다(하루 ~1건). 넘치면 가장 오래된 것부터 이만큼 — 아래 주석.
 export const SURVEY_SHOW = 30;
@@ -36,7 +36,7 @@ export async function loadDaily() {
 
   // ── 1차 병렬: 마커 · 오늘 결제 · 결제율 · 구독 · 소재 · 클릭 · 동기화 ──
   const [markerRes, payRes, rateRes, subTodayRes, sub7Res, funnelRes, clickRes, syncLatestRes, syncOkRes,
-    platTodayRes, platYesterdayRes, plat7Res, payersRes] =
+    platTodayRes, platYesterdayRes, plat7Res, installTodayRes, installYesterdayRes, install7Res, payersRes] =
     await Promise.all([
       supa.from("admin_seen_markers").select("seen_until").eq("key", "survey").maybeSingle(),
       supa.from("payments")
@@ -56,6 +56,10 @@ export async function loadDaily() {
       supa.rpc("admin_platform_summary", { p_since: today, p_until: null, p_exclude }),
       supa.rpc("admin_platform_summary", { p_since: daysAgoKstIso(1), p_until: today, p_exclude }),
       supa.rpc("admin_platform_summary", { p_since: win7, p_until: null, p_exclude }),
+      // 웹 '앱 받기' 누른 사람 — 위와 같은 세 창(20261214060000)
+      supa.rpc("admin_app_install_clicks", { p_since: today, p_until: null, p_exclude }),
+      supa.rpc("admin_app_install_clicks", { p_since: daysAgoKstIso(1), p_until: today, p_exclude }),
+      supa.rpc("admin_app_install_clicks", { p_since: win7, p_until: null, p_exclude }),
       // 그 기간 실제 결제자 — 결제율 "성숙 7일"(가입일 오늘-8 ~ 오늘-2)과 같은 날짜, 단 결제한 날 기준
       supa.rpc("admin_period_payers", { p_since: daysAgoKstIso(8), p_until: daysAgoKstIso(1), p_exclude }),
     ]);
@@ -171,6 +175,12 @@ export async function loadDaily() {
       today: platformCounts(((platTodayRes.data ?? []) as Record<string, unknown>[])[0]),
       yesterday: platformCounts(((platYesterdayRes.data ?? []) as Record<string, unknown>[])[0]),
       last7: platformCounts(((plat7Res.data ?? []) as Record<string, unknown>[])[0]),
+    },
+    appInstall: {
+      failed: Boolean(installTodayRes.error || installYesterdayRes.error || install7Res.error),
+      today: appInstallClicks(((installTodayRes.data ?? []) as Record<string, unknown>[])[0]),
+      yesterday: appInstallClicks(((installYesterdayRes.data ?? []) as Record<string, unknown>[])[0]),
+      last7: appInstallClicks(((install7Res.data ?? []) as Record<string, unknown>[])[0]),
     },
     subscription: {
       failed: Boolean(subTodayRes.error || sub7Res.error),

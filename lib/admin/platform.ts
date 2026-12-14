@@ -26,6 +26,26 @@ export function platformCounts(row: Record<string, unknown> | undefined): Platfo
   return out;
 }
 
+/** 웹 '앱 받기' 누른 사람(admin_app_install_clicks, 20261214060000) — 브라우저 단위 사람 수 */
+export type AppInstallClicks = { ios: number; android: number; total: number; home: number; tarot: number; fortune: number };
+
+const INSTALL_COLUMNS: [keyof AppInstallClicks, string][] = [
+  ["ios", "ios"], ["android", "android"], ["total", "total"],
+  ["home", "web_home"], ["tarot", "web_tarot_result"], ["fortune", "web_fortune_result"],
+];
+
+/** RPC 한 행 → 숫자. 행이 없거나 칸이 비면 0. */
+export function appInstallClicks(row: Record<string, unknown> | undefined): AppInstallClicks {
+  const out = {} as AppInstallClicks;
+  for (const [key, col] of INSTALL_COLUMNS) out[key] = Number(row?.[col] ?? 0) || 0;
+  return out;
+}
+
+/** 대시보드 '앱 / 웹' 표 아래 한 줄 — 최근 7일 자리별 */
+export function appInstallSlotLine(c: AppInstallClicks): string {
+  return `앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 ${c.home}명 · 타로 결과 ${c.tarot}명 · 운세 결과 ${c.fortune}명 · 같은 브라우저에서 여러 번 눌러도 1명(다른 브라우저면 따로)`;
+}
+
 /** 날짜별 행을 주어진 날짜 축 순서로 — 활동이 없어 RPC 가 행을 안 준 날은 0. */
 export function platformDailyRows(
   rows: Record<string, unknown>[],
