@@ -50,7 +50,7 @@ async function run(setup: (s: typeof Fakes.state) => void = () => {}, route = "c
   const { core, fakes } = await load();
   fakes.reset();
   setup(fakes.state);
-  const result = await core.withdrawUser(fakes.USER_ID, core.defaultWithdrawDeps(), { route });
+  const result = await core.withdrawUser(fakes.USER_ID, core.defaultWithdrawDeps(), { route, source: "consent_cleanup" });
   return { result, s: fakes.state, USER_ID: fakes.USER_ID };
 }
 
@@ -67,7 +67,7 @@ test("카카오 회원 — 요청·세션·쿠키 없이 unlink → 유입 스�
     "insert:account_withdrawals",
     "delete:users",
   ]);
-  assert.deepEqual(s.inserts, [{ table: "account_withdrawals", row: { kakao_id_hash: kakaoHash, ...ACQ } }]);
+  assert.deepEqual(s.inserts, [{ table: "account_withdrawals", row: { kakao_id_hash: kakaoHash, ...ACQ, source: "consent_cleanup" } }]);
   assert.deepEqual(s.deletes, [{ table: "users", filters: [["id", USER_ID]] }]);
 });
 

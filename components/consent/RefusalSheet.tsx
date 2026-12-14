@@ -42,7 +42,12 @@ export default function RefusalSheet({
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch("/api/auth/withdraw", { method: "POST" }).catch(() => null);
+      // from — 탈퇴 원장에 '동의 화면 가입 취소'로 남긴다(어드민이 따로 센다)
+      const r = await fetch("/api/auth/withdraw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: "consent_gate" }),
+      }).catch(() => null);
       if (r?.ok) {
         // 앱 안이면 앱도 로그아웃(기기 토큰 정리) — 서버 쪽 앱 토큰은 회원 삭제로 이미 지워졌다
         postToApp("auth.loggedOut");

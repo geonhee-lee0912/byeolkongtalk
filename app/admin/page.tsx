@@ -119,12 +119,24 @@ async function loadStats() {
   // 신규 가입 옆 '동의 완료' — 가입 칸은 로그인 때 생긴 계정 수라 동의 화면에서 나간 사람도 든다(운영자 12-14).
   // 동의 완료 = 필수 3개 모두 지금 버전 동의(회원 목록 '동의 현황'과 같은 함수·정의). 숫자는 DB 안에서 센다.
   // 어드민 계정은 가입 칸처럼 함수 안에서 뺀다(p_exclude).
-  const [cToday, cAll] = await Promise.all([
-    supa.rpc("admin_consent_summary", { p_cutoff: today, p_versions: CONSENT_VERSIONS, p_exclude }),
+  // 오늘 기준 = 오늘 0시와 시행 시각 중 늦은 쪽 — 시행일 오전 옛 화면으로 가입한 사람을 '동의 안 함'에 넣지 않는다.
+  const consentToday = new Date(Math.max(Date.parse(today), CONSENT_EFFECTIVE_AT.getTime())).toISOString();
+  // 동의 화면 '가입 취소' — 계정이 지워져 위 숫자엔 없다. 탈퇴 원장 source 로 센다(어드민 계정은 원장에 user_id 가 없어 못 뺀다).
+  const gateCancelCnt = (s?: string) => {
+    let q = supa.from("account_withdrawals").select("id", { count: "exact", head: true }).eq("source", "consent_gate");
+    if (s) q = q.gte("withdrawn_at", s);
+    return q;
+  };
+  const [cToday, cAll, gcToday, gcAll] = await Promise.all([
+    supa.rpc("admin_consent_summary", { p_cutoff: consentToday, p_versions: CONSENT_VERSIONS, p_exclude }),
     supa.rpc("admin_consent_summary", { p_cutoff: CONSENT_EFFECTIVE_AT.toISOString(), p_versions: CONSENT_VERSIONS, p_exclude }),
+    gateCancelCnt(today),
+    gateCancelCnt(),
   ]);
   const consentFailed = Boolean(cToday.error || cAll.error);
   const consented = consentFailed ? null : consentedSignups(cToday.data as unknown[] | null, cAll.data as unknown[] | null);
+  const gateCancelFailed = Boolean(gcToday.error || gcAll.error);
+  const gateCancel = gateCancelFailed ? null : { today: gcToday.count ?? 0, all: gcAll.count ?? 0 };
 
   // BIGINT 는 PostgREST 를 지나며 문자열로 온다 → Number() 필수
   // 🔴 `?? 0` 은 "쿼리 실패"와 "진짜 0원"을 구분 불가능하게 만든다 — 실패 여부를 따로 들고
@@ -192,8 +204,9 @@ async function loadStats() {
     alerts: { unresolvedErrors: errs.count ?? 0, unreviewedSensitive: sens.count ?? 0 },
     split,
     consented,
+    gateCancel,
     // 실패한 RPC 블록. 화면이 0 대신 "—" + 경고 한 줄을 그리는 데 쓴다.
-    failed: { revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error), platform: platFailed, consent: consentFailed },
+    failed: { revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error), platform: platFailed, consent: consentFailed, gateCancel: gateCancelFailed },
   };
 }
 
@@ -352,12 +365,21 @@ export default async function AdminDashboard() {
         {s.failed.readings && <LoadFailed className="mb-3" block="종목별 리딩(readings · byeolmaru_*)" />}
         {s.failed.platform && <LoadFailed className="mb-3" block="웹/앱 나누기(admin_dashboard_platform)" />}
         {s.failed.consent && <LoadFailed className="mb-3" block="동의 완료(admin_consent_summary)" />}
+        {s.failed.gateCancel && <LoadFailed className="mb-3" block="동의 화면 가입 취소(account_withdrawals)" />}
         <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
           <Stat
             label="신규 가입"
             value={s.today.newUsers}
             split={s.split?.signups.today}
-            sub={`동의 완료 ${s.consented ? `${s.consented.today.toLocaleString()} (${pct(s.consented.today, s.today.newUsers)})` : "—"}`}
+            sub={
+              <>
+                <div>동의 완료 {s.consented ? `${s.consented.today.toLocaleString()} (${pct(s.consented.today, s.today.newUsers)})` : "—"}</div>
+                <div>
+                  동의 안 함 {s.consented ? s.consented.notDone.today.toLocaleString() : "—"} · 가입 취소{" "}
+                  {s.gateCancel ? s.gateCancel.today.toLocaleString() : "—"}
+                </div>
+              </>
+            }
           >
             <Delta today={s.today.newUsers} yesterday={s.yesterday.newUsers} />
           </Stat>
@@ -601,7 +623,19 @@ export default async function AdminDashboard() {
             label="신규 가입"
             value={s.all.newUsers}
             split={s.split?.signups.all}
-            sub={`동의 완료 ${s.consented ? s.consented.all.toLocaleString() : "—"} · 시행 ${CONSENT_EFFECTIVE_AT.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 뒤 동의한 수`}
+            sub={
+              <>
+                {/* 신규 = 시행 뒤 가입하고 동의 완료 · 기존 회원 = 시행 전 가입하고 새 약관에 다시 동의(운영자 12-14) */}
+                <div>
+                  동의 완료 신규 {s.consented ? s.consented.all.new.toLocaleString() : "—"} · 기존 회원{" "}
+                  {s.consented ? s.consented.all.existing.toLocaleString() : "—"}
+                </div>
+                <div>
+                  동의 안 함 {s.consented ? s.consented.notDone.all.toLocaleString() : "—"} · 가입 취소{" "}
+                  {s.gateCancel ? s.gateCancel.all.toLocaleString() : "—"}
+                </div>
+              </>
+            }
           >
             <Delta today={s.all.newUsers} yesterday={s.all.newUsers - s.today.newUsers} label="어제까지" />
           </Stat>

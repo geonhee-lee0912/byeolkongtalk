@@ -259,7 +259,7 @@ test("talk_closing_mentions_same_concern_again", () => {
   assert.ok(!talkHard.includes("이 고민 이어가기"));
 });
 
-test("old_closing_unchanged", () => {
+test("old_closing_has_no_talk_hint", () => {
   const { dynamicPart } = buildSystemMessage({
     saju: { ...saju, temporal },
     sajuProduct: "today_letters",
@@ -268,7 +268,6 @@ test("old_closing_unchanged", () => {
     cumulativeAssistantChars: 1000,
     forceEnd: true,
   });
-  assert.ok(dynamicPart.includes("이 고민 이어가기"));
   assert.ok(!dynamicPart.includes("같은 고민으로 다시 보기"));
 });
 
@@ -280,4 +279,18 @@ test("year_label_follows_card_title_in_december", () => {
   const out = buildSajuTalkDynamic({ ...input({ concern: "year" }), concernLabel: "2027년" }, false);
   assert.ok(out.startsWith("[사주톡: 2027년 · "), out.slice(0, 40));
   assert.ok(buildSajuTalkDynamic(input({ concern: "year" }), false).startsWith("[사주톡: 올해·내년 · "));
+});
+
+// 2026-12-14 설문·대화 대조 — 옛 사주 상품의 '이 고민 이어가기'는 11-22 사주 상담 종료로 닫혔다. 마무리 지시가 없는 길을 약속하지 않게
+test("old_saju_closing_does_not_promise_continue", () => {
+  const p = buildSystemMessage({
+    saju: { ...saju, temporal },
+    sajuProduct: "today_letters",
+    concernText: "언제쯤 만날까?",
+    assistantTurnsSoFar: 5,
+    cumulativeAssistantChars: 3000,
+    forceEnd: true,
+  }).dynamicPart;
+  assert.ok(p.includes("그레이스풀 마무리"));
+  for (const gone of ["'이 고민 이어가기'", "기억한 채 다시 이어갈 수"]) assert.ok(!p.includes(gone), gone);
 });

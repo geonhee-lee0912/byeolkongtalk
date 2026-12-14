@@ -68,12 +68,13 @@ test("allGranted: 세 항목 모두 지금 버전 동의일 때만", () => {
   assert.equal(allGranted([cur("age14"), rec("terms", "granted", "x", "2026-01-01"), cur("sensitive")]), false);
 });
 
-test("consentedSignups: 오늘 = 오늘 0시 기준 신규 줄, 누적 = 시행 시각 기준 기존+신규", () => {
-  const todayRows = [{ cohort: "existing", all_granted: 7 }, { cohort: "new", all_granted: 3 }];
-  const allRows = [{ cohort: "existing", all_granted: 4 }, { cohort: "new", all_granted: 6 }];
-  assert.deepEqual(consentedSignups(todayRows, allRows), { today: 3, all: 10 });
+test("consentedSignups: 오늘 = 오늘 기준 신규 줄, 누적 = 시행 시각 기준 신규·기존 따로", () => {
+  const todayRows = [{ cohort: "existing", members: 20, all_granted: 7 }, { cohort: "new", members: 5, all_granted: 3 }];
+  const allRows = [{ cohort: "existing", members: 30, all_granted: 4 }, { cohort: "new", members: 9, all_granted: 6 }];
+  // 동의 안 함 = 시행 뒤 가입(신규 줄) 중 아직 다 안 한 사람 — 기존 회원은 세지 않는다
+  assert.deepEqual(consentedSignups(todayRows, allRows), { today: 3, all: { new: 6, existing: 4 }, notDone: { today: 2, all: 3 } });
 });
 
 test("consentedSignups: 줄이 없으면 0", () => {
-  assert.deepEqual(consentedSignups([], null), { today: 0, all: 0 });
+  assert.deepEqual(consentedSignups([], null), { today: 0, all: { new: 0, existing: 0 }, notDone: { today: 0, all: 0 } });
 });

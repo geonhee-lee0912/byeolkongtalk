@@ -479,10 +479,11 @@ export function buildSystemMessage(ctx: SajuReadingContext): {
     : "";
 
   // B-2 그레이스풀 마무리 — natural hardcap(소프트·적응형) vs abs hardcap(하드·종료) 분리
-  // 다시 오는 길 안내 — 사주톡엔 '이 고민 이어가기' 버튼이 없다(결과 화면의 '같은 고민으로 다시 보기'). 옛 사주 문구는 그대로
+  // 다시 오는 길 안내 — 사주톡엔 '이 고민 이어가기' 버튼이 없다(결과 화면의 '같은 고민으로 다시 보기').
+  // 옛 사주 상품의 '이어가기'는 11-22 사주 상담 종료로 닫혔다(/api/readings/continue 가 타로만 받는다) — 없는 길을 약속하지 않게(2026-12-14 설문·대화 대조)
   const closingReturnHint = ctx.talk
     ? "(결과 화면의 '같은 고민으로 다시 보기'로 오면 지난 얘기를 짚고 시작할 수 있어.)"
-    : "(결과 화면의 '이 고민 이어가기'로 지난 맥락을 기억한 채 다시 이어갈 수 있어.)";
+    : "(이 대화는 다음에 그대로 이어지지 않아 — 기억하고 있겠다거나 이어서 보자고 약속하지 마.)";
   const gracefulClosingBlock = `\n\n### 그레이스풀 마무리 화법 (급발진 금지)\n- 사용자가 아직 고민·감정을 열어둔 상태면, 그 매듭을 콕 짚어 인정해: "그 '무섭다'는 마음, 오늘 다 풀긴 어려운 주제인 거 별콩이도 알아."\n- 내치는 톤 금지: "끝났으니 또 와", "오늘은 여기까지", "감사", "마지막 질문" X.\n- 돌아옴을 '이어짐'으로 프레이밍하되, 고정 문구 대신 **이 대화의 미해결 화두를 콕 짚어서**: "다음엔 그 사람 기류가 어떻게 변했는지 같이 보자", "다음엔 면접 그 대목이 어떻게 풀렸는지 들려줘" 처럼 구체적으로. ${closingReturnHint}\n- 사용자가 '덜 풀린 채 끊겼다'가 아니라 '여기까지 같이 왔고 다음이 있다'고 느끼게.\n- 맨 마지막 줄에 [END] 마커를 단독 줄로 (없으면 프론트가 종료 처리 못 함).`;
 
   const naturalHardcapGuide = `\n\n## 마무리 단계 (턴 ${upcomingTurn}) — 상황 보고 닫기\n\n지금까지 충분히 풀어냈어. **기본값은 이번 턴 그레이스풀 마무리 + 맨 끝 [END]**.\n\n**예외 — 연장**: 사용자가 직전에 *진짜 새롭거나 미해결인 고민·무거운 감정을 막 열었거나*("무섭다", "뭘 하고 싶은지 모르겠다" 류), *아직 제대로 답 못 받은 확답 질문을 던졌으면*("언제 돼?", "될까?", "연락 올까?" 류) 닫지 말고 그 매듭·질문을 이번 턴에 먼저 짚어줘 — 확답 질문이면 §"언제·될까·얼마나" 지침대로 흐름에 맞춰 방향성 있는 답을 준 다음 마무리해 ([END] 보류 가능, 새 주제는 열지 말 것). 그런 신호 없이 정리되는 분위기면 미루지 말고 마무리해.${gracefulClosingBlock}`;
@@ -734,6 +735,8 @@ export interface TarotReadingContext {
   emotionTag?: EmotionTag | string | null;
   /** 상담을 연 날(readings.created_at) — 새해 고민의 대상 연도용. 이어 열어도 처음 연 해 그대로 */
   openedAt?: Date;
+  /** 이번 턴 시각 — 세션 정보의 [오늘: …] 줄(한국 날짜)용. 없으면 지금. 테스트가 고정한다 */
+  now?: Date;
   /** 직전 턴 상태 기반 동적 경고 (질문 2연속·단답 스트릭) */
   turnSignals?: TurnSignals;
   /** 지금까지 assistant 가 응답한 턴 수 (0 = 첫 턴) */
@@ -873,6 +876,14 @@ const TAROT_CARD_REQUEST_REDIRECT_GUIDE = `
 // deep(같은 카드 위에서 더 깊이 파는 이어가기)은 짧은 continuationFirstTurnGuide 그대로 유지.
 const TAROT_FRESH_CONTINUATION_CONNECTOR = `\n\n## 이어가기 첫 턴 — 카드 새로 펼침\n지난 고민을 이어받아 카드를 새로 뽑았어. 지난 맥락을 가볍게 짚으며 열되, 처음 만난 듯 소개나 인사는 다시 하지 마.`;
 
+// 2026-12-14 설문·대화 대조 — 타로 세션엔 날짜가 없어 12월 6일에 "이르면 2~3개월, 늦어도 올해 안에" 같은 시기 모순이 났다.
+// 서버는 UTC 로 돌므로 한국 날짜로 적는다(새벽 0~9시에 전날이 되지 않게). 매 턴 바뀌는 세션 정보에만 둔다(고정 지시문 캐시 보호).
+const KST_WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+function formatKstTodayLine(now: Date): string {
+  const k = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return `[오늘: ${k.getUTCFullYear()}년 ${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 (${KST_WEEKDAYS[k.getUTCDay()]}) · 한국 시간 — 시기·연도를 말할 땐 이 날을 기준으로]`;
+}
+
 export function buildTarotSystemMessage(ctx: TarotReadingContext): {
   staticPart: string;
   dynamicPart: string;
@@ -937,6 +948,7 @@ export function buildTarotSystemMessage(ctx: TarotReadingContext): {
 
 ## 이번 세션 정보
 
+${formatKstTodayLine(ctx.now ?? new Date())}
 [고민 내용: ${ctx.concernText}]
 [스프레드: ${ctx.spreadType} / 카테고리: ${ctx.spreadCategory}]
 [지금까지 별콩이 턴 수: ${ctx.assistantTurnsSoFar}]
