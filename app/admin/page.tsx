@@ -61,30 +61,31 @@ async function loadStats() {
   // yesterday = [p_yesterday, p_today), all = 날짜 필터 없음 — 구 pay() 3콜과 동일하다.
   // 오늘/어제 리딩은 종목별로 센다 — 오늘의 운세가 별마루(별도 테이블)로 옮겨간 뒤(2026-09-28)
   // readings 전체 한 칸은 사실상 타로톡만 남아 별마루·사주 운세가 안 보였다.
-  // 타로톡 = 타로 상담(운세 리포트 제외 · emotion_tag NULL 은 3값 논리라 명시) / 사주 운세 = fortune: 리포트 /
+  // 고민 상담 · 타로 = 타로 상담(운세 리포트 제외 · emotion_tag NULL 은 3값 논리라 명시) /
+  // 고민 상담 · 사주 = 사주 대화 + 옛 사주 상담(같은 식, consultation_type='saju' — 운영자 12-14) / 사주 운세 = fortune: 리포트 /
   // 별마루 = 오늘 사주 리포트 + 오늘 타로 뽑기 + 우리 오늘(각 테이블 created_at 기준, 그날 만들어진 것).
   // 연애 상담·시뮬(readings 의 나머지)은 이 줄에서 빠진다 — 누적 칸은 여전히 readings 전체.
-  type Kind = "tarot" | "fortune" | "bm_report" | "bm_card" | "bm_pair";
+  type Kind = "tarot" | "saju" | "fortune" | "bm_report" | "bm_card" | "bm_pair";
   const KIND_TABLE: Record<Kind, string> = {
-    tarot: "readings", fortune: "readings",
+    tarot: "readings", saju: "readings", fortune: "readings",
     bm_report: "byeolmaru_daily_report", bm_card: "byeolmaru_daily_card", bm_pair: "byeolmaru_pair_narrative",
   };
   const kindCnt = (k: Kind, s: string, u?: string) => {
     // 별마루 테이블엔 id 컬럼이 없다 → "*" head count
     let q = supa.from(KIND_TABLE[k]).select("*", { count: "exact", head: true }).gte("created_at", s);
     if (u) q = q.lt("created_at", u);
-    if (k === "tarot") q = q.eq("consultation_type", "tarot").or("emotion_tag.is.null,emotion_tag.not.like.fortune:*");
+    if (k === "tarot" || k === "saju") q = q.eq("consultation_type", k).or("emotion_tag.is.null,emotion_tag.not.like.fortune:*");
     if (k === "fortune") q = q.like("emotion_tag", "fortune:%");
     if (excl) q = q.not("user_id", "in", excl);
     return q;
   };
-  const KINDS: Kind[] = ["tarot", "fortune", "bm_report", "bm_card", "bm_pair"];
+  const KINDS: Kind[] = ["tarot", "saju", "fortune", "bm_report", "bm_card", "bm_pair"];
   const kindRes = await Promise.all(KINDS.flatMap((k) => [kindCnt(k, today), kindCnt(k, yesterday, today)]));
   const readingsFailed = kindRes.some((r) => Boolean(r.error));
   const kindVal = (k: Kind, day: 0 | 1) => kindRes[KINDS.indexOf(k) * 2 + day].count ?? 0;
   const readingsBy = (day: 0 | 1) => {
     const bm = { report: kindVal("bm_report", day), card: kindVal("bm_card", day), pair: kindVal("bm_pair", day) };
-    return { tarot: kindVal("tarot", day), fortune: kindVal("fortune", day), byeolmaru: bm.report + bm.card + bm.pair, bm };
+    return { tarot: kindVal("tarot", day), saju: kindVal("saju", day), fortune: kindVal("fortune", day), byeolmaru: bm.report + bm.card + bm.pair, bm };
   };
 
   const [tu, yu, au, tr, ar, revRes, errs, sens, platRes] = await Promise.all([
@@ -105,7 +106,7 @@ async function loadStats() {
   // 조회 실패면 null — 카드는 "웹 0 · 앱 0" 으로 위장하지 않고 그 줄만 뺀다.
   const split = platFailed ? null : {
     signups: { today: sp.get("signups", "today"), all: sp.get("signups", "all") },
-    tarot: sp.get("tarot", "today"), fortune: sp.get("fortune", "today"), byeolmaru: sp.sum(BM, "today"),
+    tarot: sp.get("tarot", "today"), saju: sp.get("saju", "today"), fortune: sp.get("fortune", "today"), byeolmaru: sp.sum(BM, "today"),
     revenue: { today: sp.get("revenue", "today"), all: sp.get("revenue", "all") },
     readingsAll: sp.get("readings", "all"),
     sub: {
@@ -337,12 +338,16 @@ export default async function AdminDashboard() {
             ⚠️ 탈퇴는 2층 `탈퇴 ▾` 로 내려갔다(Task 8) — 오늘/어제·누적·가입대비가 거기 다 있다. */}
         {s.failed.readings && <LoadFailed className="mb-3" block="종목별 리딩(readings · byeolmaru_*)" />}
         {s.failed.platform && <LoadFailed className="mb-3" block="웹/앱 나누기(admin_dashboard_platform)" />}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
           <Stat label="신규 가입" value={s.today.newUsers} split={s.split?.signups.today}>
             <Delta today={s.today.newUsers} yesterday={s.yesterday.newUsers} />
           </Stat>
-          <Stat label="타로톡" value={s.failed.readings ? "—" : s.today.readings.tarot} split={s.failed.readings ? null : s.split?.tarot}>
+          {/* 고민 상담 = 타로 · 사주 두 칸(운영자 12-14 B안 — 옛 '타로톡' 한 칸) */}
+          <Stat label="고민 상담 · 타로" value={s.failed.readings ? "—" : s.today.readings.tarot} split={s.failed.readings ? null : s.split?.tarot}>
             {!s.failed.readings && <Delta today={s.today.readings.tarot} yesterday={s.yesterday.readings.tarot} />}
+          </Stat>
+          <Stat label="고민 상담 · 사주" value={s.failed.readings ? "—" : s.today.readings.saju} split={s.failed.readings ? null : s.split?.saju}>
+            {!s.failed.readings && <Delta today={s.today.readings.saju} yesterday={s.yesterday.readings.saju} />}
           </Stat>
           <Stat label="사주 운세" value={s.failed.readings ? "—" : s.today.readings.fortune} split={s.failed.readings ? null : s.split?.fortune}>
             {!s.failed.readings && <Delta today={s.today.readings.fortune} yesterday={s.yesterday.readings.fortune} />}
