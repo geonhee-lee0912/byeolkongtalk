@@ -10,6 +10,7 @@ import { SAJU_CONCERN_KEY } from "@/lib/saju/talk/entry";
 import { fortuneTypeFromTag } from "@/lib/fortune/types";
 import Footer from "@/components/layout/Footer";
 import HeroCarousel from "@/components/common/HeroCarousel";
+import { AppInstallStrip } from "@/components/common/AppInstall";
 import { type Audience, resolveAudience } from "@/components/common/hero-cards";
 import { WELCOME_BONUS_STARS } from "@/lib/constants";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
@@ -134,6 +135,9 @@ export default function Home() {
   return (
     <>
       <div className="flex flex-col items-center relative w-full max-w-md mx-auto">
+        {/* ━━━ '앱 받기' 띠 — 웹(폰)에서만, ✕ 또는 받기를 누르면 7일 숨김(웹 앱 받기 설계 4-2, 운영자 12-14) ━━━ */}
+        <AppInstallStrip />
+
         {/* ━━━ 히어로 캐러셀 (관객별 카드 필터 · 5초 자동 넘김 · 좌우 화살표 · 도트) ━━━ */}
         <HeroCarousel audience={audience} />
 

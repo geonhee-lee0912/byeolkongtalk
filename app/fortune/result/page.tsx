@@ -54,6 +54,7 @@ import FortuneGeneratingScreen from "@/components/fortune/FortuneGeneratingScree
 import type { SajuResult } from "@/lib/saju/calc";
 import { shareToKakao } from "@/lib/kakao-share";
 import SurveyResultCard from "@/components/survey/SurveyResultCard";
+import { AppInstallCard } from "@/components/common/AppInstall";
 
 interface Section {
   title: string;
@@ -582,6 +583,9 @@ function FortuneResultInner() {
           </>
         )}
       </div>
+
+      {/* 웹(폰)에서만 '앱 받기' 카드 — 닫기 없음, 공유로 남이 연 화면엔 없음(웹 앱 받기 설계 4-3, 운영자 12-14) */}
+      {!isPublic && <AppInstallCard slot="web_fortune_result" />}
 
       {/* 앱 알림 — 사주를 처음 볼 때 한 번 묻는다(앱 알림 설계 §4-3 ②). 내 리포트·사주 기반일 때만 */}
       {!isPublic && ftType && !isTarot && <PushMomentAsk moment="birthday" />}
