@@ -3,6 +3,7 @@
 // ?subject 파트너 조회+검증은 app/api/byeolmaru/calendar/route.ts 와 동일 패턴(소유+비-self+생일 확인).
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getEntitlement } from "@/lib/byeolmaru/entitlement";
 import { calcSaju, calcTemporalLuck, baseDateForKst } from "@/lib/saju/calc";
@@ -32,6 +33,8 @@ export async function GET(req: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   const subject = new URL(req.url).searchParams.get("subject");
 

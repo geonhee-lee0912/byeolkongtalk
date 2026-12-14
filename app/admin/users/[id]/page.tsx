@@ -7,6 +7,12 @@ import { UserActions } from "@/components/admin/UserActions";
 import { PopupSend } from "@/components/admin/PopupSend";
 import { notFound } from "next/navigation";
 import { fortuneConfigFromTag } from "@/lib/fortune/types";
+import LoadFailed from "@/components/admin/LoadFailed";
+import { CONSENT_EFFECTIVE_AT, REQUIRED_ITEMS } from "@/lib/consent/versions";
+import { itemStatus, latestByItem, screenLabel, type ConsentRecord } from "@/lib/admin/consent-status";
+
+const ITEM_LABEL = { age14: "만 14세", terms: "이용약관", sensitive: "민감정보" } as const;
+const kst = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 
 function readingTitle(emotionTag: string | null, consultationType: string): string {
   const fc = fortuneConfigFromTag(emotionTag);
@@ -19,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = getServiceSupabase();
-  const [user, balance, profiles, readings, actions, bonusTx] = await Promise.all([
+  const [user, balance, profiles, readings, actions, bonusTx, consents, ad] = await Promise.all([
     supabase.from("users").select("*").eq("id", id).single(),
     supabase.from("star_balances").select("balance").eq("user_id", id).single(),
     supabase.from("user_profiles").select("*").eq("user_id", id),
@@ -36,6 +42,13 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
       .select("source, amount")
       .eq("user_id", id)
       .in("source", ["welcome_bonus", "first_charge_bonus"]),
+    supabase.from("user_consents")
+      .select("item, action, version, screen, platform, created_at")
+      .eq("user_id", id),
+    supabase.from("ad_consents")
+      .select("status, first_granted_at, granted_at, withdrawn_at")
+      .eq("user_id", id)
+      .maybeSingle(),
   ]);
   if (!user.data) notFound();
 
@@ -88,6 +101,46 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         <div className="rounded bg-white/5 p-3">첫 충전 보너스: <b>{firstChargeBonus ? `지급 (${firstChargeBonus.amount}별)` : "미지급"}</b></div>
         <div className="rounded bg-white/5 p-3">과거 탈퇴: <b>{identityFailed ? "—" : `${withdrawalCount}회`}</b>{withdrawalCount > 0 ? " · 재가입 유저" : ""}</div>
         <div className="rounded bg-white/5 p-3">로그인: <b>{identityFailed ? "—" : identity?.provider === "apple" ? "애플" : identity ? "카카오" : "없음"}</b></div>
+      </div>
+      <div>
+        <div className="text-sm text-white/60 mb-2">
+          동의{" "}
+          <span className="text-white/40">
+            · {new Date(user.data.created_at) < CONSENT_EFFECTIVE_AT ? "기존 회원(시행 전 가입)" : "신규 회원(시행 뒤 가입)"}
+          </span>
+        </div>
+        {consents.error || ad.error ? (
+          <LoadFailed block={consents.error ? "user_consents" : "ad_consents"} />
+        ) : (
+          <ul className="text-sm space-y-1">
+            {(() => {
+              const latest = latestByItem((consents.data ?? []) as ConsentRecord[]);
+              return REQUIRED_ITEMS.map((item) => {
+                const rec = latest.get(item);
+                const st = itemStatus(rec, item);
+                return (
+                  <li key={item} className="rounded bg-white/5 px-3 py-2 flex justify-between gap-2">
+                    <span>{ITEM_LABEL[item]}</span>
+                    <span className={st.kind === "granted" ? "" : "text-white/50"}>
+                      {st.label}
+                      {rec && ` · ${kst(rec.created_at)} · ${screenLabel(rec.screen)} · ${rec.platform}`}
+                    </span>
+                  </li>
+                );
+              });
+            })()}
+            <li className="rounded bg-white/5 px-3 py-2 flex justify-between gap-2">
+              <span>광고 수신</span>
+              <span className={ad.data?.status === "granted" ? "" : "text-white/50"}>
+                {!ad.data
+                  ? "아직 안 함"
+                  : ad.data.status === "granted"
+                    ? `동의 · 처음 ${kst(ad.data.first_granted_at)} · 최근 ${kst(ad.data.granted_at)}`
+                    : `철회 · ${ad.data.withdrawn_at ? kst(ad.data.withdrawn_at) : "—"}`}
+              </span>
+            </li>
+          </ul>
+        )}
       </div>
       <div>
         <div className="text-sm text-white/60 mb-2">생일 프로필 ({(profiles.data ?? []).length})</div>

@@ -8,7 +8,9 @@ export type RecoProduct =
   | "tarot:relationship_5"
   | "continue"
   | "tarot:clarifier"
-  | "extend";
+  | "extend"
+  | "saju:timing"
+  | "tarot:feelings";
 
 export const RECO_PRODUCTS: RecoProduct[] = [
   "saju:good_days",
@@ -18,10 +20,12 @@ export const RECO_PRODUCTS: RecoProduct[] = [
   "continue",
   "tarot:clarifier",
   "extend",
+  "saju:timing",
+  "tarot:feelings",
 ];
 
 /** 결과 카드로 렌더하지 않는 인챗 전용 product — 칩 UI에서만 사용. */
-export const INCHAT_ONLY_PRODUCTS: RecoProduct[] = ["tarot:clarifier", "extend"];
+export const INCHAT_ONLY_PRODUCTS: RecoProduct[] = ["tarot:clarifier", "extend", "saju:timing"];
 
 export interface NextReco {
   product: RecoProduct;
@@ -34,7 +38,8 @@ export interface NextReco {
 /** 결과 카드 표시 메타 — 라벨·기본 훅 카피·진입 대상. ctaLabel = 결과 카드 버튼 문구 (없으면 label). */
 export const RECO_DISPLAY: Record<
   RecoProduct,
-  { label: string; ctaLabel?: string; defaultHook: string; target: "saju" | "tarot" | "continue" | "inchat"; sajuProduct?: string; spreadType?: string;
+  { label: string; ctaLabel?: string; defaultHook: string; target: "saju" | "tarot" | "continue" | "inchat" | "concern"; sajuProduct?: string; spreadType?: string;
+    /** target "concern" 일 때 /concern 으로 넘길 고민 칸 문구(byeolkong:emotion) */ emotionTag?: string;
     /** 대화 속 추천 카드 제목·아이콘(RecoInlineCard) — 없으면 label·반짝 아이콘 */ cardTitle?: string; iconSrc?: string }
 > = {
   "saju:good_days": {
@@ -87,6 +92,19 @@ export const RECO_DISPLAY: Record<
     label: "별콩이랑 더 얘기하기",
     defaultHook: "대화를 4턴 더 이어갈 수 있어",
     target: "inchat",
+  },
+  "saju:timing": {
+    label: "시기 더 짚기",
+    defaultHook: "",
+    target: "inchat",
+  },
+  "tarot:feelings": {
+    label: "타로 · 걔 속마음",
+    cardTitle: "걔 속마음 타로로 보기",
+    ctaLabel: "타로로 보기",
+    defaultHook: "그 사람 마음은 카드로 펼쳐 보면 더 잘 보여",
+    target: "concern",
+    emotionTag: "걔 속마음이 궁금해",
   },
 };
 

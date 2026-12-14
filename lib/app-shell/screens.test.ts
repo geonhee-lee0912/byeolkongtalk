@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { appScreen, backGoesToTabRoot, depthOnChange, hidesBottomTab, nextDepth } from "./screens.ts";
 
 test("탭 첫 화면 5개", () => {
-  assert.deepEqual(appScreen("/"), { kind: "tab", title: "타로 상담" }); // 하단 탭 이름과 짝(운영자 12-06)
+  assert.deepEqual(appScreen("/"), { kind: "tab", title: "고민 상담" }); // 하단 탭 이름과 짝(운영자 12-06 · 12-12 고민 상담)
   assert.deepEqual(appScreen("/fortune"), { kind: "tab", title: "사주 운세" });
   assert.deepEqual(appScreen("/byeolmaru"), { kind: "tab", title: "별마루" });
   assert.deepEqual(appScreen("/shop"), { kind: "tab", title: "별콩 상점" });
@@ -23,6 +23,7 @@ const SUBS: [string, string, string][] = [
   ["/tarot/draw", "타로 카드 뽑기", "/"],
   ["/concern", "고민 적기", "/"],
   ["/saju/concern", "사주 고민 적기", "/"],
+  ["/saju/pick", "사주 풀이 고르기", "/"],
   ["/fortune/result", "운세 리포트", "/fortune"],
   ["/fortune/saju-mbti", "사주 MBTI", "/fortune"],
   ["/fortune/byeoljari/abc", "인연 별자리", "/fortune"],
@@ -35,6 +36,7 @@ const SUBS: [string, string, string][] = [
   ["/byeolmaru/woori", "우리 사이", "/byeolmaru"],
   ["/mypage/notifications", "알림 설정", "/mypage"],
   ["/mypage/payments", "결제·별 내역", "/mypage"],
+  ["/mypage/consent", "동의 관리", "/mypage"],
   ["/mypage/support", "고객센터", "/mypage"],
   ["/mypage/support/new", "문의 남기기", "/mypage"],
   ["/mypage/support/123", "문의 내용", "/mypage"],
@@ -42,6 +44,10 @@ const SUBS: [string, string, string][] = [
   ["/readings", "보관함", "/mypage"],
   ["/terms", "이용약관", "/mypage"],
   ["/privacy", "개인정보처리방침", "/mypage"],
+  ["/terms/history", "지난 약관", "/mypage"],
+  ["/terms/history/2026-12-11", "지난 약관", "/mypage"],
+  ["/privacy/history", "지난 개인정보처리방침", "/mypage"],
+  ["/privacy/history/2026-12-11", "지난 개인정보처리방침", "/mypage"],
   ["/refund", "환불정책", "/mypage"],
   ["/relationship", "연애 상담", "/"],
   ["/how-to-use", "별콩이 사용 방법", "/"],
@@ -102,5 +108,7 @@ test("하단탭은 타로 대화 화면에서만 숨긴다 — 결과 화면·�
   assert.equal(hidesBottomTab("/tarot/result"), false);
   assert.equal(hidesBottomTab("/tarot/draw"), false);
   assert.equal(hidesBottomTab("/tarot"), false);
-  assert.equal(hidesBottomTab("/saju/reading"), false);
+  assert.equal(hidesBottomTab("/saju/reading"), true); // 사주톡도 타로처럼 채팅방(12-13)
+  assert.equal(hidesBottomTab("/saju/result"), false);
+  assert.equal(hidesBottomTab("/saju/pick"), false);
 });

@@ -8,7 +8,7 @@ export type TabRoot = AppTabRoot;
 export type AppScreen = { kind: "tab"; title: string } | { kind: "sub"; title: string; tabRoot: TabRoot };
 
 const TABS: Record<TabRoot, string> = {
-  "/": "타로 상담",
+  "/": "고민 상담",
   "/fortune": "사주 운세",
   "/byeolmaru": "별마루",
   "/shop": "별콩 상점",
@@ -24,6 +24,7 @@ const SUBS: [string, string, TabRoot][] = [
   ["/saju/result", "사주 결과", "/"],
   ["/saju/reading", "사주 풀이", "/"],
   ["/saju/concern", "사주 고민 적기", "/"],
+  ["/saju/pick", "사주 풀이 고르기", "/"],
   ["/concern", "고민 적기", "/"],
   ["/relationship", "연애 상담", "/"],
   ["/how-to-use", "별콩이 사용 방법", "/"],
@@ -43,8 +44,11 @@ const SUBS: [string, string, TabRoot][] = [
   ["/mypage/notifications", "알림 설정", "/mypage"],
   ["/push/unsubscribe", "광고 수신거부", "/mypage"],
   ["/mypage/payments", "결제·별 내역", "/mypage"],
+  ["/mypage/consent", "동의 관리", "/mypage"],
   ["/mypage/support", "문의 내용", "/mypage"],
   ["/mypage/support/new", "문의 남기기", "/mypage"],
+  ["/terms/history", "지난 약관", "/mypage"],
+  ["/privacy/history", "지난 개인정보처리방침", "/mypage"],
   ["/mypage/legal", "약관·사업자 정보", "/mypage"],
   ["/readings", "보관함", "/mypage"],
   ["/terms", "이용약관", "/mypage"],
@@ -94,7 +98,8 @@ export function backGoesToTabRoot(pathname: string, search: string): boolean {
   return !new URLSearchParams(search).has("id");
 }
 
-/** 하단탭을 숨기는 화면 — 타로 대화만(채팅방처럼 채팅만 남긴다). 나가는 길은 헤더('‹' → 홈 · 웹은 로고). 디자인 다듬기 /tarot/reading 운영자 11-14 */
+/** 하단탭을 숨기는 화면 — 타로·사주 대화(채팅방처럼 채팅만 남긴다). 나가는 길은 헤더('‹' → 홈 · 웹은 로고). 디자인 다듬기 /tarot/reading 운영자 11-14 · 사주는 12-13 */
 export function hidesBottomTab(pathname: string): boolean {
-  return normalize(pathname) === "/tarot/reading";
+  const p = normalize(pathname);
+  return p === "/tarot/reading" || p === "/saju/reading";
 }

@@ -10,7 +10,8 @@ import { PENDING_KEY } from "@/lib/emotions";
  * - `byeolkong:pending_consultation` = { emotion, concern, type, [sajuProduct|spreadType] }
  *
  * `continue` 제품은 이 함수 사용 대상이 아님 (호출측에서 필터).
- * 반환: 이동 대상 경로 ("/saju" | "/tarot").
+ * target "concern" 은 감정 칸만 심고 /concern 으로 보낸다(이어가기 맥락 없음).
+ * 반환: 이동 대상 경로 ("/saju" | "/tarot" | "/concern").
  */
 export function setRecoSessionStorage(opts: {
   product: RecoProduct;
@@ -20,6 +21,11 @@ export function setRecoSessionStorage(opts: {
 }): string {
   const { product, readingId, question, emotionTag } = opts;
   const display = RECO_DISPLAY[product];
+
+  if (display.target === "concern") {
+    sessionStorage.setItem("byeolkong:emotion", display.emotionTag ?? emotionTag ?? "");
+    return "/concern";
+  }
 
   sessionStorage.setItem(
     "byeolkong:continuation",

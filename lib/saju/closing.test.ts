@@ -109,3 +109,10 @@ test("excludeInvite: 다음 상담 안내는 말끝이 달라도 자른다", () 
     assert.equal(extractClosingLine(last(`결론은 기다림이야. ${t}`), { excludeInvite: true }), "결론은 기다림이야.", t);
   }
 });
+
+test("사주톡 [PILLAR:키] 마커는 한마디에서 뺀다", () => {
+  const a = (content: string) => [{ role: "assistant" as const, content }];
+  assert.equal(extractClosingLine(a("앞 문단\n\n[PILLAR:day] 너는 단단한 나무야. [END]")), "너는 단단한 나무야.");
+  // 마커만 있는 마지막 문단은 버리고 앞 문단으로
+  assert.equal(extractClosingLine(a("천천히 와도 괜찮아.\n\n[PILLAR:luck_year]")), "천천히 와도 괜찮아.");
+});

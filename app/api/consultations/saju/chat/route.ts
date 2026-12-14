@@ -18,6 +18,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
+import { purgeIfRefusedAfterSave } from "@/lib/consent/conversations";
 import { buildSystemMessage, streamChat, computeWrapMode, computeTurnSignals } from "@/lib/claude";
 import { CHAT_MODEL } from "@/lib/claude/model-registry";
 import { checkRateLimit, getClientIp, maybeSweepExpired } from "@/lib/ratelimit";
@@ -28,6 +30,19 @@ import {
 } from "@/lib/sensitive";
 import type { SajuResult } from "@/lib/saju/calc";
 import { isSajuProduct } from "@/lib/saju/products";
+import {
+  SAJU_TIMING_REQUEST_TEXT,
+  depthFromProduct,
+  isTalkConcern,
+  talkThresholds,
+} from "@/lib/saju/talk/types";
+import { applyWrapBonuses } from "@/lib/tarot/thresholds";
+import { dropEndIfPurchasedSince } from "@/lib/tarot/reopen";
+import { readingMaterial, type TalkSajuData } from "@/lib/saju/talk/reading-material";
+import { isTimingOfferCandidate, timingOfferedBefore } from "@/lib/saju/talk/offer";
+import { visitForPrompt } from "@/lib/saju/talk/visit";
+import { talkConcernLabel, type SajuTalkPromptInput } from "@/lib/saju/talk/prompt";
+import { SELF_PROMPT_NAME, promptLabel, promptNameFor } from "@/lib/fortune/prompt-name";
 import {
   CONVERGE_START_TURN,
   CONVERGE_START_CHARS,
@@ -56,6 +71,8 @@ export async function POST(request: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Login required" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   // Rate limit: Claude API 비용 보호 — 세션당 분당 20건 + IP당 분당 60건
   maybeSweepExpired();
@@ -120,7 +137,7 @@ export async function POST(request: NextRequest) {
   // readings 조회 + 소유권 확인
   const { data: reading, error: rErr } = await supabase
     .from("readings")
-    .select("id, user_id, question, saju_data, emotion_tag, saju_product, previous_reading_id, continuation_mode, extra_turns, has_sensitive")
+    .select("id, user_id, profile_id, question, saju_data, emotion_tag, saju_product, previous_reading_id, continuation_mode, extra_turns, clarifier_count, has_sensitive, created_at")
     .eq("id", body.readingId)
     .maybeSingle();
 
@@ -132,6 +149,14 @@ export async function POST(request: NextRequest) {
   }
   if (reading.user_id !== userId) {
     return NextResponse.json({ error: "not_authorized" }, { status: 403 });
+  }
+
+  // 사주톡(saju_product talk_*)이면 새 경로 — 아니면 옛 사주 상품 경로 그대로
+  const talkDepth = depthFromProduct(reading.saju_product as string | null);
+  const sajuData = reading.saju_data as TalkSajuData;
+  if (talkDepth && (!sajuData?.talk || !isTalkConcern(sajuData.talk.concern) || !sajuData.talk.visit)) {
+    // 시작 라우트가 항상 채운다 — 없으면 스트림·DB 쓰기 전에 명시적으로 실패
+    return NextResponse.json({ error: "talk_data_missing" }, { status: 500 });
   }
 
   // 누적 assistant turn 수 + chars 계산 (DB 의 messages 기준)
@@ -179,10 +204,13 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 업셀 보정 임계치 — extra_turns(연장) 반영 (사주엔 clarifier 없음)
+  // 업셀 보정 임계치 — extra_turns(연장) 반영 (옛 사주엔 clarifier 없음)
+  // 사주톡은 깊이별 타로 배열 기준(talkThresholds) + 보너스 — 연장(extra_turns)·시기 더 짚기(clarifier_count +2턴/800자)는 타로와 같은 식(applyWrapBonuses)
   const extraTurns = (reading.extra_turns ?? 0) as number;
-  const thresholdOverride =
-    extraTurns > 0
+  const talkBase = talkDepth ? talkThresholds(talkDepth) : null;
+  const thresholdOverride = talkBase
+    ? applyWrapBonuses(talkBase, extraTurns, (reading.clarifier_count ?? 0) as number)
+    : extraTurns > 0
       ? {
           convergeStartTurn: CONVERGE_START_TURN + extraTurns,
           convergeStartChars: CONVERGE_START_CHARS,
@@ -224,11 +252,83 @@ export async function POST(request: NextRequest) {
     isFirstTurn: assistantTurnsSoFar === 0,
   });
 
-  const systemMessage = buildSystemMessage({
+  // 사주톡 — 재료는 상담 생성일(KST) 기준으로 매 턴 다시 계산(결정적). 시기 더 짚기를 샀으면 한 단계 위 시기 재료
+  let talk: SajuTalkPromptInput | undefined;
+  if (talkDepth && sajuData.talk) {
+    const { concern, visit: storedVisit } = sajuData.talk;
+    const clarifierCount = (reading.clarifier_count ?? 0) as number;
+    const isFirstTurn = assistantTurnsSoFar === 0;
+    // 같은 고민 다시 — 지난 고민 글·마무리 한 줄은 saju_data 에 없다(참조만). 같은 회원의 지난 상담에서 지금 읽는다.
+    // 동의 철회로 지워졌으면 question 이 비어 visitForPrompt 가 '다른 고민'으로 내린다. 위기 신호가 있던 상담은 마무리를 안 읽는다
+    let prev: { question: string | null; has_sensitive: boolean | null } | null = null;
+    let prevMsgs: { role: "user" | "assistant"; content: string }[] = [];
+    if (storedVisit.kind === "same" && storedVisit.prevReadingId) {
+      const { data: prevRow } = await supabase
+        .from("readings")
+        .select("question, has_sensitive")
+        .eq("id", storedVisit.prevReadingId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      prev = prevRow ?? null;
+      if (prev?.question?.trim() && !prev.has_sensitive) {
+        const { data: msgs } = await supabase
+          .from("messages")
+          .select("role, content")
+          .eq("reading_id", storedVisit.prevReadingId)
+          .order("created_at", { ascending: true });
+        prevMsgs = (msgs ?? []) as { role: "user" | "assistant"; content: string }[];
+      }
+    }
+    const visit = visitForPrompt(storedVisit, prev, prevMsgs);
+    // 다른 사람 사주면 그 사람 이름으로(프로필이 지워졌으면 '이 사람') — 본인은 "너"
+    let selfName = SELF_PROMPT_NAME;
+    if (!visit.subjectIsSelf) {
+      const { data: profile } = reading.profile_id
+        ? await supabase
+            .from("user_profiles")
+            .select("display_name, is_primary, relation_type")
+            .eq("id", reading.profile_id)
+            .eq("user_id", userId)
+            .maybeSingle()
+        : { data: null };
+      selfName = profile ? promptLabel(promptNameFor(profile), "이 사람") : "이 사람";
+    }
+    talk = {
+      concern,
+      depth: talkDepth,
+      visit,
+      // 비어 있을 수 없다 — 위에서 talk 정보를 확인했다. 계산은 조회 라우트와 같은 헬퍼 한 곳
+      material: readingMaterial({
+        saju_data: sajuData,
+        saju_product: reading.saju_product as string | null,
+        created_at: reading.created_at as string,
+        clarifier_count: clarifierCount,
+      })!,
+      names: { self: selfName, partner: sajuData.partner ? promptLabel(sajuData.partner.name, "상대") : undefined },
+      // 첫 풀이 턴의 사용자 말은 고민 본문이라 후보로 보지 않는다(타로와 같음). 마무리 버튼 턴도 제외
+      timingOfferCandidate:
+        !isFirstTurn &&
+        body.forceEnd !== true &&
+        isTimingOfferCandidate({
+          userText: lastMessage.content,
+          depth: talkDepth,
+          concern: sajuData.talk.concern,
+          clarifierCount,
+          mode: wrapMode,
+          crisis: crisisActive,
+          alreadyOffered: timingOfferedBefore(
+            (pastMessages ?? []).filter((m) => m.role === "assistant").map((m) => m.content)
+          ),
+        }),
+      timingJustOpened: clarifierCount === 1 && lastMessage.content.trim() === SAJU_TIMING_REQUEST_TEXT,
+      todayPillarHanja: sajuData.temporal?.day.hanja ?? "",
+      thisMonthPillarHanja: sajuData.temporal?.month.hanja ?? "",
+      concernLabel: talkConcernLabel(concern, new Date(reading.created_at as string)),
+    };
+  }
+
+  const baseCtx = {
     saju: reading.saju_data as SajuResult,
-    sajuProduct: isSajuProduct(reading.saju_product)
-      ? reading.saju_product
-      : "today_letters",
     concernText: reading.question ?? "",
     emotionTag: reading.emotion_tag as string | null,
     turnSignals,
@@ -239,7 +339,17 @@ export async function POST(request: NextRequest) {
     continuation,
     extendAvailable,
     thresholdOverride,
-  });
+  };
+  const systemMessage = buildSystemMessage(
+    talk
+      ? { ...baseCtx, talk }
+      : {
+          ...baseCtx,
+          sajuProduct: isSajuProduct(reading.saju_product)
+            ? reading.saju_product
+            : "today_letters",
+        }
+  );
 
   const responseHeaders: Record<string, string> = {
     "Content-Type": "text/plain; charset=utf-8",
@@ -282,6 +392,23 @@ export async function POST(request: NextRequest) {
           controller.enqueue(encoder.encode(tail));
         }
 
+        // 다른 탭 경합 — 닫는 턴이면 저장 직전에 구매 횟수를 다시 읽는다(타로 채팅과 같은 처리). 스트림 도중 다른 탭에서
+        // '이어서 4턴'·'시기 더 짚기'를 샀으면 [END] 를 저장하지 않는다(산 턴이 닫힌 채 남지 않게) · 재조회가 실패하면 종전대로 저장한다
+        if (/\[END\]/i.test(assistantText)) {
+          const { data: now } = await supabase
+            .from("readings")
+            .select("extra_turns, clarifier_count")
+            .eq("id", reading.id)
+            .maybeSingle();
+          if (now) {
+            assistantText = dropEndIfPurchasedSince(
+              assistantText,
+              { extraTurns, clarifierCount: (reading.clarifier_count ?? 0) as number },
+              { extraTurns: now.extra_turns ?? 0, clarifierCount: now.clarifier_count ?? 0 },
+            );
+          }
+        }
+
         // 스트림 완료 — user 마지막 메시지 + assistant 응답 둘 다 INSERT
         const turnTs = Date.now();
         await supabase.from("messages").insert([
@@ -317,7 +444,8 @@ export async function POST(request: NextRequest) {
 
         // sensitive 후처리 (스트림 끝난 뒤 — 게이트에서 이미 확정된 매칭만 기록)
         if (sensitiveMatch) {
-          void recordSensitiveAlert({
+          // 기다린다 — 아래 철회 재확인보다 먼저 저장돼야 같이 지워진다(recordSensitiveAlert 는 오류를 삼킨다)
+          await recordSensitiveAlert({
             match: sensitiveMatch,
             userId,
             readingId: reading.id,
@@ -327,6 +455,13 @@ export async function POST(request: NextRequest) {
             .from("readings")
             .update({ has_sensitive: true })
             .eq("id", reading.id);
+        }
+
+        // 이 턴이 도는 사이 다른 탭·마이에서 민감정보 동의를 껐으면 방금 저장한 대화·위기 기록까지 지운다(저장을 다 끝낸 뒤에)
+        try {
+          await purgeIfRefusedAfterSave(supabase, userId);
+        } catch (purgeErr) {
+          await logError(purgeErr, ctxFromRequest(request, { route: "/api/consultations/saju/chat", userId, extra: { step: "consent_purge_after_save", readingId: reading.id } }));
         }
 
         controller.close();

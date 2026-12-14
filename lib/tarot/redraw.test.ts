@@ -21,6 +21,10 @@ test("태그를 모르면 홈 고민 고르기로 보낸다(고민 적기도 태
   assert.deepEqual(redrawTarget("고민", "없는 태그"), { href: "/#emotion-grid", pending: null });
 });
 
+test("지운 대화(고민 null)도 던지지 않고 홈 고민 고르기로 보낸다", () => {
+  assert.deepEqual(redrawTarget(null, "걔 속마음이 궁금해"), { href: "/#emotion-grid", pending: null });
+});
+
 test("고민이 비어 있으면 홈 고민 고르기로 보낸다", () => {
   assert.deepEqual(redrawTarget("  ", "걔 속마음이 궁금해"), { href: "/#emotion-grid", pending: null });
 });

@@ -25,7 +25,7 @@ export default function RecoConfirmModal({
 
   const display = RECO_DISPLAY[product];
   if (!display) return null;
-  const dest = display.target === "tarot" ? "타로" : "사주";
+  const dest = display.target === "tarot" || display.target === "concern" ? "타로" : "사주";
   const title = `이 대화 마무리하고 ${dest}로 넘어갈까?`;
 
   return (

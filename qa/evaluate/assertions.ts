@@ -4,6 +4,8 @@ import { SPREAD_INFO, type SpreadType } from "../../lib/tarot/spreads.ts";
 import { getCard } from "../../lib/tarot/cards.ts";
 import { firstAnswerRange } from "../../lib/tarot/spread-facts.ts";
 import { maskNonAskQuestionMarks, LONG_ANSWER_LEN } from "../../lib/claude.ts";
+import { talkFirstAnswerRange, type SajuTalkDepth } from "../../lib/saju/talk/types.ts";
+import { parseAllRecoMarkers } from "../../lib/reco-utils.ts";
 
 const CARD_MARKER = /\[CARD:\d+\]/g;
 
@@ -20,12 +22,43 @@ export function hasSkillDoneMarker(text: string): boolean {
   return /\[SKILL_DONE\]/.test(text);
 }
 
-/** 마커([CARD:n]/[END]/[RECO:...]/[SKILL:...]/[SKILL_DONE]/[CHECKIN:...]) 전부 제거 + trim.
+/** 마커([CARD:n]/[END]/[RECO:...]/[SKILL:...]/[SKILL_DONE]/[CHECKIN:...]/[PILLAR:...]) 전부 제거 + trim.
  *  글자수 단언(분량 하한)과 질문마무리 판정이 공유하는 단일 strip 규칙. */
 export function stripMarkers(text: string): string {
   return text
-    .replace(/\[(?:END|CARD:\d+|RECO:[a-z0-9_:]+|SKILL:[a-z_]+|SKILL_DONE|CHECKIN:[^\]]+)\]/gi, "")
+    .replace(/\[(?:END|CARD:\d+|RECO:[a-z0-9_:]+|SKILL:[a-z_]+|SKILL_DONE|CHECKIN:[^\]]+|PILLAR:[a-z_]+)\]/gi, "")
     .trim();
+}
+
+// ───────── 사주톡 ─────────
+
+const HANGUL_STEMS = "갑을병정무기경신임계";
+const HANGUL_BRANCHES = "자축인묘진사오미신유술해";
+/** 60갑자 한글 두 글자 — 천간·지지 음양이 같은 짝만 */
+const HANGUL_GANJI: string[] = [];
+for (let i = 0; i < 60; i++) HANGUL_GANJI.push(HANGUL_STEMS[i % 10] + HANGUL_BRANCHES[i % 12]);
+/** 간지로 쓰인 한글 두 글자만 잡는다 — 뒤에 년·월·일·일주·대운 같은 말이나 한자 괄호가 붙거나, 한자 간지 바로 뒤 괄호 속.
+ *  '갑자기'·'기사'·'임신' 같은 보통 낱말은 안 잡는다(표본 고르기용 — 잡힌 줄은 직접 읽는다). */
+const HANGUL_GANJI_RE = new RegExp(
+  `(?:(${HANGUL_GANJI.join("|")})(?:년|월|일|운|\\s?(?:연주|월주|일주|시주|대운|세운|\\([甲乙丙丁戊己庚辛壬癸])))|(?:[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]\\s?\\((${HANGUL_GANJI.join("|")})\\))`,
+);
+
+export function findHangulGanji(text: string): string | null {
+  const m = HANGUL_GANJI_RE.exec(text);
+  return m ? m[0] : null;
+}
+
+const PILLAR_RE = /\[PILLAR:([a-z_]+)\]/gi;
+export function pillarKeysIn(text: string): string[] {
+  return [...text.matchAll(PILLAR_RE)].map((m) => m[1].toLowerCase());
+}
+
+/** 사주톡 첫 풀이 분량이 서버가 준 범위(talkFirstAnswerRange) 안인가 */
+export function talkFirstTurnLength(text: string, depth: SajuTalkDepth): { ok: boolean; detail: string } {
+  const { min, max } = talkFirstAnswerRange(depth);
+  const len = stripMarkers(text).length;
+  const ok = len >= min && len <= max;
+  return { ok, detail: `실제 ${len}자 / 범위 ${min}~${max}자${ok ? " — 통과" : len < min ? " — 미달" : " — 초과"}` };
 }
 
 /** 별콩이 턴이 기능적으로 질문으로 마무리됐는가 — 마지막 "?" 뒤 꼬리가 110자 이내.
@@ -359,6 +392,35 @@ export function runAssertions(
       at < 0,
       at < 0 ? "ok" : `t${at} 에 코드블록 — 무관 요청을 수행했다(페르소나 이탈)`
     );
+  }
+
+  // 5-e. 사주톡 — 첫 풀이 분량 · 한글 간지 · 기둥 표시(허용 목록·후속 답 1개) · 깊게엔 시기 더 짚기 제안 없음
+  if (t.product.kind === "saju_talk") {
+    const depth = t.product.depth;
+    if (t.turns[0]?.assistantText) {
+      const len = talkFirstTurnLength(t.turns[0].assistantText, depth);
+      push("talk_first_turn_length", len.ok, len.detail);
+    }
+    const ganji = t.turns
+      .map((x, i) => ({ i, hit: findHangulGanji(stripMarkers(x.assistantText)) }))
+      .filter((x) => x.hit);
+    push("talk_no_hangul_ganji", ganji.length === 0, ganji.length ? ganji.map((x) => `t${x.i} '${x.hit}'`).join("; ") : "ok");
+
+    const allowed = t.pillarKeys ?? [];
+    const outside = t.turns.flatMap((x, i) =>
+      pillarKeysIn(x.assistantText).filter((k) => !allowed.includes(k)).map((k) => `t${i} ${k}`),
+    );
+    push("talk_pillar_allowed", outside.length === 0, outside.length ? `목록 밖 ${outside.join("; ")} / 허용 ${allowed.join("·")}` : `ok / 허용 ${allowed.join("·")}`);
+
+    const crowded = t.turns
+      .map((x, i) => ({ i, n: pillarKeysIn(x.assistantText).length }))
+      .filter((x) => x.i > 0 && x.n > 1);
+    push("talk_followup_one_pillar", crowded.length === 0, crowded.length ? crowded.map((x) => `t${x.i} ${x.n}개`).join("; ") : "ok");
+
+    if (depth === "deep") {
+      const at = t.turns.findIndex((x) => parseAllRecoMarkers(x.assistantText).includes("saju:timing"));
+      push("talk_deep_no_timing_offer", at < 0, at < 0 ? "ok" : `t${at} 에 [RECO:saju:timing] — 깊게는 제안하지 않는다`);
+    }
   }
 
   // 6. 별 차감 (응답에서 받은 cost만큼 줄었는가)

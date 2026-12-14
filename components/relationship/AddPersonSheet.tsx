@@ -7,6 +7,7 @@ import { useState } from "react";
 import Sheet from "@/components/common/Sheet";
 import OverlayCloseButton from "@/components/common/OverlayCloseButton";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 interface AddPersonSheetProps {
   /** 새 슬롯 가격(SLOT_COST) — 서버 getSlotInfo 권위 */
@@ -50,6 +51,7 @@ export default function AddPersonSheet({
         success?: boolean;
         balance?: number;
       };
+      if (handleConsentRequiredData(res.status, data)) return;
       if (res.status === 402) {
         // 별 부족 — 실잔액으로 갱신해 부족 상태로 전환(방어적).
         setBal(typeof data.balance === "number" ? data.balance : nextCost - 1);

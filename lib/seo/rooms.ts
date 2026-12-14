@@ -20,6 +20,18 @@ export const EXTRA_ROOMS: Record<string, ExtraRoom> = {
   },
 };
 
+/** 상담 태그 방의 가이드 전용 사주 짝(운영자 12-06 상품 점검). 결과 화면 크로스셀 표(SAJU_BY_CATEGORY)는 연애 고민을
+ *  한 덩어리로 봐서 방마다 다른 짝을 줄 수 없다 — 가이드에서만 방마다 나눈다. 여기 없는 방(진로·선택·사람 관계)은 그 표를 따른다. */
+export const ROOM_FORTUNE: Partial<Record<string, FortuneType[]>> = {
+  "his-mind": ["compat", "love_self"],
+  reunion: ["love_year", "compat"],
+  "contact-timing": ["love_year", "love_self"],
+  some: ["compat", "love_year"],
+  "relationship-cooling": ["compat", "marriage"],
+  "new-love": ["love_year", "marriage"],
+  "free-talk": ["nature_self", "user_manual"],
+};
+
 /** 첫 화면 '고민별로 보기' 큰 카드 순서 — 글이 많이 쌓일 방 먼저 */
 export const ROOM_ORDER: string[] = [
   "reunion",

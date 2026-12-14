@@ -50,7 +50,8 @@ export default function NewPersonModal({
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        setErr(profileSaveErrorMessage(res.status));
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setErr(profileSaveErrorMessage(res.status, body.error));
         setNeedLogin(res.status === 401);
         setSaving(false);
         return;

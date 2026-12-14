@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { relationshipClosedResponse } from "@/lib/relationship/closed";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { spendStars } from "@/lib/stars";
 import { getActivePass } from "@/lib/relationship/passes";
 import { EXTEND_COST } from "@/lib/relationship/types";
@@ -15,6 +16,8 @@ export async function POST(request: NextRequest) {
   if (closed) return closed;
   const { userId } = await getSession();
   if (!userId) return NextResponse.json({ error: "Login required" }, { status: 401 });
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
   const body = await request.json().catch(() => null) as { relationshipId?: string } | null;
   if (!body?.relationshipId) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
 

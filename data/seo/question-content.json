@@ -4,6 +4,10 @@
     "description": "전화는 부담스럽다면 채팅으로 타로 상담을 받아 봐. 고민을 적고 카드를 직접 뽑으면 AI 타로 상담사 별콩이가 대화하면서 읽어 줘.",
     "badge": "별콩톡 소개",
     "image": "/byeolkong-tarot.png",
+    "products": [
+      "love_self",
+      "love_year"
+    ],
     "tag": "free-talk",
     "opener": "타로 상담 받아 보고 싶은데, 전화는 부담스러워. 채팅으로도 볼 수 있어?",
     "answer": "응, 별콩이랑은 채팅으로 이야기하면서 타로를 봐. 고민을 적고 카드를 직접 뽑으면, 그 카드로 네 이야기를 읽어 줄게.",
@@ -71,6 +75,7 @@
     "badge": "2027 신년",
     "image": "/fortune-hero-saju_2027.webp",
     "products": [
+      "love_year",
       "saju_2027"
     ],
     "tag": "new-love",

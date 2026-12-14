@@ -1,228 +1,157 @@
 import Image from "next/image";
-import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
-import {
-  EMOTION_OPTIONS,
-  EMOTION_GRADIENTS,
-  EMOTION_SHORT_LABELS,
-  YEAR_TAG,
-  type EmotionOption,
-  type EmotionTag,
-} from "@/lib/emotions";
-import {
-  currentFortuneConfig,
-  fortuneProductKey,
-  type FortuneConfig,
-} from "@/lib/fortune/types";
-import { HOME_LOVE_BIG, HOME_LOVE_SMALL, HOME_MORE_TAGS, HOME_SAJU_PICKS, HOME_YEAR_ID, homeSajuName, homeYearSection, wantsYearFocus } from "@/lib/home/home-layout";
-import { trackUiEvent } from "@/lib/analytics/ui-events";
-import SectionMark, { type SectionMarkKind } from "@/components/common/SectionMark";
-import Icon from "@/components/common/Icon";
+import { useEffect, useState } from "react";
+import { EMOTION_OPTIONS, EMOTION_GRADIENTS, type EmotionOption, type EmotionTag } from "@/lib/emotions";
+import type { SajuTalkConcern } from "@/lib/saju/talk/types";
+import { HOME_SAJU_ITEMS, HOME_TAROT_ITEMS, homeSajuYearTitle } from "@/lib/home/home-layout";
 import { FortuneIcon } from "@/components/fortune/FortuneIcon";
+import { latestOnSaleYear } from "@/lib/fortune/yearly";
 
-export type HomeSection = "love" | "more" | "year";
+export type HomeSection = "tarot" | "saju";
 
 const byTag = (tag: EmotionTag): EmotionOption => EMOTION_OPTIONS.find((o) => o.tag === tag)!;
-const shortLabel = (tag: EmotionTag) => EMOTION_SHORT_LABELS[tag] ?? tag;
 
-function Title({ kind, children, tag, right }: { kind: SectionMarkKind; children: ReactNode; tag?: string; right?: ReactNode }) {
+/** 묶음 제목 — 앞 그림은 상품 그림을 빌려 쓴다(이모지 대신, 12-13 운영자) */
+function Title({ children, icon, tag }: { children: string; icon: string; tag?: string }) {
   return (
     <div className="flex items-center justify-between mb-3 px-1">
       <p className="text-15 text-eye-purple font-bold flex items-center gap-1.5">
-        <SectionMark kind={kind} /> {children}
+        <Image src={icon} alt="" width={24} height={24} className="object-contain flex-shrink-0" />
+        {children}
       </p>
       {tag && <span className="text-11 font-bold text-accent bg-lilac-soft/60 px-2 py-0.5 rounded-full">{tag}</span>}
-      {right}
     </div>
   );
 }
 
-function Stars({ cost }: { cost: number }) {
+function LongRow({ icon, title, desc, onClick }: { icon: React.ReactNode; title: string; desc: string | null; onClick: () => void }) {
   return (
-    <>
-      <Icon name="star" size={14} className="inline align-[-2px] mr-0.5" />
-      {cost}
-    </>
+    <button onClick={onClick} className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3 transition-all text-left group">
+      {icon}
+      <div className="flex-1 min-w-0">
+        <p className="font-bold text-eye-purple text-14 leading-tight">{title}</p>
+        {desc && <p className="text-12 text-text-light mt-0.5 truncate">{desc}</p>}
+      </div>
+    </button>
   );
 }
 
-/** 홈 1단계(운영자 12-06, 스펙 2026-12-06-홈-1단계-2027년-고민 §4).
- *  연애 고민 → {연도} 운세 → 매일 무료로 → 사주로도 볼 수 있어 → 이런 고민도 있어.
- *  byeolmaru: 첫 화면의 별마루 카드(도달 신호·클릭 기록 포함)를 그대로 받는다. */
+/** 나란히 칸 — 긴 줄을 반으로 줄인 상품 칸(그림 옆 · 이름 · 설명 한 줄). 설명은 짧게 둬서 360 폭에서도 안 잘린다 */
+function HalfCell({ icon, title, desc, onClick }: { icon: React.ReactNode; title: string; desc: string | null; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="bg-white rounded-2xl shadow-card px-2 py-2.5 flex items-center gap-2 min-w-0 transition-all text-left group">
+      {icon}
+      <div className="flex-1 min-w-0">
+        <p className="font-bold text-eye-purple text-14 leading-tight truncate">{title}</p>
+        {desc && <p className="text-11 text-text-light mt-0.5 truncate">{desc}</p>}
+      </div>
+    </button>
+  );
+}
+
+/** 고민 상담 탭(설계 2026-12-12-고민-상담-탭-사주톡 §2) — 타로로 털어놓기 · 사주로 털어놓기.
+ *  머리줄·배너·바닥 정보는 page 가 맡는다. */
 export default function HomeFeed({
-  onSelect,
-  byeolmaru,
+  onSelectTarot,
+  onSelectSaju,
 }: {
-  onSelect: (tag: EmotionTag, section: HomeSection) => void;
-  byeolmaru: ReactNode;
+  onSelectTarot: (tag: EmotionTag, section: HomeSection) => void;
+  onSelectSaju: (concern: SajuTalkConcern) => void;
 }) {
-  // 연도 칸은 마운트 뒤에 그린다 — 홈은 빌드 때 HTML 을 미리 만들어서, 그 자리에서 날짜를 보면
-  // 12/1·2/1 경계를 넘긴 배포에서 서버 HTML(지난 연도)과 하이드레이션이 어긋난다(12-06 리뷰).
-  const [year, setYear] = useState<ReturnType<typeof homeYearSection> | null>(null);
-  useEffect(() => setYear(homeYearSection(new Date())), []);
-  // 신년 광고 착지 — 연도 칸이 그려진 뒤 한 번 그 칸으로(스펙 2026-12-07-신년-광고-2027 §1)
-  // 첫 방문은 글꼴·그림이 늦게 떠 위 내용이 늘어나며 칸이 밀린다(12-07 실측 129px) — 손대기 전 3초 동안은 다시 맞춘다.
+  // '올해·내년 흐름' 이름은 날짜에 따라 바뀐다 — 홈은 빌드 때 HTML 을 미리 만들어서, 마운트 뒤에 맞춘다(하이드레이션 불일치 방지)
+  const [yearTitle, setYearTitle] = useState<string | null>(null);
+  const [yearArt, setYearArt] = useState<number | null>(null);
   useEffect(() => {
-    if (!year || !wantsYearFocus(window.location.search)) return;
-    const el = document.getElementById(HOME_YEAR_ID);
-    if (!el) return;
-    el.scrollIntoView();
-    const ro = new ResizeObserver(() => el.scrollIntoView());
-    ro.observe(document.body);
-    const userEvents = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-    const stop = () => {
-      ro.disconnect();
-      for (const ev of userEvents) window.removeEventListener(ev, stop);
-    };
-    for (const ev of userEvents) window.addEventListener(ev, stop, { passive: true });
-    const timer = setTimeout(stop, 3000);
-    return () => {
-      clearTimeout(timer);
-      stop();
-    };
-  }, [year]);
-  const picks = HOME_SAJU_PICKS.map((t) => currentFortuneConfig(t));
-  const sajuClick = (cfg: FortuneConfig, section: "year" | "picks") => () =>
-    trackUiEvent("home_saju_clicked", { meta: { type: fortuneProductKey(cfg), section } });
+    const now = new Date();
+    setYearTitle(homeSajuYearTitle(now));
+    setYearArt(latestOnSaleYear(now));
+  }, []);
+
+  const tarotLong = HOME_TAROT_ITEMS.filter((i) => i.size === "long");
+  const tarotHalf = HOME_TAROT_ITEMS.filter((i) => i.size === "half");
+  const sajuLong = HOME_SAJU_ITEMS.filter((i) => i.size === "long");
+  const sajuHalf = HOME_SAJU_ITEMS.filter((i) => i.size === "half");
 
   return (
     <>
-      {/* ━━━ 연애 고민 ━━━ */}
-      <Title kind="love" tag="타로 상담">연애 고민</Title>
-      <div className="flex flex-col gap-2.5 mb-3">
-        {HOME_LOVE_BIG.map(byTag).map((option) => (
-          <button
-            key={option.tag}
-            onClick={() => onSelect(option.tag, "love")}
-            className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3 transition-all text-left group"
-          >
-            <div
-              className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-              style={{ background: EMOTION_GRADIENTS[option.tag] }}
-            >
-              <Image src={option.icon} alt="" width={36} height={36} className="object-contain group-hover:scale-110 transition-transform" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-eye-purple text-14 leading-tight">{option.tag}</p>
-              <p className="text-12 text-text-light mt-0.5 truncate">{option.description}</p>
-            </div>
-          </button>
-        ))}
+      {/* ━━━ 타로 카드로 고민 털어놓기 ━━━ */}
+      {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
+      <Title icon="/icons/tarot.png">타로 카드로 고민 털어놓기</Title>
+      <div className="flex flex-col gap-2.5 mb-2.5">
+        {tarotLong.map((item) => {
+          const option = byTag(item.tag);
+          return (
+            <LongRow
+              key={item.tag}
+              title={item.title}
+              desc={item.desc}
+              onClick={() => onSelectTarot(item.tag, "tarot")}
+              icon={
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
+                  style={{ background: EMOTION_GRADIENTS[item.tag] }}
+                >
+                  <Image src={option.icon} alt="" width={36} height={36} className="object-contain group-hover:scale-110 transition-transform" />
+                </div>
+              }
+            />
+          );
+        })}
       </div>
-      <div className="grid grid-cols-2 gap-2.5 mb-6">
-        {HOME_LOVE_SMALL.map(byTag).map((option) => (
-          <button
-            key={option.tag}
-            onClick={() => onSelect(option.tag, "love")}
-            className="bg-white rounded-2xl shadow-card p-3 flex items-center gap-2.5 transition-all text-left group"
-          >
-            <div
-              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-              style={{ background: EMOTION_GRADIENTS[option.tag] }}
-            >
-              <Image src={option.icon} alt="" width={32} height={32} className="object-contain group-hover:scale-110 transition-transform" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-bold text-eye-purple text-14 leading-tight truncate">{shortLabel(option.tag)}</p>
-              <p className="mt-[3px] text-11 font-bold text-accent truncate">
-                #{option.hashtags[0]}
-                {option.hashtags[1] ? ` · ${option.hashtags[1]}` : ""}
-              </p>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      {/* ━━━ {연도} 운세 — 칸은 일 년 내내, NEW 는 12·1월만 ━━━ */}
-      {year && (
-        <section id={HOME_YEAR_ID} className="scroll-mt-14">
-          <Title kind="calendar">{year.year}년 운세</Title>
-          <button
-            onClick={() => onSelect(YEAR_TAG, "year")}
-            className="w-full mb-2.5 rounded-2xl p-4 flex items-center gap-3.5 shadow-card bg-gold-wash text-left"
-          >
-            <div className="flex-1 min-w-0">
-              <p className="text-11 font-bold text-accent">{year.showNew ? "NEW · 타로 상담" : "타로 상담"}</p>
-              <p className="mt-1 text-17 font-bold text-eye-purple leading-snug break-keep">{year.tarotLabel}</p>
-              <p className="mt-0.5 text-12 text-text-light">새해 흐름을 카드로 미리 봐</p>
-            </div>
-            <Image src={byTag(YEAR_TAG).icon} alt="" width={64} height={64} className="object-contain shrink-0" />
-          </button>
-          <div className="flex flex-col gap-2.5 mb-6">
-            {year.saju.map((cfg) => (
-              <Link
-                key={cfg.emotionTag}
-                href={cfg.href}
-                onClick={sajuClick(cfg, "year")}
-                className="bg-white rounded-2xl shadow-card p-3.5 flex items-center gap-3"
+      <div className="grid grid-cols-2 gap-2.5 mb-7">
+        {tarotHalf.map((item) => (
+          <HalfCell
+            key={item.tag}
+            title={item.title}
+            desc={item.desc}
+            onClick={() => onSelectTarot(item.tag, "tarot")}
+            icon={
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
+                style={{ background: EMOTION_GRADIENTS[item.tag] }}
               >
-                <div className="w-12 h-12 rounded-xl bg-lilac-soft flex items-center justify-center overflow-hidden shrink-0">
-                  <FortuneIcon type={cfg.type} year={cfg.year} size={40} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-11 font-bold text-text-light">사주</p>
-                  <p className="text-14 font-bold text-eye-purple leading-tight">{cfg.label}</p>
-                  <p className="text-12 text-text-light mt-0.5 truncate">{cfg.tagline}</p>
-                </div>
-                <span className="text-12 font-bold text-accent shrink-0">
-                  <Stars cost={cfg.cost} />
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ━━━ 매일 무료로 — 별마루만(운영자 12-06) ━━━ */}
-      <Title kind="today">매일 무료로</Title>
-      <div className="mb-6">{byeolmaru}</div>
-
-      {/* ━━━ 사주로도 볼 수 있어 ━━━ */}
-      <Title
-        kind="fortune"
-        right={
-          <Link
-            href="/fortune"
-            onClick={() => trackUiEvent("home_saju_all_clicked")}
-            className="inline-flex items-center text-12 font-bold text-accent"
-          >
-            전체 보기 <Icon name="chev_r" size={14} />
-          </Link>
-        }
-      >
-        사주로도 볼 수 있어
-      </Title>
-      <div className="grid grid-cols-3 gap-2 mb-6">
-        {picks.map((cfg) => (
-          <Link
-            key={cfg.emotionTag}
-            href={cfg.href}
-            onClick={sajuClick(cfg, "picks")}
-            className="bg-white rounded-2xl shadow-card px-2 py-3 flex flex-col items-center text-center gap-1.5"
-          >
-            <div className="w-12 h-12 rounded-xl bg-lilac-soft flex items-center justify-center overflow-hidden">
-              <FortuneIcon type={cfg.type} year={cfg.year} size={40} />
-            </div>
-            <p className="text-12 font-bold text-eye-purple leading-tight break-keep">{homeSajuName(cfg)}</p>
-            <p className="text-11 font-bold text-accent">
-              <Stars cost={cfg.cost} />
-            </p>
-          </Link>
+                <Image src={byTag(item.tag).icon} alt="" width={30} height={30} className="object-contain group-hover:scale-110 transition-transform" />
+              </div>
+            }
+          />
         ))}
       </div>
 
-      {/* ━━━ 이런 고민도 있어 ━━━ */}
-      <Title kind="other" tag="타로 상담">이런 고민도 있어</Title>
-      <div className="grid grid-cols-3 gap-2.5 mb-3">
-        {HOME_MORE_TAGS.map(byTag).map((option) => (
-          <button
-            key={option.tag}
-            onClick={() => onSelect(option.tag, "more")}
-            className="bg-white rounded-2xl shadow-card px-2 py-3.5 flex flex-col items-center gap-2 text-center"
-          >
-            <Image src={option.icon} alt="" width={40} height={40} className="object-contain" />
-            <p className="text-12 font-bold text-eye-purple leading-tight break-keep">{shortLabel(option.tag)}</p>
-          </button>
+      {/* ━━━ 사주로 고민 털어놓기 ━━━ */}
+      {/* design-allow: 묶음 제목 이모지는 운영자가 시안에서 고른 것(설계 §2) */}
+      <Title icon="/icons/saju/nature.png" tag="NEW">사주로 고민 털어놓기</Title>
+      <div className="flex flex-col gap-2.5 mb-2.5">
+        {sajuLong.map((item) => (
+          <LongRow
+            key={item.concern}
+            title={item.title}
+            desc={item.desc}
+            onClick={() => onSelectSaju(item.concern)}
+            icon={
+              <div className="w-12 h-12 rounded-xl bg-lilac-soft flex items-center justify-center flex-shrink-0 overflow-hidden">
+                <FortuneIcon type={item.icon} size={40} />
+              </div>
+            }
+          />
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2.5 mb-3">
+        {sajuHalf.map((item) => (
+          <HalfCell
+            key={item.concern}
+            title={item.concern === "year" ? (yearTitle ?? item.title) : item.title}
+            desc={item.desc}
+            onClick={() => onSelectSaju(item.concern)}
+            icon={
+              <div className="w-9 h-9 rounded-xl bg-lilac-soft flex items-center justify-center flex-shrink-0 overflow-hidden">
+                {item.concern === "year" ? (
+                  // 연도 판 그림 — 마운트 전엔 비워 둔다(빌드 때 연도와 지금 연도가 다를 수 있다)
+                  yearArt != null && <FortuneIcon type="saju_2027" year={yearArt} size={30} />
+                ) : (
+                  <FortuneIcon type={item.icon} size={30} />
+                )}
+              </div>
+            }
+          />
         ))}
       </div>
     </>

@@ -182,8 +182,9 @@ export const TAG_SPREADS: Record<EmotionTag, SpreadType[]> = {
     ["one_card", "two_card", "three_card", "stay_or_go_6", "potential_7"],
   "직장·학교에서 사람이 어려워":
     ["one_card", "two_card", "three_card", "deep_feelings_5", "checkin_6"],
+  // '직접 쓸게'(어떤 고민이든) — 실제 글은 사람·선택 질문이 대부분이라 관계·두 갈래 배열(운영자 12-13)
   "그냥 별콩이한테 털어놓고 싶어":
-    ["one_card", "two_card", "three_card", "healing_6", "chakra_7"],
+    ["one_card", "two_card", "three_card", "relationship_5", "stay_or_go_6"],
   // 연도 고민만 6개 — 새해 연애운(새 인연)·정리할지 고민(계속? 그만?)까지(운영자 12-06)
   "새해, 나 어떻게 될까":
     ["one_card", "two_card", "three_card", "new_love_5", "stay_or_go_6", "potential_7"],

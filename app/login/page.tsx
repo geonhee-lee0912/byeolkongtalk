@@ -114,15 +114,14 @@ function LoginPageInner() {
       <AppleLoginButton next={next} surface="login_page" meta={{ next: nextLabel }} className="mt-2.5" />
 
       <p className="mt-4 text-11 text-text-light text-center leading-relaxed">
-        시작하면{" "}
+        로그인하면 약관 동의 화면이 나와. 미리 보기:{" "}
         <Link href="/terms" className="underline">
           이용약관
         </Link>
-        과{" "}
+        {" · "}
         <Link href="/privacy" className="underline">
           개인정보처리방침
         </Link>
-        에 동의한 것으로 간주돼.
       </p>
     </main>
   );

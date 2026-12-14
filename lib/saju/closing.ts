@@ -3,6 +3,9 @@
 // 마지막 assistant 메시지의 마지막 문단을 그대로 사용.
 import { stripRecoMarkers } from "@/lib/reco-utils";
 
+// lib/saju/talk/pillar-marker.ts 의 PILLAR_MARKER_REGEX 와 같은 모양(그 모듈은 버블 파서를 끌고 와 여기선 정규식만)
+const PILLAR_MARKER = /\[PILLAR:[a-z_]+\]/gi;
+
 // 종료 턴의 "초대/작별" 문단 식별 패턴.
 // forceEnd 턴은 "유저 답변 → 요약 → 언제든 다시 와" 구조라 마지막 문단은 보통 초대 문구.
 // excludeInvite 옵션이 켜지면 이 패턴 문단을 건너뛰고 요약 문단을 한마디로 노출.
@@ -38,8 +41,8 @@ export function extractClosingLine(
   }
   if (!last) return null;
 
-  // [END] + [RECO:] 마커 제거 (OG 이미지·공유 카피에 마커 노출 방지)
-  const cleaned = stripRecoMarkers(last.replace(/\[END\]\s*$/, "")).trim();
+  // [END] + [RECO:] + 사주톡 [PILLAR:] 마커 제거 (OG 이미지·공유 카피·다음 상담 프롬프트에 마커 노출 방지)
+  const cleaned = stripRecoMarkers(last.replace(/\[END\]\s*$/, "").replace(PILLAR_MARKER, "")).trim();
   if (!cleaned) return null;
 
   // 마지막 문단 추출 (빈 줄로 분리된 블록)

@@ -18,6 +18,8 @@ export interface ReadingSignature {
   spreadType?: string | null;
   sajuProduct?: string | null;
   profileId?: string | null;
+  /** 사주톡 '그 사람이랑 나' 의 상대 프로필(saju_data.partner.profileId) — null = 상대 생일 모름·상대 없음 */
+  partnerProfileId?: string | null;
   drawnCards?: { position: number; card_id: number; direction: string }[] | null;
 }
 
@@ -41,9 +43,11 @@ type ReadingRow = {
   saju_product: string | null;
   profile_id: string | null;
   drawn_cards: unknown;
+  /** saju_data->partner->>profileId (JSON 경로 — 통째로 끌어오지 않는다) */
+  partner_profile_id?: string | null;
 };
 
-function matches(row: ReadingRow, sig: ReadingSignature): boolean {
+export function matches(row: ReadingRow, sig: ReadingSignature): boolean {
   if (sig.consultationType !== undefined && row.consultation_type !== sig.consultationType)
     return false;
   if (sig.emotionTag !== undefined && (row.emotion_tag ?? null) !== (sig.emotionTag ?? null))
@@ -54,6 +58,8 @@ function matches(row: ReadingRow, sig: ReadingSignature): boolean {
   if (sig.sajuProduct !== undefined && (row.saju_product ?? null) !== (sig.sajuProduct ?? null))
     return false;
   if (sig.profileId !== undefined && (row.profile_id ?? null) !== (sig.profileId ?? null))
+    return false;
+  if (sig.partnerProfileId !== undefined && (row.partner_profile_id ?? null) !== (sig.partnerProfileId ?? null))
     return false;
   if (sig.drawnCards !== undefined && normDrawn(row.drawn_cards) !== normDrawn(sig.drawnCards))
     return false;
@@ -74,7 +80,7 @@ export async function findRecentDuplicateReading(
   const { data } = await supabase
     .from("readings")
     .select(
-      "id, stars_spent, consultation_type, emotion_tag, question, spread_type, saju_product, profile_id, drawn_cards"
+      "id, stars_spent, consultation_type, emotion_tag, question, spread_type, saju_product, profile_id, drawn_cards, partner_profile_id:saju_data->partner->>profileId"
     )
     .eq("user_id", userId)
     .gte("created_at", sinceIso)

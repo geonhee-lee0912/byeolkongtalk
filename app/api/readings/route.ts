@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { spendStars, getStarBalance } from "@/lib/stars";
 import { SAJU_READING_COST } from "@/lib/saju/constants";
 import { calcTemporalLuck, baseDateForKst } from "@/lib/saju/calc";
@@ -21,6 +22,7 @@ import { fortuneTypeFromTag } from "@/lib/fortune/types";
 import { PROMPT_VERSION } from "@/lib/prompt-version";
 import { buildPreview } from "@/lib/readings/preview";
 import { sajuConsultClosedResponse } from "@/lib/saju/closed";
+import { conversationsClearedAt, isConversationDeleted } from "@/lib/consent/conversations";
 
 const VALID_EMOTIONS = EMOTION_OPTIONS.map((o) => o.tag) as string[];
 
@@ -52,6 +54,16 @@ export async function GET() {
     return NextResponse.json({ readings: [], error: error.message }, { status: 500 });
   }
 
+  // 동의 거부·정리로 대화를 지운 상담은 목록에서 뺀다 — 이어하기·진행 중으로 보이면 안 된다(운세 리포트는 지우지 않아 남는다).
+  // 조회 실패는 목록을 막지 않는다(지운 상담은 열어도 '지운 대화' 안내만 나온다)
+  let clearedAt: string | null = null;
+  try {
+    clearedAt = await conversationsClearedAt(supabase, userId);
+  } catch (err) {
+    await logError(err, { route: "/api/readings", userId, extra: { step: "consent_cleanup_lookup" } });
+  }
+  const rows = (data ?? []).filter((r) => !isConversationDeleted(r, clearedAt));
+
   // 종료/생성중/미리보기 — 셋 다 assistant 메시지가 필요하므로 reading 묶음으로 한 번만 조회.
   // (reading_id, created_at) 인덱스 활용. created_at 오름차순 1패스로:
   //   - ended:      고민 상담(사주/타로) + [END] 마커 보유 (이어할 수 없는 마무리된 대화)
@@ -61,14 +73,14 @@ export async function GET() {
   // 시뮬(relationship_sim)도 제외 — [END] 없이 디브리핑으로 끝나므로, 안 그러면 stale
   // 폴백(아래 resultReady)이 방치된 시뮬 판을 잘못 "이어하기 가능"으로 판정한다.
   const consultIdSet = new Set(
-    (data ?? [])
+    rows
       .filter((r) => !fortuneTypeFromTag(r.emotion_tag) && r.consultation_type !== "relationship_sim")
       .map((r) => r.id)
   );
-  const fortuneIds = (data ?? [])
+  const fortuneIds = rows
     .filter((r) => fortuneTypeFromTag(r.emotion_tag))
     .map((r) => r.id);
-  const allIds = (data ?? []).map((r) => r.id);
+  const allIds = rows.map((r) => r.id);
 
   const endedSet = new Set<string>();
   const hasMsgSet = new Set<string>();
@@ -95,7 +107,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    readings: (data ?? []).map((r) => ({
+    readings: rows.map((r) => ({
       id: r.id,
       question: r.question,
       sajuData: r.saju_data,
@@ -148,6 +160,8 @@ export async function POST(request: NextRequest) {
       { status: 401 }
     );
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   let body: ReadingPostBody;
   try {
