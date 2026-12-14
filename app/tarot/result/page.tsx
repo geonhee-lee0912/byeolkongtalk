@@ -8,7 +8,6 @@ import Image from "next/image";
 import ChatBubble from "@/components/tarot/ChatBubble";
 import EmphasisText from "@/components/common/EmphasisText";
 import { parseIntoBubbles } from "@/lib/tarot/bubbles";
-import TarotShareButtons from "@/components/tarot/TarotShareButtons";
 import ResultUpsell from "@/components/upsell/ResultUpsell";
 import { EMOTION_TO_CATEGORY } from "@/lib/tarot/spreads";
 import type { EmotionTag } from "@/lib/emotions";
@@ -21,13 +20,17 @@ import { SPREAD_INFO } from "@/lib/tarot/spreads";
 import type { SpreadType, DrawnCard } from "@/lib/tarot/spreads";
 import { EMOTION_OPTIONS, emotionLabel } from "@/lib/emotions";
 import { CONTINUATION_KEY } from "@/lib/tarot/session";
-import { PICK_CONCERN_HREF, redrawCard, redrawStorage, redrawTarget } from "@/lib/tarot/redraw";
+import { redrawCard, redrawStorage, redrawTarget } from "@/lib/tarot/redraw";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
 import { tarotPrice } from "@/lib/tarot/pricing";
 import Icon from "@/components/common/Icon";
 import Sheet from "@/components/common/Sheet";
 import OverlayCloseButton from "@/components/common/OverlayCloseButton";
+import ShareClosedScreen from "@/components/common/ShareClosedScreen";
 import { replayMessages } from "@/lib/tarot/replay";
+import { closedResultView, type ClosedResultView } from "@/lib/consult-share-closed";
+import { CONVERSATION_DELETED_STATUS } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 
 export default function TarotResultPage() {
   return (
@@ -46,7 +49,7 @@ interface MessageRow {
 interface FetchData {
   reading: {
     id: string;
-    question: string;
+    question: string | null; // 동의 거부·정리로 대화를 지운 상담은 null(그땐 API 가 410 — 여기까지 오지 않는다)
     consultationType: string;
     spreadType: SpreadType;
     emotionTag: string | null;
@@ -71,7 +74,9 @@ function TarotResultInner() {
   const [data, setData] = useState<FetchData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [isOwner, setIsOwner] = useState(false);
+  // 남(비로그인·비소유자)이 연 결과 — 상담 결과 공유를 닫았다(운영자 12-11). 이미 나간 링크도 고민·대화·카드를 보이지 않는다
+  const [closed, setClosed] = useState<ClosedResultView | null>(null);
+  const [deleted, setDeleted] = useState(false);
 
   // 결과 페이지에서 뒤로가기 → 진행 중이던 대화창으로는 돌아갈 수 없으니 내 고민톡으로 보낸다.
   useEffect(() => {
@@ -90,11 +95,16 @@ function TarotResultInner() {
     }
     void (async () => {
       try {
-        let r = await fetch(`/api/readings/${id}`, { cache: "no-store" });
-        const owner = r.ok; // 첫 조회 성공 = 소유자 (공개 폴백 아님)
-        // 비로그인 또는 비소유자(공유 링크) — 공개 조회로 폴백
-        if (r.status === 401 || r.status === 403) {
-          r = await fetch(`/api/readings/${id}/public`, { cache: "no-store" });
+        const r = await fetch(`/api/readings/${id}`, { cache: "no-store" });
+        // 비로그인 또는 비소유자(공유 링크) — 공개 조회 없이 '공유가 끝난 결과' 안내만(비로그인은 로그인 길까지)
+        const closedView = closedResultView(r.status, `/tarot/result?id=${id}`);
+        if (closedView) {
+          setClosed(closedView);
+          return;
+        }
+        if (r.status === CONVERSATION_DELETED_STATUS) {
+          setDeleted(true);
+          return;
         }
         if (!r.ok) {
           const d = await r.json().catch(() => ({}));
@@ -103,16 +113,16 @@ function TarotResultInner() {
         }
         const d = await r.json();
         setData(d as FetchData);
-        // 소유자가 결과 화면을 연 경우만 열람 마킹 (완료 퍼널 계량용, fire-and-forget)
-        if (owner) {
-          setIsOwner(true);
-          void fetch(`/api/readings/${id}`, { method: "POST" }).catch(() => {});
-        }
+        // 열람 마킹 (완료 퍼널 계량용, fire-and-forget) — 여기까지 오면 소유자다
+        void fetch(`/api/readings/${id}`, { method: "POST" }).catch(() => {});
       } catch {
         setError("연결이 흔들렸어");
       }
     })();
   }, [id]);
+
+  if (closed) return <ShareClosedScreen loginHref={closed.loginHref} />;
+  if (deleted) return <ConversationDeletedScreen />;
 
   if (error) {
     return (
@@ -144,33 +154,22 @@ function TarotResultInner() {
   }));
   const closingLine = extractClosingLine(messages, { excludeInvite: true });
   // 끊긴 대화의 '이어서 대화하기'는 뺐다 — 결과 화면에 오면 결과로 끝(디자인 다듬기 /tarot/result ⑤ 운영자 11-14, 쓰임 7%)
-  // 공유 링크로 온 남(비소유자)에게 남의 고민을 넘기지 않는다 — 홈에서 자기 고민 고르기로
-  const redraw = isOwner
-    ? redrawTarget(reading.question, reading.emotionTag)
-    : { href: PICK_CONCERN_HREF, pending: null };
-  // 다시 볼 날(앱·소유자만) — 한마디 카드 맨 아래 한 줄, 누르면 달력 시트(디자인 다듬기 /tarot/result ⑩ F3, 운영자 11-15).
+  const redraw = redrawTarget(reading.question, reading.emotionTag);
+  // 다시 볼 날(앱) — 한마디 카드 맨 아래 한 줄, 누르면 달력 시트(디자인 다듬기 /tarot/result ⑩ F3, 운영자 11-15).
   // 글은 다시 뽑기 값을 밝힌다(W3) — 공짜 상담처럼 보였다가 돌아와서 결제가 나오지 않게
-  const revisit = (inline: boolean) =>
-    isOwner && (
-      <RevisitSheet
-        readingId={reading.id}
-        autoOpen={!reading.hasSensitive}
-        inline={inline}
-        copy={{
-          title: "언제 다시 뽑아 볼까?",
-          sub: `그날 아침에 알려줄게. 다시 뽑기는 별 ${tarotPrice("one_card")}부터야.`,
-          row: "이 고민, 언제 다시 뽑아 볼까?",
-        }}
-      />
-    );
+  const revisit = (inline: boolean) => (
+    <RevisitSheet
+      readingId={reading.id}
+      autoOpen={!reading.hasSensitive}
+      inline={inline}
+      copy={{
+        title: "언제 다시 뽑아 볼까?",
+        sub: `그날 아침에 알려줄게. 다시 뽑기는 별 ${tarotPrice("one_card")}부터야.`,
+        row: "이 고민, 언제 다시 뽑아 볼까?",
+      }}
+    />
+  );
   const cards = reading.drawnCards ?? [];
-  const cardsText = cards
-    .map((c) => {
-      const card = getCard(c.card_id);
-      const dir = c.direction === "reversed" ? " (역)" : "";
-      return `· ${c.label}: ${card?.name_kr ?? ""}${dir}`;
-    })
-    .join("\n");
   const spreadLabel = SPREAD_INFO[reading.spreadType]?.label ?? "타로 풀이";
   const emotionIcon = EMOTION_OPTIONS.find(
     (o) => o.tag === reading.emotionTag
@@ -199,7 +198,7 @@ function TarotResultInner() {
             return `${d.getMonth() + 1}월 ${d.getDate()}일 · ${spreadLabel}`;
           })()}
         </p>
-        <ConcernQuote text={reading.question} />
+        {reading.question && <ConcernQuote text={reading.question} />}
       </div>
 
       {/* 뽑은 카드 스프레드 */}
@@ -261,7 +260,7 @@ function TarotResultInner() {
       )}
 
       {/* 대화 다시보기 — 가벼운 글자 버튼, 누르면 시트(디자인 다듬기 /tarot/result ①, 운영자 11-15).
-          예전엔 연보라 큰 버튼 + 그 자리 흰 카드 펼침이라 아래 공유·다음이 대화 길이만큼 밀려 내려갔다 */}
+          예전엔 연보라 큰 버튼 + 그 자리 흰 카드 펼침이라 아래 '다음'이 대화 길이만큼 밀려 내려갔다 */}
       <div className="w-full max-w-md mx-auto px-5 mt-2">
         <button type="button" onClick={() => setShowHistory(true)} className="btn btn-text btn-md w-full text-14 text-text-light">
           대화 전체 다시보기 <Icon name="chev_r" size={14} />
@@ -284,7 +283,7 @@ function TarotResultInner() {
             </OverlayCloseButton>
           </div>
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
-            {replayMessages(data.messages, reading.question).map((m, i) => {
+            {replayMessages(data.messages, reading.question ?? "").map((m, i) => {
               if (m.role === "user") {
                 return <ChatBubble key={i} role="user" content={m.content} />;
               }
@@ -310,19 +309,8 @@ function TarotResultInner() {
         </Sheet>
       )}
 
-      {/* 공유 — '공유하기' 하나(누르면 시트), 다시보기 바로 아래·'다음엔 뭐 볼래?' 위(디자인 다듬기 /tarot/result ⑥, 운영자 11-14) */}
-      <div className="w-full max-w-md mx-auto px-5 mt-4">
-        <TarotShareButtons
-          readingId={reading.id}
-          question={reading.question}
-          spreadLabel={spreadLabel}
-          cardsText={cardsText}
-          closingLine={closingLine}
-          hasSensitive={reading.hasSensitive}
-        />
-      </div>
-
-      {/* 한마디 카드가 없으면(한마디를 못 뽑은 결과) 다시 볼 날 줄은 공유 아래에 혼자 선다 */}
+      {/* 공유는 닫았다 — 공유 글·공개 화면에 손님 고민과 대화 전체가 실렸다(운영자 12-11) */}
+      {/* 한마디 카드가 없으면(한마디를 못 뽑은 결과) 다시 볼 날 줄은 다시보기 아래에 혼자 선다 */}
       {!closingLine && revisit(false)}
 
       {/* ② 다음 — '이 고민으로 카드 다시 뽑기'를 추천 묶음 맨 위에 같은 무게로(디자인 다듬기 /tarot/result ③ M2, 운영자 11-14).

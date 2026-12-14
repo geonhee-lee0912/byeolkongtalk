@@ -120,3 +120,9 @@ test("실제 글의 image 는 public 아래 파일이 있다", () => {
     if (e.image) assert.ok(existsSync(`public${e.image}`), `${slug}: public${e.image} 없음`);
   }
 });
+
+test("글 상품(운영자 12-06): 신년 글은 연애 흐름 먼저, 채팅 타로 글은 연애 사주 둘", () => {
+  const all = QUESTIONS as Record<string, { products?: string[] }>;
+  assert.deepEqual(all["2027-new-year-tarot"].products, ["love_year", "saju_2027"]);
+  assert.deepEqual(all["chat-tarot"].products, ["love_self", "love_year"]);
+});

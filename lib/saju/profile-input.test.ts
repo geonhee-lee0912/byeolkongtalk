@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateProfile, profileRowToSaju } from "./profile-input.ts";
+import { validateProfile, profileRowToSaju, withEffectiveRelation } from "./profile-input.ts";
 
 // 음력 1996-01-29 본인 — 1996 정월은 29일이라 이 날이 마지막 날.
 const BASE = {
@@ -12,7 +12,7 @@ const BASE = {
   isLeapMonth: false,
   gender: "female",
 };
-const errOf = (o: Record<string, unknown>, opts?: { optionalBirth?: boolean }) => {
+const errOf = (o: Record<string, unknown>, opts?: { optionalBirth?: boolean; now?: Date }) => {
   const r = validateProfile({ ...BASE, ...o }, opts);
   return "error" in r ? r.error : null;
 };
@@ -88,7 +88,7 @@ test("계약 — validateProfile 을 통과한 생일은 저장 후 profileRowTo
   for (const o of [
     {},
     { birthDate: "1990-05-01", isLeapMonth: true, birthTime: "09:30" },
-    { birthDate: "2024-02-29", isLunarInput: false, birthTime: "23:30" },
+    { birthDate: "2008-02-29", isLunarInput: false, birthTime: "23:30" },
   ]) {
     const v = validateProfile({ ...BASE, ...o });
     assert.ok(!("error" in v), JSON.stringify(o));
@@ -101,4 +101,66 @@ test("계약 — validateProfile 을 통과한 생일은 저장 후 profileRowTo
     });
     assert.notEqual(r.saju, null, JSON.stringify(o));
   }
+});
+
+// ── 만 14세 미만 본인 생년월일 거부 (동의 게이트 Task 9) ──
+// 오늘 = KST 2026-12-11. now 를 주입해 시계에 안 기댄다.
+const NOW = new Date("2026-12-11T12:00:00+09:00");
+const SOLAR_SELF = { relationType: "self", isLunarInput: false };
+const ageErr = (o: Record<string, unknown>, now: Date = NOW, optionalBirth = false) =>
+  errOf({ ...SOLAR_SELF, ...o }, { optionalBirth, now });
+
+test("under_14 — self 생일이 13세 364일이면 거부, 정확히 14세 생일 당일은 통과", () => {
+  assert.equal(ageErr({ birthDate: "2012-12-12" }), "under_14");
+  assert.equal(ageErr({ birthDate: "2012-12-11" }), null);
+  assert.equal(ageErr({ birthDate: "2000-01-01" }), null);
+});
+
+test("under_14 — partner(남의 생일)는 나이를 보지 않는다", () => {
+  assert.equal(ageErr({ relationType: "partner", birthDate: "2020-01-01" }), null);
+  assert.equal(ageErr({ relationType: "family", birthDate: "2020-01-01" }), null);
+});
+
+test("under_14 — optionalBirth 모드도 self 면 거부, 생일 없으면 통과", () => {
+  assert.equal(ageErr({ birthDate: "2015-05-05" }, NOW, true), "under_14");
+  assert.equal(ageErr({ birthDate: null }, NOW, true), null);
+});
+
+test("under_14 — 날짜는 KST 기준(UTC 로 보면 어제)", () => {
+  // UTC 12-10 15:30 = KST 12-11 00:30 → 2012-12-11 생은 이미 만 14세
+  const kstMorning = new Date("2026-12-10T15:30:00Z");
+  assert.equal(ageErr({ birthDate: "2012-12-11" }, kstMorning), null);
+  // UTC 12-10 14:30 = KST 12-10 23:30 → 아직 13세
+  assert.equal(ageErr({ birthDate: "2012-12-11" }, new Date("2026-12-10T14:30:00Z")), "under_14");
+});
+
+test("under_14 — 2/29 생은 평년엔 3/1 에 한 살 먹는다", () => {
+  assert.equal(ageErr({ birthDate: "2012-02-29" }, new Date("2026-02-28T12:00:00+09:00")), "under_14");
+  assert.equal(ageErr({ birthDate: "2012-02-29" }, new Date("2026-03-01T12:00:00+09:00")), null);
+  // 14번째 생일이 평년(2098)에 오는 2/29 생 — 2/28 까지 13세, 3/1 부터 14세
+  assert.equal(ageErr({ birthDate: "2084-02-29" }, new Date("2098-02-28T12:00:00+09:00")), "under_14");
+  assert.equal(ageErr({ birthDate: "2084-02-29" }, new Date("2098-03-01T12:00:00+09:00")), null);
+});
+
+test("under_14 — 음력 입력은 양력으로 바꿔서 본다", () => {
+  // 음력 2012-11-01 = 양력 2012-12-14 → 숫자 그대로면 12-11 이전이라 통과해 버린다
+  assert.equal(ageErr({ isLunarInput: true, birthDate: "2012-11-01" }), "under_14");
+  // 음력 2012-10-01 = 양력 2012-11-14 → 만 14세
+  assert.equal(ageErr({ isLunarInput: true, birthDate: "2012-10-01" }), null);
+});
+
+test("under_14 — 기존 저장 행 읽기(profileRowToSaju)는 나이를 보지 않는다", () => {
+  const r = profileRowToSaju({
+    birth_date: "2020-01-01", birth_time: null, is_lunar_input: false, is_leap_month: false, gender: "female",
+  });
+  assert.equal(r.error, null);
+  assert.ok(r.saju);
+});
+
+test("withEffectiveRelation — 대표 행은 body.relationType 이 friend 여도 self 로 검증된다", () => {
+  const body = { ...BASE, relationType: "friend", isLunarInput: false, birthDate: "2015-05-05" };
+  assert.equal(validateProfile(body, { now: NOW }) && "error" in validateProfile(body, { now: NOW }), false, "그대로면 통과(구멍)");
+  const eff = validateProfile(withEffectiveRelation(body, true), { now: NOW });
+  assert.deepEqual("error" in eff ? eff.error : null, "under_14");
+  assert.equal(withEffectiveRelation(body, false), body, "대표 아니면 그대로");
 });

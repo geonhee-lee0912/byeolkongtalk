@@ -1,0 +1,169 @@
+// 회원 탈퇴 핵심 — 요청·쿠키와 무관한 함수(라우트와 동의 안 한 신규 회원 자동 삭제 크론이 같이 쓴다).
+// 로그인 수단별 연결 끊기(카카오 unlink · 애플 revoke) → 유입 기록 복사 → 탈퇴 원장 → users 삭제.
+//
+// 🔴 회원 데이터 삭제는 users 삭제 한 문장이 전부다 — 나머지는 FK(CASCADE / SET NULL)가 같은 트랜잭션에서 처리한다.
+// 새 표는 users FK 에 ON DELETE 를 쓰면 되고, 여기에 표별 삭제를 더하지 않는다.
+// 로그인 수단(user_identities)·앱 토큰(app_refresh_tokens·app_handoff_codes)은 users ON DELETE CASCADE 로 함께 지워진다.
+
+import { getServiceSupabase } from "@/lib/supabase";
+import { unlinkKakao } from "@/lib/kakao";
+import { logError, logInfo, logWarn } from "@/lib/logger";
+import { getUserIdentities, primaryIdentity, type UserIdentity } from "@/lib/auth/user-identity";
+import { identityHash } from "@/lib/auth/identity-hash";
+import { decryptSecret } from "@/lib/auth/token-crypto";
+import { revokeAppleToken } from "@/lib/auth/apple";
+import { dbFailure } from "@/lib/auth/db-failure";
+
+const DEADLOCK_DETECTED = "40P01";
+
+export type WithdrawDeps = {
+  supabase: ReturnType<typeof getServiceSupabase>;
+  unlinkKakao: typeof unlinkKakao;
+  revokeAppleToken: typeof revokeAppleToken;
+};
+export type WithdrawResult = { ok: true } | { ok: false; status: number; error: string };
+
+export function defaultWithdrawDeps(): WithdrawDeps {
+  return { supabase: getServiceSupabase(), unlinkKakao, revokeAppleToken };
+}
+
+/** ctx.route — 로그에 남는 호출 지점 이름(라우트는 "/api/auth/withdraw", 크론은 자기 이름) */
+export async function withdrawUser(userId: string, deps: WithdrawDeps, ctx: { route: string }): Promise<WithdrawResult> {
+  const { supabase, unlinkKakao, revokeAppleToken } = deps;
+
+  // 로그인 수단 조회 — 실패하면 멈춘다(연결을 못 끊은 채 지우면 좀비 OAuth 가 남는다)
+  let identities: UserIdentity[];
+  try {
+    identities = await getUserIdentities(userId);
+  } catch (err) {
+    await logError(err, { route: ctx.route, userId, extra: { severity: "WITHDRAW_IDENTITY_LOOKUP_FAILED" } });
+    return { ok: false, status: 503, error: "탈퇴 처리 중 문제가 생겼어. 잠시 후 다시 시도하거나 고객센터로 문의해줘" };
+  }
+
+  for (const ident of identities) {
+    if (ident.provider === "kakao") {
+      // 카카오 unlink. 실패 시 503 + DB 삭제 중단 (좀비 OAuth 방지)
+      // 단 -101(이미 연결 없음 — 유저가 카카오 설정에서 직접 끊은 경우)은 링크가
+      // 이미 없으므로 탈퇴 진행. 안 그러면 해당 유저는 영구 탈퇴 불가.
+      const unlink = await unlinkKakao(ident.providerUserId);
+      if (!unlink.ok && !unlink.alreadyUnlinked) {
+        await logError(new Error("Kakao unlink failed during withdraw"), {
+          route: ctx.route,
+          userId,
+          extra: {
+            severity: "WITHDRAW_UNLINK_FAILED",
+            kakaoStatus: unlink.status ?? null,
+            kakaoCode: unlink.code ?? null,
+          },
+        });
+        return { ok: false, status: 503, error: "카카오 연결 해제에 실패했어. 잠시 후 다시 시도하거나 고객센터로 문의해줘" };
+      }
+      // 유저가 카카오 설정에서 직접 끊은 정상 시나리오 — 대응 불필요, 빈도 추적용 info
+      if (unlink.alreadyUnlinked) {
+        await logInfo("Kakao already unlinked before withdraw — proceeding", {
+          route: ctx.route,
+          userId,
+          extra: { step: "kakao_unlink", kakaoCode: unlink.code ?? null },
+        });
+      }
+    } else if (ident.provider === "apple") {
+      // 애플 revoke(애플 지침 5.1.1(v)). 토큰이 있는데 실패하면 카카오처럼 멈춘다.
+      // 토큰이 없으면(가입 때 인가 코드 교환이 실패한 경우) 회수할 게 없다 — 경고만 남기고 진행.
+      // 탈퇴가 끝나면 이 경고의 user_id 는 NULL 이 된다(error_logs FK SET NULL) — 남는 단서는 extra 뿐이다
+      if (!ident.appleRefreshTokenEnc || !ident.appleClientId) {
+        await logWarn("Apple refresh token missing at withdraw — proceeding without revoke", {
+          route: ctx.route,
+          userId,
+          extra: {
+            appleClientId: ident.appleClientId,
+            reason: ident.appleRefreshTokenEnc ? "no_client_id" : "no_token",
+          },
+        });
+        continue;
+      }
+      let revoked = false;
+      let refreshToken: string | null = null;
+      try {
+        refreshToken = decryptSecret(ident.appleRefreshTokenEnc);
+      } catch (err) {
+        // 키 설정 오류(env 누락·길이) 또는 키가 바뀌어 못 푸는 토큰 — 애플 쪽 실패와 구분해 남긴다
+        await logError(err, { route: ctx.route, userId, extra: { step: "apple_decrypt" } });
+      }
+      if (refreshToken) {
+        try {
+          await revokeAppleToken(refreshToken, ident.appleClientId); // 실패면 상태·error 코드를 실어 throw
+          revoked = true;
+        } catch (err) {
+          await logError(err, { route: ctx.route, userId, extra: { step: "apple_revoke" } });
+        }
+      }
+      if (!revoked) {
+        await logError(new Error("Apple revoke failed during withdraw"), {
+          route: ctx.route,
+          userId,
+          extra: { severity: "WITHDRAW_APPLE_REVOKE_FAILED" },
+        });
+        return { ok: false, status: 503, error: "애플 연결 해제에 실패했어. 잠시 후 다시 시도하거나 고객센터로 문의해줘" };
+      }
+    } else {
+      // 끊는 법을 모르는 수단 — 연결을 남긴 채 회원을 지우지 않는다.
+      // 수단을 늘리면 여기서 컴파일 에러가 난다(identity-hash.ts 와 같은 장치 — 그쪽만 고치면 빌드가 통과하고 새 수단은 끊기지 않은 채 지워진다)
+      const unknown: never = ident.provider;
+      await logError(new Error(`unknown auth provider at withdraw: ${String(unknown)}`), {
+        route: ctx.route,
+        userId,
+        extra: { severity: "WITHDRAW_UNKNOWN_PROVIDER" },
+      });
+      return { ok: false, status: 503, error: "탈퇴 처리 중 문제가 생겼어. 잠시 후 다시 시도하거나 고객센터로 문의해줘" };
+    }
+  }
+
+  // 탈퇴 이력 기록 — users 삭제 전에 로그인 수단 해시로 append(재가입/탈퇴 횟수 집계용).
+  // 실패해도 탈퇴는 계속 진행(best-effort) + 로그.
+  const primary = primaryIdentity(identities);
+  if (primary) {
+    const hash = identityHash(primary.provider, primary.providerUserId);
+    // 유입 스냅샷 — users CASCADE 로 user_acquisition 이 사라지기 전에 복사 (소재별 탈퇴율 계측)
+    const { data: acq } = await supabase
+      .from("user_acquisition")
+      .select(
+        "utm_source, utm_medium, utm_campaign, utm_content, utm_term, landing_variant, referrer, first_seen_at"
+      )
+      .eq("user_id", userId)
+      .maybeSingle();
+    const { error: wErr, status: wStatus } = await supabase
+      .from("account_withdrawals")
+      .insert({ kakao_id_hash: hash, ...(acq ?? {}) });
+    if (wErr) {
+      await logError(dbFailure("withdrawal ledger insert", wErr, wStatus), {
+        route: ctx.route,
+        userId,
+        extra: { severity: "WITHDRAWAL_LOG_FAILED", dbCode: wErr.code || null },
+      });
+    }
+  }
+
+  // users 삭제 — 별(star_balances·star_transactions)은 CASCADE, error_logs.user_id 는 SET NULL.
+  // 별을 먼저 따로 지우지 말 것: 요청마다 따로 커밋되므로, 이 삭제가 실패하면 회원은 남고 충전한 별만 사라진다.
+  const deleteUser = () => supabase.from("users").delete().eq("id", userId);
+  let { error: userErr } = await deleteUser();
+  // 별 RPC 는 잔액→users, 이 삭제는 users→잔액 순으로 잠가 같은 순간이면 교착이다.
+  // 희생된 삭제는 통째로 롤백되고 그때 상대는 잠금을 얻어 끝나므로 한 번만 더 한다.
+  if (userErr?.code === DEADLOCK_DETECTED) ({ error: userErr } = await deleteUser());
+
+  if (userErr) {
+    // 여기서 실패하면 unlink 만 끝난 반쪽 탈퇴 상태 — 재시도마다 -101 info 가 반복되므로
+    // 어드민 에러 로그에 반드시 남겨서 원인(FK 등)을 추적 가능하게 한다.
+    await logError(userErr, {
+      route: ctx.route,
+      userId,
+      extra: {
+        severity: "WITHDRAW_USER_DELETE_FAILED",
+        dbCode: userErr.code ?? null,
+      },
+    });
+    return { ok: false, status: 500, error: "탈퇴 처리 중 문제가 생겼어. 잠시 후 다시 시도하거나 고객센터로 문의해줘" };
+  }
+
+  return { ok: true };
+}

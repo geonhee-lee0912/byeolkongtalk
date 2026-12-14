@@ -10,6 +10,7 @@ import AlreadyOwnedModal from "@/components/fortune/AlreadyOwnedModal";
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
 import { fortuneBuyHref, fortuneProductKey, type FortuneConfig } from "@/lib/fortune/types";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 // cfg = 살 상품의 설정(연도별 판이면 그 판 — 서버 페이지가 고른다). 구매 요청엔 판 꼬리표가 간다.
 export default function FortunePurchasePanel({ cfg }: { cfg: FortuneConfig }) {
@@ -93,6 +94,11 @@ export default function FortunePurchasePanel({ cfg }: { cfg: FortuneConfig }) {
         body: JSON.stringify({ type: fortuneProductKey(cfg), profileId, force }),
       });
       if (!res.ok) {
+        if (await handleConsentRequired(res)) {
+          inFlightRef.current = false;
+          setGenerating(false);
+          return;
+        }
         const data = await res.json().catch(() => ({}));
         inFlightRef.current = false;
         if (data?.code === "INSUFFICIENT_STARS") {

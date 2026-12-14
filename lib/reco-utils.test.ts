@@ -53,3 +53,16 @@ test("parseAllRecoMarkers — 반환값은 전부 RECO_DISPLAY 의 유효 키 (u
     assert.equal(typeof RECO_DISPLAY[p].label, "string", `${p}: label 존재`);
   }
 });
+
+test("reco_new_products_parse", () => {
+  assert.deepEqual(parseAllRecoMarkers("말\n[RECO:saju:timing]"), ["saju:timing"]);
+  assert.deepEqual(parseAllRecoMarkers("말\n[RECO:tarot:feelings]"), ["tarot:feelings"]);
+  assert.deepEqual(parseAllRecoMarkers("[RECO:saju:xyz]"), []);
+});
+
+test("every_reco_has_display", () => {
+  assert.ok(RECO_PRODUCTS.every((p) => RECO_DISPLAY[p]));
+  assert.equal(RECO_DISPLAY["tarot:feelings"].target, "concern");
+  assert.equal(RECO_DISPLAY["tarot:feelings"].emotionTag, "걔 속마음이 궁금해");
+  assert.equal(RECO_DISPLAY["saju:timing"].target, "inchat");
+});

@@ -13,6 +13,7 @@ import {
   PASS_PLAN_BY_KIND,
 } from "@/lib/relationship/types";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequiredData } from "@/lib/consent/client";
 
 interface PassInfo {
   kind: string;
@@ -65,6 +66,7 @@ export default function PassSheet({
         body: JSON.stringify({ relationshipId }),
       });
       const data = await res.json().catch(() => ({}));
+      if (handleConsentRequiredData(res.status, data)) return;
       if (res.status === 402) {
         if (data?.error === "INSUFFICIENT_STARS") router.push("/shop");
         else setExtendError("패스가 만료됐어 — 다시 등록해줄래?");

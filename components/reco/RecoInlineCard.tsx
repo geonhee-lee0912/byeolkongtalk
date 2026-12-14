@@ -22,7 +22,7 @@ export default function RecoInlineCard({ product, onTap }: Props) {
     <OfferCard
       icon={display.iconSrc ? { src: display.iconSrc } : { node: <Icon name="sparkle" size={22} /> }}
       title={display.cardTitle ?? display.label}
-      badge={display.target === "saju" ? "사주" : display.target === "tarot" ? "타로" : undefined}
+      badge={display.target === "saju" ? "사주" : display.target === "tarot" || display.target === "concern" ? "타로" : undefined}
       sub="이 고민 그대로 이어서 봐"
       onTap={onTap}
     />

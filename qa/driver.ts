@@ -10,6 +10,7 @@ import type { Case, Transcript, TurnRecord, SimEvent } from "./types.ts";
 function chatPath(c: Case): string {
   switch (c.product.kind) {
     case "saju":
+    case "saju_talk":
       return "/api/consultations/saju/chat";
     case "tarot":
       return "/api/consultations/tarot/chat";
@@ -91,6 +92,7 @@ export async function runConversation(c: Case): Promise<Transcript> {
     product: c.product,
     readingId: created.readingId,
     cost: created.cost,
+    pillarKeys: created.pillarKeys,
     startBalance,
     endBalance: startBalance,
     turns: [],

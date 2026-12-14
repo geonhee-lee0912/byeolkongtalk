@@ -19,6 +19,8 @@ type RegisterHooks = (hooks: {
 const registerHooks = (nodeModule as unknown as { registerHooks?: RegisterHooks }).registerHooks;
 
 const FAKES_URL = new URL("./closed.fakes.ts", import.meta.url).href;
+// 동의 게이트는 이 테스트의 관심사가 아니다 — 통과 스텁으로 바꾼다(게이트는 lib/consent/require.test.ts 가 본다)
+const CONSENT_STUB_URL = new URL("../consent/require.passthrough.ts", import.meta.url).href;
 const FAKED = ["/lib/session.ts", "/lib/supabase.ts", "/lib/stars.ts", "/lib/logger.ts"];
 
 let loaded: Promise<typeof Fakes> | null = null;
@@ -27,6 +29,7 @@ function loadFakes(): Promise<typeof Fakes> {
     registerHooks!({
       resolve(specifier, context, nextResolve) {
         const r = nextResolve(specifier, context);
+        if (r.url.endsWith("/lib/consent/require.ts")) return { ...r, url: CONSENT_STUB_URL };
         return FAKED.some((suffix) => r.url.endsWith(suffix)) ? { ...r, url: FAKES_URL } : r;
       },
     });
@@ -92,20 +95,30 @@ test("타로 이어가기는 그대로 지나간다", async () => {
   assert.equal(((await res.json()) as { error: string }).error, "parent_not_ended");
 });
 
-test("/saju · /saju/concern 은 사주 운세로 보낸다", () => {
-  for (const f of ["app/(consultations)/saju/page.tsx", "app/(consultations)/saju/concern/page.tsx"]) {
-    const s = readFileSync(f, "utf8");
-    assert.ok(!s.includes('"use client"'), f);
-    assert.match(s, /redirect\("\/fortune"\)/, f);
+test("/saju 는 첫 탭으로 보내고, /saju/concern → /saju/pick 이 사주톡 입구다", () => {
+  const entry = readFileSync("app/(consultations)/saju/page.tsx", "utf8");
+  assert.ok(!entry.includes('"use client"'));
+  assert.match(entry, /redirect\("\/"\)/);
+  // 고민 적기(①) → 풀이 고르기(②)에서 시작한다(사주톡 타로 흐름 12-13)
+  const concern = readFileSync("app/(consultations)/saju/concern/page.tsx", "utf8");
+  assert.ok(concern.includes('"/saju/pick"'));
+  const pick = readFileSync("app/(consultations)/saju/pick/page.tsx", "utf8");
+  assert.ok(pick.includes("/api/consultations/saju/start"));
+  for (const s of [concern, pick]) {
+    assert.ok(!s.includes('redirect("/fortune")'));
+    // 입구가 옛 사주 상담 생성 라우트를 부르면 안 된다
+    assert.ok(!/["`']\/api\/readings["`']/.test(s));
   }
 });
 
-test("지난 사주 결과에 새로 만드는 버튼이 없고, 마저 하기는 남는다", () => {
+test("지난 사주 결과에 옛 사주 상담을 새로 만드는 버튼이 없다", () => {
   const s = readFileSync("app/(consultations)/saju/result/page.tsx", "utf8");
   for (const gone of ["RechargeBlock", "ContinuationModal", 'href="/saju"', "새 사주"]) {
     assert.ok(!s.includes(gone), gone);
   }
-  assert.ok(s.includes("/saju/reading?id=${reading.id}"));
+  // '이어서 대화하기'는 타로 결과처럼 뺐다(사주톡 타로 흐름 12-13) — 끝나지 않은 상담은 6시간 안이면 보관함이 대화 화면으로 보낸다
+  assert.ok(!s.includes("/saju/reading?id=${reading.id}"));
+  assert.ok(readFileSync("app/readings/page.tsx", "utf8").includes("/saju/reading?id=${r.id}&from=history"));
 });
 
 test("마저 하기(대화·연장) 라우트는 닫지 않는다", () => {

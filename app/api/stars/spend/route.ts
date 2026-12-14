@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { spendStars } from "@/lib/stars";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { logError, ctxFromRequest } from "@/lib/logger";
 
 const AMOUNT_HARDCAP = 100; // 위조 amount 차단 — 도메인별 상세 max cost 는 Phase 5
@@ -14,6 +15,8 @@ export async function POST(request: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Login required" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   try {
     const body = await request.json();

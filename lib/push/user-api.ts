@@ -73,7 +73,7 @@ export type SetConsentResult =
   | { ok: false; reason: "token_used" | "token_invalid" };
 
 /** 동의·철회 결과 → 화면이 띄울 결과 통지(§4-4). 바뀌지 않았으면 통지 없음 */
-function noticeOf(r: { changed: boolean; status: AdStatus; at: string }): { kind: "grant" | "withdraw"; date: string } | null {
+export function noticeOf(r: { changed: boolean; status: AdStatus; at: string }): { kind: "grant" | "withdraw"; date: string } | null {
   if (!r.changed) return null;
   return { kind: r.status === "granted" ? "grant" : "withdraw", date: koreanDate(r.at) };
 }

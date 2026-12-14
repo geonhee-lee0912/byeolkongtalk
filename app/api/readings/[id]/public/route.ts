@@ -1,5 +1,6 @@
-// readings 공개 조회 — 공유 링크를 받은 비로그인/비소유자가 result 를 볼 수 있게.
-// 인증/소유권 검증 없음. 그래서 공유 결과 화면이 있는 타로 상담·운세만 연다. 민감(has_sensitive) 대화는 공개 차단. 프로필 PII 미반환.
+// readings 공개 조회 — 공유 링크를 받은 비로그인/비소유자가 운세 결과를 볼 수 있게.
+// 인증/소유권 검증 없음. 그래서 운세만 연다 — 타로 상담은 상담 결과 공유를 닫으며(운영자 12-11) 이미 나간 링크까지 닫았다.
+// 민감(has_sensitive) 대화는 공개 차단. 고민 글(question)·프로필 PII 미반환.
 
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
@@ -17,7 +18,7 @@ export async function GET(
   const { data: reading, error } = await supabase
     .from("readings")
     .select(
-      "id, question, consultation_type, spread_type, spread_category, emotion_tag, drawn_cards, stars_spent, has_sensitive, created_at"
+      "id, consultation_type, spread_type, spread_category, emotion_tag, drawn_cards, stars_spent, has_sensitive, created_at"
     )
     .eq("id", id)
     .maybeSingle();
@@ -25,13 +26,11 @@ export async function GET(
   if (error || !reading) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  // 공유 결과 화면이 있는 건 타로 상담·운세뿐. 운세는 표식으로 가른다(사주로 만든 운세도 종류값이 'saju', 옛 종류까지)
-  const shareable =
-    reading.consultation_type === "tarot" || reading.emotion_tag?.startsWith(FORTUNE_SENTINEL_PREFIX);
-  if (!shareable) {
+  // 공유 결과 화면이 남은 건 운세뿐. 운세는 표식으로 가른다(사주로 만든 운세도 종류값이 'saju', 옛 종류까지)
+  if (!reading.emotion_tag?.startsWith(FORTUNE_SENTINEL_PREFIX)) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  // 민감 대화는 공개 조회 차단 (공유 버튼도 숨겨져 있어 일관됨)
+  // 민감 대화는 공개 조회 차단
   if (reading.has_sensitive) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -46,7 +45,6 @@ export async function GET(
   return NextResponse.json({
     reading: {
       id: reading.id,
-      question: reading.question,
       sajuData: null,
       consultationType: reading.consultation_type,
       spreadType: reading.spread_type,

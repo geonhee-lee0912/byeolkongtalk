@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { relationshipClosedResponse } from "@/lib/relationship/closed";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { spendStars, chargeStars, getStarBalance } from "@/lib/stars";
 import { logError, ctxFromRequest } from "@/lib/logger";
 import { checkRateLimit, getClientIp, maybeSweepExpired } from "@/lib/ratelimit";
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest) {
   if (closed) return closed;
   const { userId } = await getSession();
   if (!userId) return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   maybeSweepExpired();
   const ip = getClientIp(request);

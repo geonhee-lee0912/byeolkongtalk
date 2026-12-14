@@ -14,6 +14,7 @@ import {
 } from "@/lib/relationship/types";
 import ButtonDots from "@/components/common/ButtonDots";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 interface PassConfirmModalProps {
   relationshipId: string;
@@ -43,6 +44,7 @@ export default function PassConfirmModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ relationshipId, kind: plan.kind }),
       });
+      if (await handleConsentRequired(res)) return;
       if (res.status === 402) {
         router.push("/shop");
         return;

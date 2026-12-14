@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextForDailyCard, nextForSpread, questionsForSpread } from "./guide-links.ts";
+import { nextForDailyCard, nextForSpread, questionsForSpread, spreadCtaCopy } from "./guide-links.ts";
 import type { QuestionEntry } from "./questions.ts";
 
 const base: QuestionEntry = {
@@ -71,4 +71,14 @@ test("같이 보기 칸: 글은 방 그림·방 이름, 고민 모음·오늘의
   assert.equal(out[1].kind, "theme");
   assert.equal(out[1].sub, undefined);
   assert.ok(nextForSpread("three_card", THEMES, {}).every((l) => l.kind === "fortune" || l.sub === undefined || l.kind === "spread"));
+});
+
+test("spreadCtaCopy: 고르기에 없는 배열은 일반 문구, 있는 배열은 배열 문구", () => {
+  for (const t of ["healing_6", "chakra_7"] as const) {
+    assert.deepEqual(spreadCtaCopy(t), { label: "고민 털어놓기", sub: "별콩이가 고민에 맞는 배열로 같이 봐 줄게" }, t);
+  }
+  assert.deepEqual(spreadCtaCopy("three_card"), {
+    label: "이 스프레드로 상담 받기",
+    sub: "별콩이가 이 배열로 같이 봐 줄게",
+  });
 });

@@ -31,6 +31,7 @@ import ByeolmaruShareButton from "./ByeolmaruShareButton";
 import BirthPromptButton, { reloadAfterSave } from "@/components/saju/BirthPromptButton";
 import { BIRTH_PROMPT_SURFACE } from "@/lib/analytics/birth-prompt-surface";
 import Icon from "@/components/common/Icon";
+import { handleConsentRequired } from "@/lib/consent/client";
 
 interface DailyCard {
   cardId: number;
@@ -183,6 +184,8 @@ export default function DailyCardBlock({
     void (async () => {
       try {
         const res = await fetch(`/api/byeolmaru/card-narrative?date=${date}`, { cache: "no-store" });
+        // 동의 화면이 뜬다 — 실패 문구 없이 멈춘다(동의 뒤 화면을 다시 읽는다)
+        if (await handleConsentRequired(res)) return;
         if (res.status === 404) {
           // card-narrative 는 생일이 없으면 profile_not_found 404 를 준다(정당한 응답 — 카드×사주
           // 서술은 물론 게이지도 사주 축이 없으면 못 만든다). 예전엔 이걸 narrative:null 로 접어

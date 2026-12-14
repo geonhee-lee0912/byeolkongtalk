@@ -13,6 +13,7 @@ import Dialog from "@/components/common/Dialog";
 import OverlayCloseButton from "@/components/common/OverlayCloseButton";
 import { readingCategory, type ReadingCategory } from "@/lib/readings/category";
 import { clearPendingDraw } from "@/lib/tarot/pending-draw";
+import { clearSajuTalkDraft } from "@/lib/saju/talk/entry";
 import { postToApp } from "@/lib/app-context";
 import { appSupportsPush } from "@/lib/app-push";
 import { useAppInfo } from "@/lib/use-app-info";
@@ -128,10 +129,10 @@ export default function MyPage() {
   const self = profiles.find((p) => p.isPrimary) ?? null;
   const acquaintanceCount = profiles.filter((p) => !p.isPrimary).length;
 
-  // 마이 보관함 요약 카드용 종목별 개수. 요약 카드는 타로·사주 두 칸만 보여 준다 —
+  // 마이 보관함 요약 카드용 종목별 개수. 요약 카드는 고민 상담·사주 운세 두 칸만 보여 준다 —
   // sim·relationship 칸은 우리 사이·연애 시뮬 서비스 종료로 뺐다(2026-11-21). 타입 모양만 맞춘다.
   const counts: Record<ReadingCategory, number> = {
-    tarot: 0,
+    consult: 0,
     fortune: 0,
     sim: 0,
     relationship: 0,
@@ -152,6 +153,8 @@ export default function MyPage() {
       localStorage.removeItem("byeolkong_user");
       localStorage.removeItem("byeolkong_token");
       sessionStorage.removeItem("byeolkong:auth-sync");
+      // 사주톡 충전 다녀오던 고민 글 — 같은 탭에서 다른 계정이 이어 보지 않게
+      clearSajuTalkDraft(sessionStorage);
       // 입구 반반 때 남은 진행 저장(고민 원문)도 지운다(공용 기기 — lib/tarot/pending-draw.ts)
       clearPendingDraw(localStorage);
     }
@@ -172,6 +175,7 @@ export default function MyPage() {
           localStorage.removeItem("byeolkong_token");
           // 입구 반반 때 남은 진행 저장(고민 원문)도 지운다(공용 기기 — lib/tarot/pending-draw.ts)
           clearPendingDraw(localStorage);
+          clearSajuTalkDraft(sessionStorage);
         }
         router.replace("/");
       } else {
@@ -347,6 +351,15 @@ export default function MyPage() {
             <span className="flex-1 text-14 text-eye-purple font-medium">
               결제 · 별 내역
             </span>
+            <span className="text-text-light"><Icon name="chev_r" size={16} /></span>
+          </Link>
+          <Link href="/mypage/consent" className="flex items-center gap-3 p-3.5">
+            <span className="shrink-0 w-[30px] h-[30px] rounded-lg bg-lilac-soft flex items-center justify-center">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" className="text-accent" aria-hidden>
+                <path d="M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z" />
+              </svg>
+            </span>
+            <span className="flex-1 text-14 text-eye-purple font-medium">동의 관리</span>
             <span className="text-text-light"><Icon name="chev_r" size={16} /></span>
           </Link>
           {appReady && appSupportsPush() && (

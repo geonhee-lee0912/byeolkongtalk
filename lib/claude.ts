@@ -6,6 +6,11 @@ import { join } from "path";
 import type { SajuResult, TemporalLuck } from "@/lib/saju/calc";
 import type { SajuProduct } from "@/lib/saju/products";
 import {
+  buildSajuTalkDynamic,
+  formatTalkSajuBoard,
+  type SajuTalkPromptInput,
+} from "@/lib/saju/talk/prompt";
+import {
   CONVERGE_START_TURN,
   CONVERGE_START_CHARS,
   HARD_CAP_TURN,
@@ -334,10 +339,26 @@ function continuationFirstTurnGuide(subject: "사주" | "카드"): string {
   return `\n\n## 첫 턴 가이드 — 이어가기 세션\n\n이번 턴은 지난 고민을 이어받는 첫 응답이야. (1) "지난번에 ~ 얘기 나눴었지" 식으로 지난 맥락을 가볍게 짚으며 연결 → (2) 그 위에서 이번 고민을 ${subject}로 풀이 (처음 만난 듯 새로 소개하지 말 것) → (3) §답 먼저 그대로 소신 있는 방향 답 → (4) 마무리는 「이번 턴 신호」대로(첫 풀이는 §턴 마무리 ①). 400~700자.`;
 }
 
-export interface SajuReadingContext {
+/**
+ * 옛 사주 상품(`sajuProduct`)과 사주톡(`talk`)은 둘 중 하나만 — 사주톡이면 상품 첫 턴 가이드·[오늘의 기운]·[사주 상품] 줄 대신
+ * buildSajuTalkDynamic 을 넣고 사주판은 한자 + 오행 판을 쓴다.
+ */
+export type SajuReadingContext = SajuReadingContextBase &
+  (
+    | {
+        /** 어떤 사주 상품인지 — 첫 턴 출력 구조 분기 */
+        sajuProduct: SajuProduct;
+        talk?: undefined;
+      }
+    | {
+        sajuProduct?: undefined;
+        /** 사주톡 재료·차례·제안 지시 (라우트가 상담 생성일 기준으로 계산) */
+        talk: SajuTalkPromptInput;
+      }
+  );
+
+interface SajuReadingContextBase {
   saju: SajuResult;
-  /** 어떤 사주 상품인지 — 첫 턴 출력 구조 분기 */
-  sajuProduct: SajuProduct;
   concernText: string;
   /** 사용자가 고른 감정 분류 — 별콩이 톤 조정용 (없으면 기본 톤) */
   emotionTag?: EmotionTag | string | null;
@@ -450,14 +471,19 @@ export function buildSystemMessage(ctx: SajuReadingContext): {
   const isLastConvergeTurn =
     mode === "converge" && (isAbsCapMinus1 || isHardcapMinus1NaturalPath);
 
-  const firstTurnGuide = isFirstTurn
+  // 사주톡은 첫 풀이 지시를 buildSajuTalkDynamic 이 넣는다(옛 상품 가이드 없음)
+  const firstTurnGuide = isFirstTurn && !ctx.talk
     ? ctx.continuation
       ? continuationFirstTurnGuide("사주")
       : SAJU_PRODUCT_FIRST_TURN_GUIDE[ctx.sajuProduct]
     : "";
 
   // B-2 그레이스풀 마무리 — natural hardcap(소프트·적응형) vs abs hardcap(하드·종료) 분리
-  const gracefulClosingBlock = `\n\n### 그레이스풀 마무리 화법 (급발진 금지)\n- 사용자가 아직 고민·감정을 열어둔 상태면, 그 매듭을 콕 짚어 인정해: "그 '무섭다'는 마음, 오늘 다 풀긴 어려운 주제인 거 별콩이도 알아."\n- 내치는 톤 금지: "끝났으니 또 와", "오늘은 여기까지", "감사", "마지막 질문" X.\n- 돌아옴을 '이어짐'으로 프레이밍하되, 고정 문구 대신 **이 대화의 미해결 화두를 콕 짚어서**: "다음엔 그 사람 기류가 어떻게 변했는지 같이 보자", "다음엔 면접 그 대목이 어떻게 풀렸는지 들려줘" 처럼 구체적으로. (결과 화면의 '이 고민 이어가기'로 지난 맥락을 기억한 채 다시 이어갈 수 있어.)\n- 사용자가 '덜 풀린 채 끊겼다'가 아니라 '여기까지 같이 왔고 다음이 있다'고 느끼게.\n- 맨 마지막 줄에 [END] 마커를 단독 줄로 (없으면 프론트가 종료 처리 못 함).`;
+  // 다시 오는 길 안내 — 사주톡엔 '이 고민 이어가기' 버튼이 없다(결과 화면의 '같은 고민으로 다시 보기'). 옛 사주 문구는 그대로
+  const closingReturnHint = ctx.talk
+    ? "(결과 화면의 '같은 고민으로 다시 보기'로 오면 지난 얘기를 짚고 시작할 수 있어.)"
+    : "(결과 화면의 '이 고민 이어가기'로 지난 맥락을 기억한 채 다시 이어갈 수 있어.)";
+  const gracefulClosingBlock = `\n\n### 그레이스풀 마무리 화법 (급발진 금지)\n- 사용자가 아직 고민·감정을 열어둔 상태면, 그 매듭을 콕 짚어 인정해: "그 '무섭다'는 마음, 오늘 다 풀긴 어려운 주제인 거 별콩이도 알아."\n- 내치는 톤 금지: "끝났으니 또 와", "오늘은 여기까지", "감사", "마지막 질문" X.\n- 돌아옴을 '이어짐'으로 프레이밍하되, 고정 문구 대신 **이 대화의 미해결 화두를 콕 짚어서**: "다음엔 그 사람 기류가 어떻게 변했는지 같이 보자", "다음엔 면접 그 대목이 어떻게 풀렸는지 들려줘" 처럼 구체적으로. ${closingReturnHint}\n- 사용자가 '덜 풀린 채 끊겼다'가 아니라 '여기까지 같이 왔고 다음이 있다'고 느끼게.\n- 맨 마지막 줄에 [END] 마커를 단독 줄로 (없으면 프론트가 종료 처리 못 함).`;
 
   const naturalHardcapGuide = `\n\n## 마무리 단계 (턴 ${upcomingTurn}) — 상황 보고 닫기\n\n지금까지 충분히 풀어냈어. **기본값은 이번 턴 그레이스풀 마무리 + 맨 끝 [END]**.\n\n**예외 — 연장**: 사용자가 직전에 *진짜 새롭거나 미해결인 고민·무거운 감정을 막 열었거나*("무섭다", "뭘 하고 싶은지 모르겠다" 류), *아직 제대로 답 못 받은 확답 질문을 던졌으면*("언제 돼?", "될까?", "연락 올까?" 류) 닫지 말고 그 매듭·질문을 이번 턴에 먼저 짚어줘 — 확답 질문이면 §"언제·될까·얼마나" 지침대로 흐름에 맞춰 방향성 있는 답을 준 다음 마무리해 ([END] 보류 가능, 새 주제는 열지 말 것). 그런 신호 없이 정리되는 분위기면 미루지 말고 마무리해.${gracefulClosingBlock}`;
 
@@ -472,6 +498,8 @@ export function buildSystemMessage(ctx: SajuReadingContext): {
       ? `\n\n### 사용자 마무리 시그널 (감지 시 askBonus 톤 전환)\n\n다음 발화·패턴 중 하나라도 보이면 이번 턴을 askBonus 톤으로 답해:\n\n**명확 시그널:**\n- 감사: "고마워", "감사해", "도움됐어"\n- 만족·이해: "알겠어", "그렇구나", "이해됐어", "맞네"\n- 종결 의지: "오늘은 이만", "마무리할게", "이정도면 돼", "충분해"\n- 짧은 동의(단독): "응", "ㅇㅇ", "그래"\n\n**암묵적 시그널:**\n- 메시지 길이가 직전 대비 절반 이하 + 새 질문 없음 (2턴 연속이면 더 확실)\n\n**askBonus 톤 (감사·마지막·하나 표현 사용 금지):**\n- 직전 발화/대화 핵심을 한 문장 짚기 → 사주 쪽으로 자연스럽게 수렴 → 열린 초대\n- 예시:\n  - "여기까지 사주가 보여준 그림은 대충 잡힌 것 같아. 더 짚어보고 싶은 부분 있으면 편하게 던져봐."\n  - "이 사주가 풀어낸 얘기는 어느 정도 잡힌 것 같아. 더 풀고 싶은 매듭 있으면 편하게 꺼내봐."\n- [END] 마커 절대 X (이번 턴은 사용자에게 다시 공을 넘김)\n- 4~5문장 (맥락 짚기 1~2 + 사주 수렴 1 + 열린 초대 1)`
       : "";
 
+  // 시기 더 짚기를 막 산 사주톡 턴은 타로 '한 장 더' 재개 턴처럼 마무리 가이드 없이 연다(절대 턴캡·마무리 버튼은 그대로 닫는다)
+  const talkJustOpened = ctx.talk?.timingJustOpened === true;
   const wrapGuide = (ctx.crisisActive && !ctx.forceEnd)
     ? CRISIS_STAY_GUIDE
     : ctx.forceEnd
@@ -479,13 +507,44 @@ export function buildSystemMessage(ctx: SajuReadingContext): {
     : mode === "hardcap"
       ? absHardcap
         ? absHardcapGuide
-        : naturalHardcapGuide
-      : mode === "converge"
+        : talkJustOpened
+          ? ""
+          : naturalHardcapGuide
+      : talkJustOpened
+        ? ""
+        : mode === "converge"
         ? (isLastConvergeTurn ? convergeLastGuide : convergeOpenGuide) +
           userSignalGuide
         : "";
 
   const emotionBlock = buildEmotionPersonaBlock(ctx.emotionTag);
+
+  if (ctx.talk) {
+    // 제안 지시는 라우트가 고른 후보 턴이어도 자유 구간 밖·위기·마무리 버튼이면 뺀다(타로 빌더와 같은 방어)
+    const talk: SajuTalkPromptInput = {
+      ...ctx.talk,
+      timingOfferCandidate:
+        ctx.talk.timingOfferCandidate && mode === "free" && !ctx.crisisActive && !ctx.forceEnd,
+    };
+    const talkDynamicPart = `---
+
+## 이번 세션 정보
+
+[고민 내용: ${ctx.concernText}]
+[지금까지 별콩이 턴 수: ${ctx.assistantTurnsSoFar}]
+
+### 사주 데이터
+
+${formatTalkSajuBoard(ctx.saju, talk.names.self)}
+
+### 사주톡
+
+${buildSajuTalkDynamic(talk, isFirstTurn)}
+
+---
+${emotionBlock}${wrapGuide}${ctx.crisisActive || (talkJustOpened && wrapGuide === "") ? "" : SUMMARY_END_RULE}${buildTurnSignalBlock(ctx.turnSignals)}${ctx.continuation ? buildContinuationBlock(ctx.continuation, "사주판") : ""}`;
+    return { staticPart, dynamicPart: talkDynamicPart };
+  }
 
   const dynamicPart = `---
 

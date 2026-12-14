@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { getStarBalance, spendStars } from "@/lib/stars";
 import { logError, logWarn } from "@/lib/logger";
 import { CLARIFIER_COST, CLARIFIER_MAX } from "@/lib/upsell";
@@ -31,6 +32,8 @@ export async function POST(request: NextRequest) {
   if (!userId) {
     return NextResponse.json({ error: "Login required" }, { status: 401 });
   }
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   let body: ClarifierBody;
   try {

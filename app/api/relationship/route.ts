@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { relationshipClosedResponse } from "@/lib/relationship/closed";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getSession } from "@/lib/session";
+import { requireConsent } from "@/lib/consent/require";
 import { logError } from "@/lib/logger";
 import { sendCapiEvent, capiSignalsFromRequest } from "@/lib/meta-capi";
 import { isFirstBirthEntry } from "@/lib/birth-lead";
@@ -158,6 +159,8 @@ export async function POST(request: NextRequest) {
   if (closed) return closed;
   const { userId } = await getSession();
   if (!userId) return NextResponse.json({ error: "Login required", code: "LOGIN_REQUIRED" }, { status: 401 });
+  const blocked = await requireConsent(userId);
+  if (blocked) return blocked;
 
   let body: RegisterBody;
   try { body = (await request.json()) as RegisterBody; }

@@ -14,6 +14,7 @@ export default function ByeoljariCreatePage() {
   const [birth, setBirth] = useState("");
   const [namePublic, setNamePublic] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loggedIn, setLoggedIn] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -41,6 +42,7 @@ export default function ByeoljariCreatePage() {
 
   async function create() {
     setBusy(true);
+    setError(null);
     try {
       const res = await fetch("/api/fortune/byeoljari", {
         method: "POST",
@@ -51,7 +53,13 @@ export default function ByeoljariCreatePage() {
       if (data.ok && data.shareId) {
         if (data.memberId) localStorage.setItem(`byeoljari:me:${data.shareId}`, data.memberId);
         router.push(`/fortune/byeoljari/${data.shareId}`);
+      } else if (data.reason === "under_14") {
+        setError("만 14세 이상만 참여할 수 있어");
+      } else {
+        setError("잘 안 됐어. 잠시 후 다시 시도해 줘.");
       }
+    } catch {
+      setError("잘 안 됐어. 잠시 후 다시 시도해 줘.");
     } finally {
       setBusy(false);
     }
@@ -101,6 +109,7 @@ export default function ByeoljariCreatePage() {
           />
           별자리에 내 이름 보이기
         </label>
+        {error && <p className="text-12 text-red-500 text-center">{error}</p>}
         <button
           disabled={busy || !name || !birth}
           onClick={create}
@@ -111,11 +120,11 @@ export default function ByeoljariCreatePage() {
       </div>
       <p className="mt-3 text-11 text-text-light text-center leading-relaxed">
         만 14세 이상만 이용할 수 있어. 생년월일은 별자리 계산에만 쓰이고 다른
-        사람에게 보이지 않아. 만들기를 누르면{" "}
+        사람에게 보이지 않아. 입력한 정보를 어떻게 처리하는지는{" "}
         <Link href="/privacy" className="underline">
           개인정보처리방침
         </Link>
-        에 동의한 것으로 간주돼.
+        에서 볼 수 있어.
       </p>
       {!loggedIn && (
         <p className="mt-4 text-center text-12 text-text-light">

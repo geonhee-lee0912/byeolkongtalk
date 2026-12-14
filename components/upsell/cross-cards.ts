@@ -93,6 +93,19 @@ export interface CrossCard {
   gradient: string;
 }
 
+/** '타로로 고민 상담' 칸 — 홈 고민 상담 탭으로. 운세 결과와 사주 대화 결과(운영자 12-13)가 쓴다. 태그라인만 자리마다 다르다 */
+export function tarotCounselCard(tagline: string): CrossCard {
+  return {
+    href: "/",
+    emoji: "",
+    iconSrc: "/icons/fortune/tarot_counsel.webp",
+    label: "타로로 고민 상담",
+    tagline,
+    badge: "타로",
+    gradient: "#EFEAF6",
+  };
+}
+
 function cardFromFortune(f: FortuneConfig): CrossCard {
   return {
     href: f.href,
@@ -142,15 +155,7 @@ export function crossCards(
     related ??
     (sameBase.length > 0 ? sameBase[(idx + 1) % sameBase.length] : FORTUNE_CONFIG.love_self);
   return [
-    {
-      href: "/",
-      emoji: "",
-      iconSrc: "/icons/fortune/tarot_counsel.webp",
-      label: "타로로 고민 상담",
-      tagline: "리포트로 다 못 짚은 지금 이 고민, 타로 카드 뽑아 별콩이랑 바로 상담해봐",
-      badge: "타로",
-      gradient: "#EFEAF6",
-    },
+    tarotCounselCard("리포트로 다 못 짚은 지금 이 고민, 타로 카드 뽑아 별콩이랑 바로 상담해봐"),
     cardFromFortune(next),
   ];
 }

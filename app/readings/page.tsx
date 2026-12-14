@@ -4,12 +4,15 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { fortuneTypeFromTag, fortuneConfigFromTag, fortuneReadingTitle } from "@/lib/fortune/types";
+import { fortuneConfigFromTag, fortuneReadingTitle } from "@/lib/fortune/types";
 import { type DrawnCard, type SpreadType, SPREAD_INFO } from "@/lib/tarot/spreads";
 import { getCard } from "@/lib/tarot/cards";
 import { SAJU_PRODUCT_INFO, isSajuProduct } from "@/lib/saju/products";
 import { readingCategory } from "@/lib/readings/category";
+import { consultCardTitle, consultCardTalkSubtext } from "@/lib/readings/title";
 import { FortuneIconByTag } from "@/components/fortune/FortuneIcon";
+import DepthIcon from "@/components/saju/talk/DepthIcon";
+import { concernFromTag, depthFromProduct } from "@/lib/saju/talk/types";
 import { useScreenCache } from "@/lib/screen-cache";
 import Icon from "@/components/common/Icon";
 
@@ -37,8 +40,9 @@ interface ReadingItem {
 }
 
 const READINGS_TABS = [
-  { key: "tarot", label: "타로톡" },
-  { key: "fortune", label: "사주·운세" },
+  // 고민 상담 = 타로·사주 대화, 사주 운세 = 리포트만 — 하단 탭과 같은 묶음(운영자 12-13). 거르기 칩은 두지 않는다
+  { key: "consult", label: "고민 상담" },
+  { key: "fortune", label: "사주 운세" },
   // "시뮬레이션" 탭은 연애 시뮬 서비스 종료로 뺐다(2026-11-21). 기록은 DB 에 그대로 있다.
 ] as const;
 
@@ -47,10 +51,10 @@ type ReadingsTab = (typeof READINGS_TABS)[number]["key"];
 const PAGE_SIZE = 5; // 보관함 목록 페이지네이션 (5개/페이지)
 
 const EMPTY_COPY: Record<ReadingsTab, { text: ReactNode; href: string; cta: string }> = {
-  tarot: {
+  consult: {
     text: (
       <>
-        아직 타로 상담 기록이 없어.
+        아직 고민 상담 기록이 없어.
         <br />첫 고민을 별콩이랑 풀어볼까?
       </>
     ),
@@ -135,6 +139,16 @@ function profileChip(r: ReadingItem): string | null {
 
 /** 사주 상담 아바타 — 4종 일러스트를 중립 소프트 타일 위에 얹음. 상품 미상이면 fallback */
 function sajuAvatar(r: ReadingItem) {
+  // 사주톡 — 풀이 고르기 깊이 칸과 같은 그림(운영자 12-13)
+  const concern = concernFromTag(r.emotionTag ?? null);
+  const depth = depthFromProduct(r.sajuProduct ?? null);
+  if (concern && depth) {
+    return (
+      <div aria-hidden="true" className="shrink-0 self-center w-12 h-12 rounded-xl bg-lilac-soft flex items-center justify-center overflow-hidden">
+        <DepthIcon concern={concern} depth={depth} size={38} at={new Date(r.createdAt)} />
+      </div>
+    );
+  }
   if (isSajuProduct(r.sajuProduct)) {
     return (
       <div className="shrink-0 self-center w-12 h-12 rounded-xl bg-cream flex items-center justify-center border border-lilac-soft overflow-hidden">
@@ -184,7 +198,7 @@ function EmptyState({ tab }: { tab: ReadingsTab }) {
   );
 }
 
-// 타로 + (사주·운세 안의) 사주 상담 스타일 카드 — 완료/이어하기/프로필 칩/민감 표시.
+// 고민 상담 칸의 타로·사주 대화 카드 — 완료/이어하기/프로필 칩/민감 표시.
 // '후속 상담' 버튼은 뺐다(디자인 다듬기 보관함 ⑥ 가, 운영자 11-22) — 08-28 타로 결과의 이어가기 입구를 뺀 뒤 거의 안 쓰였고,
 // 타로는 정가 새 상담과 같다. 카드를 누르면 결과 화면의 '이 고민 다시 뽑기'가 같은 일을 한다. 사주 결과 화면의 이어가기는 그대로.
 function renderConsultCard(r: ReadingItem) {
@@ -202,7 +216,8 @@ function renderConsultCard(r: ReadingItem) {
     const t = tarotSubtext(r);
     if (t) subParts.push(t);
   } else {
-    const s = sajuSubtext(r);
+    // 사주톡은 고른 깊이 이름(옛 사주 상품이 아니라 sajuSubtext 가 null)
+    const s = sajuSubtext(r) ?? consultCardTalkSubtext(r);
     if (s) subParts.push(s);
   }
   const subtitle = subParts.join(" · ");
@@ -230,7 +245,8 @@ function renderConsultCard(r: ReadingItem) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="text-14 font-bold text-eye-purple whitespace-nowrap">
-              {r.emotionTag ?? "고민 상담"}
+              {/* 목록은 클라이언트에서만 채운다(불러오기·화면 기억) — 렌더 시각을 써도 서버 HTML 과 어긋나지 않는다 */}
+              {consultCardTitle(r, new Date())}
             </span>
             {r.hasSensitive && (
               <Icon name="heart" size={13} className="text-rose-400" title="민감 시그널이 감지된 대화" />
@@ -334,10 +350,11 @@ function ReadingsPageInner() {
   const [loading, setLoading] = useState(!cached);
   // 주소에 탭이 있으면 그게 우선, 없으면 기억해 둔 탭(쪽도 같은 탭일 때만 되살린다)
   const [tab, setTab] = useState<ReadingsTab>(() => {
-    const t = searchParams.get("tab");
+    // 옛 "tarot" 탭(타로톡)은 고민 상담으로 — 예전 링크·기억해 둔 탭
+    const t = searchParams.get("tab") === "tarot" ? "consult" : searchParams.get("tab");
     if (READINGS_TABS.some((x) => x.key === t)) return t as ReadingsTab;
     // 기억해 둔 탭도 지금 있는 탭일 때만(없앤 "sim" 탭이 남아 있을 수 있다)
-    return READINGS_TABS.some((x) => x.key === cached?.tab) ? cached!.tab : "tarot";
+    return READINGS_TABS.some((x) => x.key === cached?.tab) ? cached!.tab : "consult";
   });
   const [page, setPage] = useState(() => (cached && cached.tab === tab ? cached.page : 0));
 
@@ -370,19 +387,19 @@ function ReadingsPageInner() {
 
   // 종목 분류(Task 1 readingCategory 공유). "sim"(연애 시뮬)은 서비스 종료로 목록에서 뺀다 — 기록은 DB 에 그대로.
   // "relationship" 은 /api/readings 에 안 실리므로(서버 .neq 필터) 도달하지 않음.
-  const { tarot, fortune } = useMemo(() => {
-    const tarot: ReadingItem[] = [];
+  const { consult, fortune } = useMemo(() => {
+    const consult: ReadingItem[] = [];
     const fortune: ReadingItem[] = [];
     for (const r of readings) {
       const cat = readingCategory({ consultationType: r.consultationType, emotionTag: r.emotionTag });
-      if (cat === "tarot") tarot.push(r);
+      if (cat === "consult") consult.push(r);
       else if (cat === "fortune") fortune.push(r);
     }
-    return { tarot, fortune };
+    return { consult, fortune };
   }, [readings]);
 
-  // 백그라운드 생성 중인 리딩(메시지 없음)이 있으면 완료될 때까지 목록을 폴링.
-  const hasGenerating = useMemo(() => fortune.some((r) => r.generating), [fortune]);
+  // 백그라운드 생성 중인 리딩(메시지 없음)이 있으면 완료될 때까지 목록을 폴링(사주 대화도 — 예전엔 운세 칸에 있었다).
+  const hasGenerating = useMemo(() => [...consult, ...fortune].some((r) => r.generating), [consult, fortune]);
   useEffect(() => {
     if (!hasGenerating) return;
     let cancelled = false;
@@ -415,7 +432,7 @@ function ReadingsPageInner() {
   }
 
   const counts: Record<ReadingsTab, number> = {
-    tarot: tarot.length,
+    consult: consult.length,
     fortune: fortune.length,
   };
   const activeCount = counts[tab];
@@ -482,17 +499,13 @@ function ReadingsPageInner() {
           <EmptyState tab={tab} />
         ) : (
           <>
-            {tab === "tarot" ? (
+            {tab === "consult" ? (
               <div className="flex flex-col gap-2">
-                {tarot.slice(pageStart, pageEnd).map((r) => renderConsultCard(r))}
+                {consult.slice(pageStart, pageEnd).map((r) => renderConsultCard(r))}
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {fortune.slice(pageStart, pageEnd).map((r) =>
-                  fortuneTypeFromTag(r.emotionTag)
-                    ? renderReportCard(r)
-                    : renderConsultCard(r)
-                )}
+                {fortune.slice(pageStart, pageEnd).map((r) => renderReportCard(r))}
               </div>
             )}
             {totalPages > 1 && (

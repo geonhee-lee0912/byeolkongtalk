@@ -3,8 +3,11 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import SajuIdentityRow, { sajuCaption } from "@/components/saju/SajuIdentityRow";
-import ChatBubble from "@/components/saju/ChatBubble";
+import ChatBubble from "@/components/tarot/ChatBubble";
+import NightPanel from "@/components/consult/NightPanel";
+import SajuBoard from "@/components/saju/SajuBoard";
+import { SajuConcernIcon, sajuConcernTitle } from "@/components/saju/talk/SajuConcernCard";
+import { nextTyped } from "@/lib/consult/typewriter";
 import SafetyBanner from "@/components/safety/SafetyBanner";
 import RecoInlineCard from "@/components/reco/RecoInlineCard";
 import { OfferDivider } from "@/components/reco/OfferCard";
@@ -18,7 +21,24 @@ import { trackUiEvent, countUserTurns } from "@/lib/analytics/ui-events";
 import ExtendChip, { type ExtendChipState } from "@/components/upsell/ExtendChip";
 import RechargeSheet from "@/components/upsell/RechargeSheet";
 import { RECHARGE_SOURCE } from "@/lib/analytics/recharge-source";
-import { EXTEND_COST } from "@/lib/upsell";
+import { CLARIFIER_COST } from "@/lib/upsell";
+import StarConfirmModal from "@/components/common/StarConfirmModal";
+import TimingChip from "@/components/saju/talk/TimingChip";
+import PillarCallout from "@/components/saju/talk/PillarCallout";
+import { parsePillarBubbles } from "@/lib/saju/talk/pillar-marker";
+import type { PillarKey } from "@/lib/saju/talk/material";
+import {
+  SAJU_TIMING_REQUEST_TEXT,
+  concernFromTag,
+  depthFromProduct,
+  type SajuTalkConcern,
+  type SajuTalkDepth,
+} from "@/lib/saju/talk/types";
+import { hasTimingFromStart } from "@/lib/saju/talk/offer";
+import { rechargePlan, timingCopy, type RechargeFor } from "@/lib/saju/talk/timing-ui";
+import { purchaseRequest } from "@/lib/tarot/purchase-request";
+import { CONVERSATION_DELETED_STATUS, handleConsentRequired, handleConsentRequiredData } from "@/lib/consent/client";
+import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
 import Icon from "@/components/common/Icon";
 
 interface Message {
@@ -35,31 +55,40 @@ interface ReadingProfile {
   birthTime: string | null;
 }
 
+/** 사주톡 상담에만 있다 — 없으면 옛 사주 상담(화면이 예전 그대로) */
+interface TalkCtx {
+  /** 별콩이가 [PILLAR:키] 로 밝힐 수 있는 기둥 — 서버가 프롬프트에 준 목록과 같다(GET /api/readings/[id] talkPillarKeys) */
+  pillarKeys: PillarKey[];
+  partnerSaju: SajuResult | null;
+  partnerName?: string;
+  /** 시기까지·가볍게에서만 시기 더 짚기를 판다(깊게는 이미 들어 있다) */
+  canBuyTiming: boolean;
+  depth: SajuTalkDepth;
+  /** 고민 칸 — 대화 판 머리줄의 그림·이름(태그가 낯설면 null) */
+  concern: SajuTalkConcern | null;
+}
+
 interface CurrentReading {
   readingId: string;
   saju: SajuResult;
   question: string;
   /** 표시용 — 구버전 세션 핸드오프엔 없을 수 있음 */
   profile?: ReadingProfile;
+  talk?: TalkCtx;
 }
-
-const RELATION_LABEL: Record<string, string> = {
-  family: "가족",
-  friend: "친구",
-  partner: "연인",
-  other: "기타",
-};
 
 const END_MARKER = /\[END\]\s*$/;
 // 미완성 마커 ([E, [EN, [END, [RECO:, [RECO:saju 등) 스트리밍 중 깜빡임 방지
 const TRAILING_PARTIAL = /\[(?:E(?:N(?:D)?)?|R(?:E(?:C(?:O(?::[a-z0-9_:]*)?)?)?)?)?]?\s*$/;
-// W3 출구 nudge — 수렴 이후 무응답 60초에 "마무리하고 결과 보기" 제안 (로컬 멘트, API 호출 X)
-const IDLE_EXIT_MS = 60000;
+// 글자 효과 — 타로 대화와 같은 속도(한 글자 45ms)
+const TYPING_SPEED = 45;
+// 결과 제안 — 답이 끝나고 5분 동안 말이 없으면(로컬 멘트, API 호출 X). 시간·문구는 타로 대화와 같다(사주톡 타로 흐름 12-13)
+const IDLE_EXIT_MS = 300000;
 const EXIT_NUDGE = [
-  "오늘은 여기까지 해도 충분해. 지금까지 나눈 얘기, 결과 카드로 만들어둘게 — 보고 갈래?",
-  "마음 가는 만큼만 하면 돼. 오늘 얘기는 결과 카드로 정리해둘 수 있어 — 마무리하고 볼래?",
+  "오늘은 여기까지 해도 충분해. 지금까지 나눈 얘기는 결과 카드로 정리해둘게 — 더 궁금한 게 있으면 이어서 물어봐도 되고!",
+  "마음 가는 만큼만 하면 돼. 오늘 얘기를 결과 카드로 볼 수도 있고, 이어서 더 얘기해도 좋아",
 ];
-const FINISH_PHRASE = "대화 마무리할게"; // 하단 골드 버튼 경유
+const FINISH_PHRASE = "대화 마무리할게"; // 입력칸 아래 '대화 마무리하고 결과 보기' 링크 경유(옛 골드 버튼과 같은 문구)
 const FINISH_PHRASE_EXIT = "오늘은 여기서 마무리할게"; // 출구 칩 경유 (계측 구분용)
 
 export default function ReadingPage() {
@@ -81,13 +110,29 @@ function ReadingInner() {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get("id");
   const [ctx, setCtx] = useState<CurrentReading | null>(null);
+  // 동의 거부·정리로 대화를 지운 상담을 이어하기로 열었다 — 첫 풀이를 다시 부르지 않고 안내만
+  const [deleted, setDeleted] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [streamingText, setStreamingText] = useState<string>("");
+  // 받은 글(rawRef)을 한 틱에 한 글자씩 보여 준다 — typed = 보여 준 글자 수
+  const rawRef = useRef("");
+  const typedRef = useRef(0);
+  const streamDoneRef = useRef(false);
+  const [typed, setTyped] = useState(0);
+  // 화면을 떠나면 글자 효과 기다림을 끊는다(타이머·대화 확정이 남지 않게)
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isEnded, setIsEnded] = useState(false);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [showSajuBoard, setShowSajuBoard] = useState(true);
+  const [concernExpanded, setConcernExpanded] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const composingRef = useRef(false);
   const [safety, setSafety] = useState<{
     category: SensitiveCategory;
     severity: number;
@@ -102,6 +147,13 @@ function ReadingInner() {
   const [extendState, setExtendState] = useState<ExtendChipState>("idle");
   // RechargeSheet
   const [rechargeSheetOpen, setRechargeSheetOpen] = useState(false);
+  const [rechargeFor, setRechargeFor] = useState<RechargeFor>("extend");
+  // 사주톡 시기 더 짚기 — 칩 → 별 확인창 → 구매 → 사용자 말로 요청
+  const [timingConfirmOpen, setTimingConfirmOpen] = useState(false);
+  const [timingBusy, setTimingBusy] = useState(false);
+  const [timingDone, setTimingDone] = useState(false);
+  const [timingBalance, setTimingBalance] = useState<number | null>(null);
+  const timingBusyRef = useRef(false);
   // pending_upsell 재개 배너
   const [pendingResumeBanner, setPendingResumeBanner] = useState<{
     type: "clarifier" | "extend";
@@ -129,20 +181,28 @@ function ReadingInner() {
           const r = await fetch(`/api/readings/${resumeId}`, {
             cache: "no-store",
           });
+          if (r.status === CONVERSATION_DELETED_STATUS) {
+            setDeleted(true);
+            return;
+          }
           if (!r.ok) {
             router.replace("/readings");
             return;
           }
           const d = await r.json();
           const reading = d.reading as {
-            sajuData: SajuResult | null;
+            sajuData: (SajuResult & { partner?: { saju: SajuResult; name: string } }) | null;
             question: string;
             consultationType?: string;
+            sajuProduct?: string | null;
+            emotionTag?: string | null;
+            talkPillarKeys?: PillarKey[] | null;
           };
           if (!reading?.sajuData || reading.consultationType === "tarot") {
             router.replace("/readings");
             return;
           }
+          const talkDepth = depthFromProduct(reading.sajuProduct ?? null);
           const rawMsgs = (d.messages ?? []) as Message[];
           if (rawMsgs.length > 0) {
             startedRef.current = true;
@@ -153,6 +213,10 @@ function ReadingInner() {
                 : m.content,
             }));
             setMessages(restored);
+            // 시기 더 짚기를 이미 샀고 요청까지 보냈다 — 칩은 '산 뒤' 모양으로
+            if (rawMsgs.some((m) => m.role === "user" && m.content === SAJU_TIMING_REQUEST_TEXT)) {
+              setTimingDone(true);
+            }
             const lastAssistant = [...rawMsgs]
               .reverse()
               .find((m) => m.role === "assistant");
@@ -188,6 +252,16 @@ function ReadingInner() {
                   relationType: p.relation_type,
                   birthDate: p.birth_date,
                   birthTime: p.birth_time,
+                }
+              : undefined,
+            talk: talkDepth
+              ? {
+                  pillarKeys: reading.talkPillarKeys ?? [],
+                  partnerSaju: reading.sajuData.partner?.saju ?? null,
+                  partnerName: reading.sajuData.partner?.name,
+                  canBuyTiming: !hasTimingFromStart(concernFromTag(reading.emotionTag ?? null) ?? "free", talkDepth),
+                  depth: talkDepth,
+                  concern: concernFromTag(reading.emotionTag ?? null),
                 }
               : undefined,
           });
@@ -261,7 +335,20 @@ function ReadingInner() {
         behavior: "smooth",
       });
     }
-  }, [messages, streamingText]);
+  }, [messages, typed]);
+
+  // 글자 효과 — 답하는 동안 한 틱에 한 글자
+  useEffect(() => {
+    if (!isStreaming) return;
+    const t = setInterval(() => {
+      const n = nextTyped(rawRef.current, typedRef.current, streamDoneRef.current);
+      if (n !== typedRef.current) {
+        typedRef.current = n;
+        setTyped(n);
+      }
+    }, TYPING_SPEED);
+    return () => clearInterval(t);
+  }, [isStreaming]);
 
   // W3 출구 nudge — 어시스턴트 턴 완료 후 무응답 지속 + 수렴 이후(또는 RECO 노출 후)에만
   function clearExitTimer() {
@@ -317,8 +404,11 @@ function ReadingInner() {
     clearExitTimer();
     setExitOffer(false);
     setMessages(history);
+    rawRef.current = "";
+    typedRef.current = 0;
+    streamDoneRef.current = false;
+    setTyped(0);
     setIsStreaming(true);
-    setStreamingText("");
     setError(null);
 
     try {
@@ -338,6 +428,10 @@ function ReadingInner() {
         }),
       });
       if (!r.ok || !r.body) {
+        if (await handleConsentRequired(r)) {
+          setIsStreaming(false);
+          return;
+        }
         const data = await r.json().catch(() => ({}));
         setError(chatErrorKr(data?.error));
         setIsStreaming(false);
@@ -361,18 +455,25 @@ function ReadingInner() {
         const { done, value } = await reader.read();
         if (done) break;
         accumulated += decoder.decode(value, { stream: true });
-        // 미완성 [END]/[RECO:] 마커 임시 제거 (스트리밍 깜빡임 방지)
-        const display = stripRecoMarkers(accumulated.replace(TRAILING_PARTIAL, ""));
-        setStreamingText(display);
+        rawRef.current = accumulated;
       }
+      // 글자 효과가 다 보여 줄 때까지 기다렸다가 답을 확정한다(그동안 입력은 잠긴 그대로)
+      streamDoneRef.current = true;
+      await new Promise<void>((resolve) => {
+        const check = () =>
+          !aliveRef.current || typedRef.current >= rawRef.current.length ? resolve() : setTimeout(check, TYPING_SPEED);
+        check();
+      });
+      if (!aliveRef.current) return;
 
       const ended = END_MARKER.test(accumulated);
       const finalText = stripRecoMarkers(accumulated.replace(END_MARKER, "")).trim();
+      // 사주톡은 [PILLAR:] 만 남은 답도 빈 답이다
+      const visibleText = ctx.talk ? parsePillarBubbles(finalText, ctx.talk.pillarKeys).map((b) => b.text).join("") : finalText;
 
       // 빈 응답 방어 — 서버 가드를 혹시 통과해도 빈 말풍선을 히스토리에 남기지 않는다
-      if (!finalText && !ended) {
+      if (!visibleText.trim() && !ended) {
         setError("연결이 흔들렸어. 잠시 후 다시 시도해줄래?");
-        setStreamingText("");
         setIsStreaming(false);
         return;
       }
@@ -394,7 +495,6 @@ function ReadingInner() {
           return updated;
         });
       }
-      setStreamingText("");
       setIsStreaming(false);
       if (ended) {
         // pendingRecoJumpRef 있으면 결과 화면 대신 추천 상품으로 직행
@@ -423,11 +523,12 @@ function ReadingInner() {
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: { preventDefault(): void }) => {
     e.preventDefault();
     if (!input.trim() || isStreaming || isEnded) return;
     const text = input.trim();
     setInput("");
+    if (inputRef.current) inputRef.current.style.height = "auto";
     void sendMessage(text, [...messages, { role: "user", content: text }]);
   };
 
@@ -463,10 +564,15 @@ function ReadingInner() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 402) {
         setExtendState("idle");
+        setRechargeFor("extend");
         setRechargeSheetOpen(true);
         return;
       }
       if (!res.ok) {
+        if (handleConsentRequiredData(res.status, data)) {
+          setExtendState("idle");
+          return;
+        }
         const msg = (data as {error?:string}).error === "extend_limit_reached"
           ? "이미 연장했어. 더 연장은 안 돼"
           : "연장이 안 됐어. 잠시 후 다시 시도해줄래?";
@@ -481,6 +587,86 @@ function ReadingInner() {
     }
   };
 
+  // 사주톡 — 시기 더 짚기 칩을 누르면 별 확인창부터(잔액도 거기서 보여 준다)
+  const handleTimingTap = () => {
+    if (!ctx?.talk || timingDone || isStreaming || isEnded) return;
+    setTimingConfirmOpen(true);
+    setTimingBalance(null);
+    fetch("/api/stars/balance", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setTimingBalance(d?.balance ?? 0))
+      .catch(() => setTimingBalance(0));
+  };
+
+  // 시기 더 짚기를 사면 서버 재료에 세운 줄이 늘어 밝힐 수 있는 기둥도 늘어난다 — 목록을 다시 받는다(실패하면 옛 목록 그대로)
+  const refreshPillarKeys = async () => {
+    if (!ctx?.talk) return;
+    try {
+      const r = await fetch(`/api/readings/${ctx.readingId}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const keys = (await r.json())?.reading?.talkPillarKeys as PillarKey[] | null | undefined;
+      if (keys) setCtx((c) => (c?.talk ? { ...c, talk: { ...c.talk, pillarKeys: keys } } : c));
+    } catch {
+      /* 표시용 목록이라 조용히 넘긴다 */
+    }
+  };
+
+  const sendTimingRequest = () => {
+    void sendMessage(SAJU_TIMING_REQUEST_TEXT, [...messages, { role: "user", content: SAJU_TIMING_REQUEST_TEXT }]);
+  };
+
+  const handleTimingConfirm = async () => {
+    if (!ctx || timingBusyRef.current) return;
+    timingBusyRef.current = true;
+    setTimingBusy(true);
+    setError(null);
+    try {
+      const { status, ok, data } = await purchaseRequest<{ error?: string; code?: string }>(
+        "/api/consultations/saju/timing",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ readingId: ctx.readingId }),
+        },
+      );
+      if (status === 402) {
+        setTimingConfirmOpen(false);
+        setRechargeFor("timing");
+        setRechargeSheetOpen(true);
+        return;
+      }
+      if (ok) {
+        setTimingConfirmOpen(false);
+        setTimingDone(true);
+        await refreshPillarKeys();
+        sendTimingRequest();
+        return;
+      }
+      setTimingConfirmOpen(false);
+      if (handleConsentRequiredData(status, data)) return;
+      if (data.error === "timing_limit_reached") {
+        // 이미 샀다 — 요청이 못 나간 채 끊겼던 것이다. 같은 말이 아직 없으면 지금 보낸다
+        setTimingDone(true);
+        if (!messages.some((m) => m.role === "user" && m.content === SAJU_TIMING_REQUEST_TEXT)) sendTimingRequest();
+        return;
+      }
+      setError(
+        data.error === "reading_already_ended"
+          ? "이미 마무리된 대화야. 시기는 새 상담에서 더 볼 수 있어"
+          : data.error === "purchase_in_progress"
+            ? "처리 중이야. 잠시 뒤에 다시 눌러줄래?"
+            : "시기 더 짚기가 안 됐어. 잠시 후 다시 시도해줄래?",
+      );
+    } catch {
+      // 끊김·시간 초과 — 서버엔 반영됐을 수 있다(다시 누르면 위 timing_limit_reached 로 이어진다)
+      setTimingConfirmOpen(false);
+      setError("연결이 흔들렸어. 잠시 후 다시 시도해줄래?");
+    } finally {
+      timingBusyRef.current = false;
+      setTimingBusy(false);
+    }
+  };
+
   // 대화 마무리 — 그레이스풀 종료([END])를 강제해 결과 화면으로 유도
   const handleFinish = (phrase: string = FINISH_PHRASE) => {
     if (isStreaming || isEnded || !ctx) return;
@@ -491,6 +677,8 @@ function ReadingInner() {
     );
   };
 
+  if (deleted) return <ConversationDeletedScreen />;
+
   if (!ctx) {
     return (
       <main className="flex flex-1 items-center justify-center px-5">
@@ -499,6 +687,11 @@ function ReadingInner() {
     );
   }
 
+  // 보여 주는 중인 글 — 받은 글의 앞 typed 글자. 옛 사주는 미완성 [END]/[RECO:] 꼬리를 지운다(깜빡임 방지),
+  // 사주톡은 [PILLAR:] 를 남겨 둔 채 그리는 쪽(parsePillarBubbles)이 문단·표시를 같이 처리한다
+  const typedRaw = rawRef.current.slice(0, typed);
+  const streamingText = ctx.talk ? typedRaw : stripRecoMarkers(typedRaw.replace(TRAILING_PARTIAL, ""));
+
   // assistant 턴별 첫 메시지 판정 (연속 같은 role 이면 첫 메시지에만 아바타)
   const isFirstAssistantInGroup = (idx: number): boolean => {
     if (messages[idx]?.role !== "assistant") return false;
@@ -506,65 +699,56 @@ function ReadingInner() {
     return messages[idx - 1].role !== "assistant";
   };
 
-  return (
-    <main className="flex flex-1 flex-col items-stretch w-full">
-      {/* 상단 사주판 thumbnail (접기/펼치기) */}
-      <div className="sticky top-0 z-10 bg-cream/95 backdrop-blur border-b border-lilac-mid/20">
-        <div className="max-w-md mx-auto px-5 py-2.5 flex items-center justify-between">
-          <button
-            onClick={() => setShowSajuBoard((v) => !v)}
-            className="flex items-center gap-2 text-12 text-eye-purple"
-          >
-            <span className="font-bold">사주판</span>
-            <span className="text-text-light">
-              {showSajuBoard ? "접기" : "펼치기"}
-            </span>
-          </button>
-          <Link
-            href="/saju"
-            className="text-11 text-text-light"
-          >
-            ‹ 처음으로
-          </Link>
-        </div>
-        {showSajuBoard && (
-          <div className="max-w-md mx-auto px-5 pb-3">
-            <div className="card flex items-center gap-3">
-              <SajuIdentityRow
-                saju={ctx.saju}
-                title={
-                  ctx.profile
-                    ? ctx.profile.relationType === "self"
-                      ? "내 사주"
-                      : ctx.profile.displayName
-                    : `${ctx.saju.dayStem}${ctx.saju.dayElement} 일간`
-                }
-                badge={
-                  ctx.profile && ctx.profile.relationType !== "self"
-                    ? (RELATION_LABEL[ctx.profile.relationType] ?? "지인")
-                    : null
-                }
-                caption={
-                  ctx.profile
-                    ? sajuCaption(ctx.saju, ctx.profile)
-                    : [
-                        ctx.saju.input.inputCalendar === "lunar" ? "음력" : "양력",
-                        ...(ctx.saju.input.hourKnown ? [] : ["시간 모름"]),
-                      ].join(" · ")
-                }
-              />
-            </div>
-          </div>
+  // 사주톡 — 한 답을 문단별 버블로 나누고, [PILLAR:키] 직후 버블 위에 그 기둥을 밝힌 작은 사주판을 둔다
+  const renderTalkBubbles = (content: string, talk: TalkCtx, turnFirst: boolean, streaming = false) => {
+    const bubbles = parsePillarBubbles(content, talk.pillarKeys);
+    if (bubbles.length === 0) {
+      return streaming ? <ChatBubble role="assistant" content="" showAvatar={turnFirst} showName={turnFirst} streaming /> : null;
+    }
+    return bubbles.map((b, bi) => (
+      <div key={bi}>
+        {b.pillar && (
+          <PillarCallout
+            pillar={b.pillar}
+            saju={ctx.saju}
+            partnerSaju={talk.partnerSaju}
+            partnerName={talk.partnerName}
+          />
         )}
+        <ChatBubble
+          role="assistant"
+          content={b.text}
+          showAvatar={turnFirst && bi === 0}
+          showName={turnFirst && bi === 0}
+          streaming={streaming && bi === bubbles.length - 1}
+        />
       </div>
+    ));
+  };
 
-      {/* 채팅 영역 */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto"
-        style={{ maxHeight: "calc(100vh - 180px)" }}
-      >
-        <div className="max-w-md mx-auto px-5 py-5">
+  // 밤 판 머리줄 — 고민 칸 그림·이름 + 고민 한 줄(누르면 전문). 칸이 없는 옛 사주는 누구 사주인지로
+  const now = new Date();
+  const headLabel = ctx.talk?.concern
+    ? sajuConcernTitle(ctx.talk.concern, now)
+    : ctx.profile && ctx.profile.relationType !== "self"
+      ? ctx.profile.displayName
+      : ctx.profile
+        ? "내 사주"
+        : `${ctx.saju.dayStem}${ctx.saju.dayElement} 일간`;
+  const partnerSaju = ctx.talk?.partnerSaju ?? null;
+  const finishDisabled = isStreaming || isEnded;
+
+  return (
+    <main
+      className="flex flex-col items-stretch w-full min-h-0"
+      style={{
+        // 하단탭 없음(lib/app-shell/screens hidesBottomTab) — 헤더(3.5rem)·아래 안전 영역만 뺀다(타로 대화와 같다)
+        height: "calc(100dvh - 3.5rem - env(safe-area-inset-bottom))",
+      }}
+    >
+      {/* 스크롤 영역 — 밤 판(고민 + 사주판) + 대화 */}
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
+        <div className="max-w-md mx-auto px-5 py-4">
           {safety && (
             <SafetyBanner
               category={safety.category}
@@ -572,91 +756,165 @@ function ReadingInner() {
               onClose={() => setSafety(null)}
             />
           )}
-          {messages.map((m, i) => {
-            const attachedProducts = m.role === "assistant"
-              ? (Object.entries(recoAttach) as [RecoProduct, number][])
-                  .filter(([, idx]) => idx === i)
-                  .map(([p]) => p)
-                  // 그리는 것만(사주엔 연장 칩만) — 구분선은 보일 카드가 있을 때만
-                  .filter((p) => !INCHAT_ONLY_PRODUCTS.includes(p) || p === "extend")
-              : [];
-            return (
-              <div key={i}>
-                <ChatBubble
-                  role={m.role}
-                  content={m.content}
-                  isFirstInTurn={isFirstAssistantInGroup(i)}
-                />
-                {attachedProducts.length > 0 && <OfferDivider />}
-                {attachedProducts.map((product) => {
-                  if (INCHAT_ONLY_PRODUCTS.includes(product)) {
-                    if (product === "extend") {
-                      return (
-                        <ExtendChip
-                          key={product}
-                          state={extendState}
-                          onTap={() => void handleExtendTap()}
-                        />
-                      );
-                    }
-                    return null;
-                  }
-                  return (
-                    <RecoInlineCard
-                      key={product}
-                      product={product}
-                      onTap={() => {
-                        setRecoModalProduct(product);
-                        setRecoModalOpen(true);
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            );
-          })}
-          {/* W3 출구 칩 — 출구 nudge 멘트 바로 아래 */}
-          {exitOffer && !isStreaming && !isEnded && (
-            <div className="flex justify-start pl-10 mt-1 mb-2">
+          <p className="text-11 text-text-light text-center mb-3">별콩이의 답은 생성형 AI가 만들어</p>
+
+          <NightPanel
+            header={
               <button
                 type="button"
-                onClick={() => {
-                  // 발사 후 망각 — 실패해도 아래 종료 흐름을 막지 않는다
-                  trackUiEvent("exit_chip_clicked", {
-                    readingId: ctx.readingId,
-                    meta: { surface: "saju", turns: countUserTurns(messages) },
-                  });
-                  handleFinish(FINISH_PHRASE_EXIT);
-                }}
-                className="px-4 py-2 rounded-full bg-gold text-night font-bold text-13 shadow-float animate-fade-in"
+                onClick={() => setConcernExpanded((v) => !v)}
+                className="w-full text-left px-4 py-3"
+                aria-expanded={concernExpanded}
               >
-                결과 카드 보기
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {ctx.talk?.concern && (
+                    <span className="shrink-0 inline-flex">
+                      <SajuConcernIcon concern={ctx.talk.concern} size={18} at={now} />
+                    </span>
+                  )}
+                  <span className="text-12 font-bold text-white/85 tracking-wide shrink-0">{headLabel}</span>
+                  {!concernExpanded && (
+                    <span className="text-12 text-white/60 truncate flex-1 min-w-0 ml-1">· {ctx.question}</span>
+                  )}
+                  <span className={`text-white/60 shrink-0 transition-transform ml-auto ${concernExpanded ? "rotate-180" : ""}`}>
+                    <Icon name="chev_d" size={14} />
+                  </span>
+                </div>
+                {concernExpanded && (
+                  <p className="text-13 text-white/85 leading-relaxed whitespace-pre-wrap break-words mt-2">{ctx.question}</p>
+                )}
               </button>
-            </div>
-          )}
-          {isStreaming && (
-            <ChatBubble
-              role="assistant"
-              content={streamingText}
-              isFirstInTurn={
-                messages.length === 0 ||
-                messages[messages.length - 1].role !== "assistant"
-              }
-              streaming
-            />
-          )}
-          {error && (
-            <p className="text-12 text-red-500 text-center mt-2">{error}</p>
-          )}
+            }
+          >
+            {partnerSaju ? (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <p className="text-11 font-bold text-white/70 text-center mb-2">나</p>
+                  <SajuBoard saju={ctx.saju} compact blankUnknownHour onNight />
+                </div>
+                <div>
+                  <p className="text-11 font-bold text-white/70 text-center mb-2">{ctx.talk?.partnerName ?? "그 사람"}</p>
+                  <SajuBoard saju={partnerSaju} compact blankUnknownHour onNight />
+                </div>
+              </div>
+            ) : (
+              <SajuBoard saju={ctx.saju} compact blankUnknownHour={!!ctx.talk} onNight />
+            )}
+          </NightPanel>
+
+          {/* 대화 영역 */}
+          <div className="mt-5 flex flex-col">
+            {messages.map((m, i) => {
+              // 첫 손님 말(고민)은 위 밤 판 머리줄에 있으니 말풍선을 생략한다(타로 대화와 같다)
+              if (m.role === "user" && i === 0) return null;
+              const attachedProducts = m.role === "assistant"
+                ? (Object.entries(recoAttach) as [RecoProduct, number][])
+                    .filter(([, idx]) => idx === i)
+                    .map(([p]) => p)
+                    // 그리는 것만(옛 사주엔 연장 칩만, 사주톡은 시기 더 짚기 칩도) — 구분선은 보일 카드가 있을 때만
+                    .filter(
+                      (p) =>
+                        !INCHAT_ONLY_PRODUCTS.includes(p) ||
+                        p === "extend" ||
+                        (p === "saju:timing" && !!ctx.talk?.canBuyTiming && !isEnded),
+                    )
+                : [];
+              const turnFirst = isFirstAssistantInGroup(i);
+              return (
+                <div key={i}>
+                  {ctx.talk && m.role === "assistant" && !m.ephemeral ? (
+                    renderTalkBubbles(m.content, ctx.talk, turnFirst)
+                  ) : (
+                    <ChatBubble role={m.role} content={m.content} showAvatar={turnFirst} showName={turnFirst} />
+                  )}
+                  {attachedProducts.length > 0 && <OfferDivider />}
+                  {attachedProducts.map((product) => {
+                    if (INCHAT_ONLY_PRODUCTS.includes(product)) {
+                      if (product === "extend") {
+                        return (
+                          <ExtendChip
+                            key={product}
+                            state={extendState}
+                            onTap={() => void handleExtendTap()}
+                          />
+                        );
+                      }
+                      if (product === "saju:timing") {
+                        return (
+                          <TimingChip
+                            key={product}
+                            done={timingDone}
+                            depth={ctx.talk!.depth}
+                            disabled={isStreaming || timingBusy}
+                            onTap={handleTimingTap}
+                          />
+                        );
+                      }
+                      return null;
+                    }
+                    return (
+                      <RecoInlineCard
+                        key={product}
+                        product={product}
+                        onTap={() => {
+                          setRecoModalProduct(product);
+                          setRecoModalOpen(true);
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              );
+            })}
+            {/* W3 출구 칩 — 출구 nudge 멘트 바로 아래 */}
+            {exitOffer && !isStreaming && !isEnded && (
+              <div className="flex justify-start pl-10 mt-1 mb-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // 발사 후 망각 — 실패해도 아래 종료 흐름을 막지 않는다
+                    trackUiEvent("exit_chip_clicked", {
+                      readingId: ctx.readingId,
+                      meta: { surface: "saju", turns: countUserTurns(messages) },
+                    });
+                    handleFinish(FINISH_PHRASE_EXIT);
+                  }}
+                  className="px-4 py-2 rounded-full bg-gold text-night font-bold text-13 shadow-float animate-fade-in"
+                >
+                  결과 카드 보기
+                </button>
+              </div>
+            )}
+            {isStreaming &&
+              (ctx.talk ? (
+                renderTalkBubbles(
+                  streamingText,
+                  ctx.talk,
+                  messages.length === 0 || messages[messages.length - 1].role !== "assistant",
+                  true,
+                )
+              ) : (
+                <ChatBubble
+                  role="assistant"
+                  content={streamingText}
+                  showAvatar={messages.length === 0 || messages[messages.length - 1].role !== "assistant"}
+                  showName={messages.length === 0 || messages[messages.length - 1].role !== "assistant"}
+                  streaming
+                />
+              ))}
+            {error && (
+              <p className="text-12 text-red-500 text-center mt-2">{error}</p>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* 하단 입력창 또는 종료 CTA */}
-      <div className="border-t border-lilac-mid/30 bg-cream">
+      {/* 하단 입력창 또는 종료 CTA — 타로 대화와 같은 짜임 */}
+      <div className="shrink-0 border-t border-lilac-mid/30 bg-white">
         <div className="max-w-md mx-auto px-5 py-3">
           {isEnded ? (
             <div className="flex flex-col gap-2">
-              <p className="text-12 text-text-light text-center">
+              <p className="text-12 text-text-light text-center pb-2.5">
                 별콩이의 풀이가 마무리됐어
               </p>
               <Link
@@ -668,33 +926,67 @@ function ReadingInner() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
+              <div className="flex">
+                <textarea
+                  ref={inputRef}
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder={
-                    isStreaming ? "별콩이가 답하는 중…" : "별콩이에게 더 물어보기"
-                  }
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    const el = e.target;
+                    el.style.height = "auto";
+                    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+                  }}
+                  onCompositionStart={() => {
+                    composingRef.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    composingRef.current = false;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !composingRef.current) {
+                      e.preventDefault();
+                      handleSubmit(e);
+                    }
+                  }}
+                  rows={1}
+                  placeholder={isStreaming ? "별콩이가 답하는 중…" : "별콩이에게 더 물어보기"}
                   disabled={isStreaming}
-                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-cream-warm border border-lilac-mid/40 text-eye-purple text-14 placeholder:text-text-faint disabled:opacity-60"
+                  maxLength={500}
+                  // 16px — 아이폰은 이보다 작은 입력칸을 누르면 화면을 저절로 확대한다
+                  className="flex-1 min-w-0 px-1 py-1 bg-transparent text-eye-purple text-16 leading-[22px] placeholder:text-text-faint disabled:opacity-60 resize-none scrollbar-hide focus:outline-none"
+                  style={{ minHeight: "44px", maxHeight: "120px" }}
                 />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // 발사 후 망각 — 실패해도 마무리를 막지 않는다
+                    trackUiEvent("finish_link_clicked", {
+                      readingId: ctx.readingId,
+                      meta: { surface: "saju", turns: countUserTurns(messages) },
+                    });
+                    handleFinish();
+                  }}
+                  disabled={finishDisabled}
+                  className="inline-flex items-center gap-1 h-8 text-text-light font-bold text-12 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Icon name="sparkle" size={13} className="text-gold" />
+                  대화 마무리하고 결과 보기
+                  <Icon name="chev_r" size={14} />
+                </button>
                 <button
                   type="submit"
                   disabled={isStreaming || !input.trim()}
-                  className="btn btn-primary btn-md disabled:cursor-not-allowed"
+                  className="shrink-0 h-8 px-4 rounded-lg bg-accent text-white font-bold text-13 transition active:scale-[0.96] disabled:active:scale-100 disabled:cursor-not-allowed"
                 >
                   전송
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => handleFinish()}
-                disabled={isStreaming}
-                className="w-full py-2.5 rounded-xl bg-gold text-night font-bold text-13 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                이 풀이로 결과 카드 받기
-              </button>
+              {/* 글자 수는 끝(500)에 가까워질 때만 */}
+              {input.length >= 400 && (
+                <p className="text-11 text-text-light text-right pr-3 -mt-1 tabular-nums">{input.length}/500</p>
+              )}
             </form>
           )}
         </div>
@@ -708,14 +1000,35 @@ function ReadingInner() {
         onConfirm={handleRecoConfirm}
       />
 
+      {/* 사주톡 시기 더 짚기 — 별 확인창 */}
+      {timingConfirmOpen && (
+        <StarConfirmModal
+          cost={CLARIFIER_COST}
+          balance={timingBalance}
+          loading={timingBalance === null}
+          busy={timingBusy}
+          title="시기 더 짚기"
+          subtitle={`${timingCopy(ctx?.talk?.depth ?? "light").buy}. 대화당 한 번만 살 수 있어.`}
+          confirmLabel={timingBusy ? "짚는 중…" : "시기 더 짚기"}
+          surface={RECHARGE_SOURCE.inchat}
+          onConfirm={() => void handleTimingConfirm()}
+          onCharge={() => {
+            setTimingConfirmOpen(false);
+            setRechargeFor("timing");
+            setRechargeSheetOpen(true);
+          }}
+          onClose={() => setTimingConfirmOpen(false)}
+        />
+      )}
+
       {/* 충전 시트 */}
       {ctx && (
         <RechargeSheet
           open={rechargeSheetOpen}
           source={RECHARGE_SOURCE.inchat}
           returnTo={`/saju/reading?id=${ctx.readingId}`}
-          need={EXTEND_COST}
-          pendingUpsell={{ readingId: ctx.readingId, type: "extend" }}
+          need={rechargePlan(rechargeFor, ctx.readingId).need}
+          pendingUpsell={rechargePlan(rechargeFor, ctx.readingId).pendingUpsell}
           onClose={() => setRechargeSheetOpen(false)}
         />
       )}

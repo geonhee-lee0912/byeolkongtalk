@@ -1,6 +1,8 @@
 // 홈 히어로 캐러셀 카드 인벤토리 + 관객별 노출 정책 (순수 로직 · 테스트 대상).
 // React·이미지 의존 없음 — HeroCarousel.tsx 가 이걸 소비한다.
 
+import { kstYearMonth, latestOnSaleYear } from "@/lib/fortune/yearly";
+
 export type Audience = "anon" | "new" | "returning";
 
 export type Card = {
@@ -30,8 +32,28 @@ export function resolveAudience(loggedIn: boolean, hasReadings: boolean | null):
   return hasReadings ? "returning" : "new";
 }
 
-// 관객별 노출 카드. null(로딩 중)이면 전체를 보여준다(기존 동작 유지 — 판정 전 깜빡임 최소화).
-export function visibleCards(audience: Audience | null): Card[] {
-  if (audience === null) return CARDS;
-  return CARDS.filter((c) => c.audiences.includes(audience));
+// 12·1월(KST)에만 맨 앞에 서는 2027 사주 장 — 모든 관객. 연도 판이 바뀌는 때와 같은 달(lib/fortune/yearly).
+// 그림(saju_2027)·글이 2027년 판이라 최신 판이 2027년일 때만(2026-12 · 2027-01). 다음 해 판은 그림을 새로 만들 때 넣는다
+export function seasonalCards(now: Date): Card[] {
+  const { month } = kstYearMonth(now);
+  if (month !== 12 && month !== 1) return [];
+  if (latestOnSaleYear(now) !== 2027) return [];
+  return [
+    {
+      id: "year_saju",
+      img: "/fortune/card/saju_2027.webp",
+      title: "2027년, 나 어떻게 될까",
+      desc: "사주로 미리 보는 내 한 해",
+      cta: "미리 보기",
+      href: "/fortune?chip=year",
+      audiences: ["anon", "new", "returning"],
+    },
+  ];
+}
+
+// 관객별 노출 카드. null(로딩 중)이면 전체를 보여준다(기존 동작 유지 — 판정 전 깜빡임 최소화). 계절 장은 맨 앞.
+export function visibleCards(audience: Audience | null, now: Date | null): Card[] {
+  const base = audience === null ? CARDS : CARDS.filter((c) => c.audiences.includes(audience));
+  // now 가 null 이면(마운트 전) 계절 장 없이 — 빌드한 날과 방문한 날이 달라도 서버 HTML 과 첫 렌더가 같다
+  return [...(now ? seasonalCards(now) : []), ...base];
 }

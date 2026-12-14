@@ -22,7 +22,7 @@ BG = "0xF7F3EE"
 PURPLE = (90, 62, 140, 255)
 CREAM = (255, 248, 238, 238)
 # 릴스·쇼츠 화면 위아래 버튼에 가리지 않는 자리
-CAPTION_Y = {"top": "220", "middle": "(H-h)/2", "bottom": "H-h-380"}
+CAPTION_Y = {"top": "220", "middle": "(H-h)/2", "bottom": "H-h-380", "low": "H-h-300"}
 MOTIONS = {"zoom-in", "zoom-out", "pan-left", "pan-right", "none"}
 
 
@@ -59,7 +59,7 @@ def unsupported_chars(text: str) -> list[str]:
 
 
 def _scene_files(s: dict) -> list[str]:
-    return [s[k] for k in ("image", "video", "back", "front") if k in s]
+    return [s[k] for k in ("image", "video", "back", "front", "bg") if k in s]
 
 
 def validate(script: dict, base_dir: Path) -> list[str]:
@@ -85,7 +85,7 @@ def validate(script: dict, base_dir: Path) -> list[str]:
             if not (0 <= c.get("from", -1) < c.get("to", -1) <= dur):
                 errs.append(f"{cw}: 0 ≤ from < to ≤ dur 여야 해")
             if c.get("pos") not in CAPTION_Y:
-                errs.append(f"{cw}: pos 는 top·middle·bottom 중 하나")
+                errs.append(f"{cw}: pos 는 {'·'.join(CAPTION_Y)} 중 하나")
             text = c.get("text", "")
             bad = unsupported_chars(text)
             if bad:
@@ -93,6 +93,9 @@ def validate(script: dict, base_dir: Path) -> list[str]:
             hit = [p for p in banned_phrases() if p in text]
             if hit:
                 errs.append(f"{cw}: 금지 표현 {', '.join(hit)}")
+    music = script.get("music")
+    if music and not (base_dir / music.get("file", "")).is_file():
+        errs.append(f"music: 파일 없음 {music.get('file')}")
     for k, sfx in enumerate(script.get("sfx") or []):
         if not (base_dir / sfx["file"]).is_file():
             errs.append(f"sfx[{k}]: 파일 없음 {sfx['file']}")
@@ -137,20 +140,49 @@ def _cover_img(path: Path) -> Image.Image:
     return im.crop((x, y, x + W, y + H))
 
 
-def render_flip_frames(back: Path, front: Path, frames: int, workdir: Path, i: int) -> list[Path]:
-    """카드 뒤집기 — 앞 절반은 뒷면이 cos 로 좁아지고, 뒤 절반은 앞면이 넓어진다."""
+CARD_W = 620  # 배경 위 카드 너비 — 아래 자막(bottom)과 안 겹치는 크기
+CARD_CY = H // 2 - 60
+
+
+def compose_card(bg: Path, card: Path, width_scale: float = 1.0, card_w: int = CARD_W) -> Image.Image:
+    """배경 그림 위 가운데에 카드 한 장(은은한 빛). width_scale 은 뒤집기용 가로 비율(0~1)."""
+    from PIL import ImageFilter
+
+    canvas = _cover_img(bg).convert("RGBA")
+    c = Image.open(card).convert("RGBA")
+    ch = round(c.height * card_w / c.width)
+    w = max(2, round(card_w * width_scale))
+    c = c.resize((w, ch), Image.LANCZOS)
+    pad = 60
+    glow = Image.new("RGBA", (card_w + pad * 2, ch + pad * 2), (0, 0, 0, 0))
+    glow.paste(Image.new("RGBA", (w, ch), (255, 236, 200, 150)), ((card_w - w) // 2 + pad, pad))
+    glow = glow.filter(ImageFilter.GaussianBlur(26))
+    canvas.alpha_composite(glow, ((W - card_w) // 2 - pad, CARD_CY - ch // 2 - pad))
+    canvas.alpha_composite(c, ((W - w) // 2, CARD_CY - ch // 2))
+    return canvas.convert("RGB")
+
+
+def render_flip_frames(back: Path, front: Path, frames: int, workdir: Path, i: int, bg: Path | None = None) -> list[Path]:
+    """카드 뒤집기 — 앞 절반은 뒷면이 cos 로 좁아지고, 뒤 절반은 앞면이 넓어진다.
+    bg 가 있으면 배경은 그대로 두고 카드만 뒤집는다(back·front 는 카드 그림)."""
     import math
 
-    b, f = _cover_img(back), _cover_img(front)
     workdir.mkdir(parents=True, exist_ok=True)
-    bg = tuple(int(BG[2:][k:k + 2], 16) for k in (0, 2, 4))
+    b = f = None
+    if bg is None:
+        b, f = _cover_img(back), _cover_img(front)
+    color = tuple(int(BG[2:][k:k + 2], 16) for k in (0, 2, 4))
     paths = []
     for k in range(frames):
         p = k / max(1, frames - 1)
-        face, scale = (b, math.cos(math.pi * p)) if p < 0.5 else (f, -math.cos(math.pi * p))
-        w = max(2, round(W * scale))
-        canvas = Image.new("RGB", (W, H), bg)
-        canvas.paste(face.resize((w, H), Image.LANCZOS), ((W - w) // 2, 0))
+        is_back = p < 0.5
+        scale = math.cos(math.pi * p) if is_back else -math.cos(math.pi * p)
+        if bg is not None:
+            canvas = compose_card(bg, back if is_back else front, max(0.01, scale))
+        else:
+            w = max(2, round(W * scale))
+            canvas = Image.new("RGB", (W, H), color)
+            canvas.paste((b if is_back else f).resize((w, H), Image.LANCZOS), ((W - w) // 2, 0))
         out = workdir / f"flip_{i}_{k + 1:03d}.png"
         canvas.save(out)
         paths.append(out)
@@ -212,11 +244,33 @@ def build_ffmpeg_cmd(script: dict, base_dir: Path, workdir: Path, out: Path) -> 
             cur = nxt
         labels.append(f"[{cur}]")
 
-    total = sum(float(s["dur"]) for s in script["scenes"])
-    filters.append(f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,format=yuv420p[vout]")
+    durs = [float(s["dur"]) for s in script["scenes"]]
+    xf = float(script.get("xfade", 0))
+    if xf > 0 and len(labels) > 1:
+        # 장면 사이 겹쳐 넘기기 — 겹치는 만큼 전체가 짧아진다
+        cur, length = labels[0], durs[0]
+        for i in range(1, len(labels)):
+            nxt = f"[x{i}]"
+            filters.append(f"{cur}{labels[i]}xfade=transition=fade:duration={xf}:offset={length - xf:.3f}{nxt}")
+            cur, length = nxt, length + durs[i] - xf
+        total = length
+        filters.append(f"{cur}format=yuv420p[vout]")
+    else:
+        total = sum(durs)
+        filters.append(f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,format=yuv420p[vout]")
 
     k_sil = add_input("-f", "lavfi", "-t", f"{total}", "-i", "anullsrc=r=44100:cl=stereo")
     amix_in = [f"[{k_sil}:a]"]
+    music = script.get("music")
+    if music:
+        # 배경음악 — 짧으면 반복, 영상 길이에 맞춰 자르고 앞뒤를 부드럽게
+        k = add_input("-stream_loop", "-1", "-i", str(base_dir / music["file"]))
+        fi, fo = float(music.get("fade_in", 1.0)), float(music.get("fade_out", 2.0))
+        filters.append(
+            f"[{k}:a]atrim=start={float(music.get('start', 0))}:duration={total},asetpts=PTS-STARTPTS,"
+            f"volume={float(music.get('volume', 0.35))},afade=t=in:d={fi},afade=t=out:st={max(0.0, total - fo):.3f}:d={fo}[bgm]"
+        )
+        amix_in.append("[bgm]")
     for m, sfx in enumerate(script.get("sfx") or []):
         k = add_input("-i", str(base_dir / sfx["file"]))
         ms = int(float(sfx["at"]) * 1000)
@@ -248,7 +302,8 @@ def main(script_path: str, out_path: str) -> int:
     fps = int(script.get("fps", 30))
     for i, s in enumerate(script["scenes"]):
         if s["type"] == "flip":
-            render_flip_frames(base / s["back"], base / s["front"], max(1, round(float(s["dur"]) * fps)), workdir, i)
+            render_flip_frames(base / s["back"], base / s["front"], max(1, round(float(s["dur"]) * fps)), workdir, i,
+                               base / s["bg"] if s.get("bg") else None)
         for j, c in enumerate(s.get("captions") or []):
             render_caption_png(c["text"], int(c.get("size", 64)), caption_path(workdir, i, j))
     subprocess.run(build_ffmpeg_cmd(script, base, workdir, out), check=True)

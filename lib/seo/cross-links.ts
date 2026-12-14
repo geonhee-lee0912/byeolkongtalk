@@ -1,18 +1,18 @@
 // 고민 글·카드 글 → 사주 상품·무료 카드 연결.
-// 짝은 새로 정하지 않는다 — 결과 화면 크로스셀 규칙(SAJU_BY_CATEGORY·RELATED_SAJU)에서 그대로 끌어온다.
-// 표를 두 벌로 두면 한쪽만 고쳐져 갈라진다.
+// 짝은 결과 화면 크로스셀 규칙(SAJU_BY_CATEGORY·RELATED_SAJU)에서 끌어온다. 다만 연애 방은 그 표가 한 덩어리라
+// 방마다 다른 짝을 rooms.ts ROOM_FORTUNE 에 따로 적는다(운영자 12-06, 가이드에만).
 import { RELATED_SAJU, SAJU_BY_CATEGORY } from "../../components/upsell/cross-cards.ts";
 import { currentFortuneConfig, type FortuneType } from "../fortune/types.ts";
 import { EMOTION_TO_CATEGORY } from "../tarot/spreads.ts";
 import { indexableFortunePaths } from "./indexable.ts";
 import type { RelatedLink } from "./related.ts";
-import { EXTRA_ROOMS } from "./rooms.ts";
+import { EXTRA_ROOMS, ROOM_FORTUNE } from "./rooms.ts";
 import { SLUG_TO_TAG } from "./tags.ts";
 
 function pairFor(tagSlug: string): FortuneType[] {
-  // 상담 태그가 없는 방(금전운)은 방에 적어 둔 사주 짝을 쓴다
-  const extra = EXTRA_ROOMS[tagSlug]?.fortune;
-  if (extra) return extra.filter((t) => indexableFortunePaths().includes(currentFortuneConfig(t).href));
+  // 방에 적어 둔 사주 짝이 먼저 — 연애 방·털어놓기(ROOM_FORTUNE), 상담 태그가 없는 방(금전운)
+  const own = ROOM_FORTUNE[tagSlug] ?? EXTRA_ROOMS[tagSlug]?.fortune;
+  if (own) return own.filter((t) => indexableFortunePaths().includes(currentFortuneConfig(t).href));
   const primary = SAJU_BY_CATEGORY[EMOTION_TO_CATEGORY[SLUG_TO_TAG[tagSlug]]];
   const second = RELATED_SAJU[primary]?.[0];
   return [primary, ...(second ? [second] : [])].filter((t) =>

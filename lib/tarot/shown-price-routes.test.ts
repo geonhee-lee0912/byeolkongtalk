@@ -27,6 +27,8 @@ type RegisterHooks = (hooks: {
 const registerHooks = (nodeModule as unknown as { registerHooks?: RegisterHooks }).registerHooks;
 
 const FAKES_URL = new URL("./clarifier-race.fakes.ts", import.meta.url).href;
+// 동의 게이트는 이 테스트의 관심사가 아니다 — 통과 스텁으로 바꾼다(게이트는 lib/consent/require.test.ts 가 본다)
+const CONSENT_STUB_URL = new URL("../consent/require.passthrough.ts", import.meta.url).href;
 /** 어떤 지정자로 들어오든(@/lib/… · 상대 경로) 해석 결과가 이 파일들이면 가짜로 바꾼다 */
 const FAKED = ["/lib/supabase.ts", "/lib/session.ts", "/lib/stars.ts", "/lib/logger.ts"];
 
@@ -38,6 +40,7 @@ function load(): Promise<Loaded> {
     registerHooks!({
       resolve(specifier, context, nextResolve) {
         const r = nextResolve(specifier, context);
+        if (r.url.endsWith("/lib/consent/require.ts")) return { ...r, url: CONSENT_STUB_URL };
         return FAKED.some((suffix) => r.url.endsWith(suffix)) ? { ...r, url: FAKES_URL } : r;
       },
     });

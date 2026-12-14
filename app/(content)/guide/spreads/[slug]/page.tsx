@@ -5,7 +5,7 @@ import { contentMetadata } from "@/lib/seo/metadata";
 import { SPREAD_TAG, findSpreadBySlug, getAllSpreadSlugs } from "@/lib/seo/spread-slugs";
 import tagContent from "@/data/seo/tag-content.json";
 import { QUESTIONS } from "@/lib/seo/questions";
-import { nextForSpread, questionsForSpread } from "@/lib/seo/guide-links";
+import { nextForSpread, questionsForSpread, spreadCtaCopy } from "@/lib/seo/guide-links";
 import {
   SPREAD_INFO,
   getPositionLabels,
@@ -70,6 +70,7 @@ export default async function SpreadPage({
   // 검색 손님이 실제로 들어오는 곳 — 상담 버튼 하나로 끝나지 않게 고민 글·테마·사주·무료 카드로 잇는다
   const questions = questionsForSpread(type, QUESTIONS);
   const next = nextForSpread(type, THEMES, CONTENT);
+  const cta = spreadCtaCopy(type);
 
   return (
     <article>
@@ -115,9 +116,9 @@ export default async function SpreadPage({
 
       <GuideCta
         tag={SPREAD_TAG[type]}
-        label="이 스프레드로 상담 받기"
+        label={cta.label}
         heading="혼자 펼치기 어렵다면"
-        sub="별콩이가 이 배열로 같이 봐 줄게"
+        sub={cta.sub}
       />
 
       <GuideNext items={next} page="spread" slug={slug} />

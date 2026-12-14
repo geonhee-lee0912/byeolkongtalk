@@ -25,6 +25,7 @@ const ROUTE_LABEL: Record<string, string> = {
   "/byeolmaru": "별마루 — 이번 달 캘린더",
   "/saju": "사주 — 생년월일 입력",
   "/saju/concern": "사주 — 고민 입력",
+  "/saju/pick": "사주 — 풀이 고르기",
   "/saju/reading": "사주 — 상담 대화",
   "/saju/result": "사주 — 결과",
   "/shop": "별 충전소 (결제)",
