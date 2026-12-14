@@ -33,3 +33,10 @@ for (const [name, prompt] of places) {
     }
   });
 }
+
+// 2026-12-14 설문·대화 대조 — 타로 상담 중 생년월일을 받자 계산 없이 궁합·성향을 지어냈다(10대 손님 포함)
+test("타로 페르소나 — 생년월일 사주·궁합은 지어내지 말고 사주톡으로 안내", () => {
+  const p = buildTarotSystemMessage(ctx).staticPart;
+  assert.ok(p.includes("타로 상담엔 사주 계산이 없어"));
+  assert.ok(p.includes("사주톡"));
+});
