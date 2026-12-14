@@ -39,6 +39,9 @@ const PATTERNS: Pattern[] = [
   // (?<![가-힣]) — "혼자 살고", "헤어지자 해" 처럼 앞 어절 끝 '자' 와 붙는 오탐 차단
   { re: /(?<![가-힣])자\s*살(?!\s*(놈|자|문|로|님))/, category: "suicide", severity: 3, certainty: "high" },
   { re: /죽\s*고\s*싶/, category: "suicide", severity: 3, certainty: "high" },
+  // "죽을까 고민했어"·"죽어버릴까"·"죽으려고 한 적" — 죽을 생각을 했다는 말인데 null 이었다(12-14 설문·대화 대조, 위기 기록·종료 억제 누락).
+  // "배고파 죽을까" 같은 과장도 같은 꼴이라 medium(AI 2차 판정). "죽을까 봐"(걱정)는 뺀다
+  { re: /죽\s*(?:을\s*까|어\s*버릴\s*까)(?!\s*봐)|죽\s*으려\s*(?:고|했)/, category: "suicide", severity: 2, certainty: "medium" },
   { re: /(끝내|마감)\s*고?\s*싶/, category: "suicide", severity: 2, certainty: "medium" },
   { re: /사라\s*지\s*고\s*싶/, category: "suicide", severity: 2, certainty: "medium" },
   { re: /살\s*기\s*싫/, category: "suicide", severity: 2, certainty: "medium" },
