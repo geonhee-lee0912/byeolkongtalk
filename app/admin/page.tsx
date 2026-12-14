@@ -5,6 +5,8 @@ import { Stat, Delta } from "@/components/admin/Stat";
 import { dashboardSplits } from "@/lib/admin/platform";
 // 🔴 조회 실패를 0/빈 배열로 위장하지 않는다 — 규칙은 컴포넌트 헤더 주석 참조
 import LoadFailed from "@/components/admin/LoadFailed";
+import { CONSENT_EFFECTIVE_AT, CONSENT_VERSIONS } from "@/lib/consent/versions";
+import { consentedSignups, pct } from "@/lib/admin/consent-status";
 import { startOfTodayKstIso, kstDate, daysAgoKstIso } from "@/lib/admin-time";
 import {
   fillTrafficAxis,
@@ -114,6 +116,16 @@ async function loadStats() {
       started7: sp.get("sub_started", "last7"), expired7: sp.get("sub_expired", "last7"), active: sp.get("sub_active", "now"),
     },
   };
+  // 신규 가입 옆 '동의 완료' — 가입 칸은 로그인 때 생긴 계정 수라 동의 화면에서 나간 사람도 든다(운영자 12-14).
+  // 동의 완료 = 필수 3개 모두 지금 버전 동의(회원 목록 '동의 현황'과 같은 함수·정의). 숫자는 DB 안에서 센다.
+  // 어드민 계정은 가입 칸처럼 함수 안에서 뺀다(p_exclude).
+  const [cToday, cAll] = await Promise.all([
+    supa.rpc("admin_consent_summary", { p_cutoff: today, p_versions: CONSENT_VERSIONS, p_exclude }),
+    supa.rpc("admin_consent_summary", { p_cutoff: CONSENT_EFFECTIVE_AT.toISOString(), p_versions: CONSENT_VERSIONS, p_exclude }),
+  ]);
+  const consentFailed = Boolean(cToday.error || cAll.error);
+  const consented = consentFailed ? null : consentedSignups(cToday.data as unknown[] | null, cAll.data as unknown[] | null);
+
   // BIGINT 는 PostgREST 를 지나며 문자열로 온다 → Number() 필수
   // 🔴 `?? 0` 은 "쿼리 실패"와 "진짜 0원"을 구분 불가능하게 만든다 — 실패 여부를 따로 들고
   //    올라가 화면이 0 대신 경고를 그리게 한다. 실패 판정은 /api/admin/traffic 과 같은 방식(.error).
@@ -179,8 +191,9 @@ async function loadStats() {
     all: { newUsers: au.count ?? 0, readings: ar.count ?? 0, revenueWon: revenue.all },
     alerts: { unresolvedErrors: errs.count ?? 0, unreviewedSensitive: sens.count ?? 0 },
     split,
+    consented,
     // 실패한 RPC 블록. 화면이 0 대신 "—" + 경고 한 줄을 그리는 데 쓴다.
-    failed: { revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error), platform: platFailed },
+    failed: { revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error), platform: platFailed, consent: consentFailed },
   };
 }
 
@@ -338,8 +351,14 @@ export default async function AdminDashboard() {
             ⚠️ 탈퇴는 2층 `탈퇴 ▾` 로 내려갔다(Task 8) — 오늘/어제·누적·가입대비가 거기 다 있다. */}
         {s.failed.readings && <LoadFailed className="mb-3" block="종목별 리딩(readings · byeolmaru_*)" />}
         {s.failed.platform && <LoadFailed className="mb-3" block="웹/앱 나누기(admin_dashboard_platform)" />}
+        {s.failed.consent && <LoadFailed className="mb-3" block="동의 완료(admin_consent_summary)" />}
         <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
-          <Stat label="신규 가입" value={s.today.newUsers} split={s.split?.signups.today}>
+          <Stat
+            label="신규 가입"
+            value={s.today.newUsers}
+            split={s.split?.signups.today}
+            sub={`동의 완료 ${s.consented ? `${s.consented.today.toLocaleString()} (${pct(s.consented.today, s.today.newUsers)})` : "—"}`}
+          >
             <Delta today={s.today.newUsers} yesterday={s.yesterday.newUsers} />
           </Stat>
           {/* 고민 상담 = 타로 · 사주 두 칸(운영자 12-14 B안 — 옛 '타로톡' 한 칸) */}
@@ -578,7 +597,12 @@ export default async function AdminDashboard() {
             CASCADE 라 그 유저의 결제·리딩·유입기록이 함께 사라진다. 어제보다 누적이 작아져도
             버그가 아니다. 그 규모는 2층 `탈퇴 ▾` 가 보여준다. */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Stat label="신규 가입" value={s.all.newUsers} split={s.split?.signups.all}>
+          <Stat
+            label="신규 가입"
+            value={s.all.newUsers}
+            split={s.split?.signups.all}
+            sub={`동의 완료 ${s.consented ? s.consented.all.toLocaleString() : "—"} · 시행 ${CONSENT_EFFECTIVE_AT.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 뒤 동의한 수`}
+          >
             <Delta today={s.all.newUsers} yesterday={s.all.newUsers - s.today.newUsers} label="어제까지" />
           </Stat>
           <Stat label="리딩" value={s.all.readings} split={s.split?.readingsAll}>

@@ -33,6 +33,20 @@ export function itemStatus(rec: ConsentRecord | undefined, item: ConsentItem): I
   return { kind: "old", label: `옛 약관 동의(${rec.version})` };
 }
 
+// 필수 3개 모두 지금 버전 동의 = 상담을 쓸 수 있는 회원(admin_consent_summary 의 all_granted 와 같은 정의).
+export function allGranted(rows: ConsentRecord[]): boolean {
+  const latest = latestByItem(rows);
+  return REQUIRED_ITEMS.every((item) => itemStatus(latest.get(item), item).kind === "granted");
+}
+
+// 대시보드 '신규 가입' 옆 동의 완료 수. 어드민 계정은 함수 안에서 이미 뺐다(p_exclude — 가입 칸과 같은 기준).
+// todayRows = admin_consent_summary(p_cutoff = 오늘 0시) → 신규 줄 = 오늘 가입. allRows = 시행 시각 기준 → 기존+신규 = 누적.
+export function consentedSignups(todayRows: unknown[] | null, allRows: unknown[] | null): { today: number; all: number } {
+  const t = normalizeSummary(todayRows);
+  const a = normalizeSummary(allRows);
+  return { today: t.new.all_granted, all: a.existing.all_granted + a.new.all_granted };
+}
+
 const SCREEN_LABEL: Record<string, string> = { consent_gate: "동의 화면", mypage: "동의 관리" };
 export const screenLabel = (s: string) => SCREEN_LABEL[s] ?? s;
 
