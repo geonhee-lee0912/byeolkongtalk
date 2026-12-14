@@ -21,6 +21,8 @@ test("코어 §위기 — 되풀이 금지(규칙 7)가 있고, 종료 금지·�
   const p = buildTarotSystemMessage(ctx).staticPart;
   assert.ok(p.includes("7. **같은 안내를 매 턴 되풀이하지 마**"));
   assert.ok(p.includes("번호는 그 답을 받는 턴에 한 줄로 한 번만"));
+  assert.ok(p.includes("아직 답이 없거나 새 위기 신호가 있으면 번호를 다시 분명히"), "답 없는 위기의 마무리 턴엔 번호를 준다");
+  assert.ok(!p.includes("마무리 턴엔 번호를 다시 쓰지 말고"), "부딪히던 옛 끝 문장은 없다");
   assert.ok(p.includes("[END] 절대 금지"), "종료 금지는 그대로");
   assert.ok(p.includes("자살예방상담전화 109"), "첫 안내 문구는 그대로");
 });
