@@ -21,3 +21,9 @@ test("시기 답 폭 규칙이 프롬프트에 실린다 — 넓히지도, 날�
   assert.ok(tarot.includes("특정 날짜·요일을 찍지도 마"));
   assert.ok(tarot.includes("세션 정보에 오늘 날짜가 있으면 그 날을 기준으로 세"));
 });
+
+test("무거운 쪽 답도 결론은 또렷하게 — 완곡함은 말투로만, 출구는 그대로", () => {
+  assert.ok(tarot.includes("완곡함은 말투로만 — 결론은 흐리지 마"));
+  assert.ok(tarot.includes("결론 자리에 \"가능성은 남아 있어\""));
+  assert.ok(tarot.includes("불안을 자극하는 협박은 어떤 경우에도 금지"), "협박 금지는 그대로");
+});
