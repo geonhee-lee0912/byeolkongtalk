@@ -109,3 +109,13 @@ test("admin_consent_summary: 읽기 함수·service_role 만 실행·항목별 �
   assert.match(f, /grant execute on function public\.admin_consent_summary\(timestamptz, jsonb\) to service_role/);
   assert.doesNotMatch(f, /\b(insert|update|delete)\b/i);
 });
+
+test("admin_consent_summary 어드민 빼기: 옛 2인자 지우고 기본값 있는 3인자·service_role 만", () => {
+  const f = read("20261214020000_admin_consent_summary_exclude.sql");
+  assert.match(f, /drop function if exists public\.admin_consent_summary\(timestamptz, jsonb\);/);
+  assert.match(f, /public\.admin_consent_summary\(p_cutoff timestamptz, p_versions jsonb, p_exclude uuid\[\] default '\{\}'\)/);
+  assert.match(f, /where u\.id <> all\(p_exclude\)/);
+  assert.match(f, /language sql stable security definer set search_path = public/);
+  assert.match(f, /revoke execute on function public\.admin_consent_summary\(timestamptz, jsonb, uuid\[\]\) from public, anon, authenticated/);
+  assert.match(f, /grant execute on function public\.admin_consent_summary\(timestamptz, jsonb, uuid\[\]\) to service_role/);
+});
