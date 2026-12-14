@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
       {
         db,
         enabled: cleanupFlag === "1",
-        withdrawUser: (userId) => withdrawUser(userId, withdrawDeps, { route: ROUTE }),
+        withdrawUser: (userId) => withdrawUser(userId, withdrawDeps, { route: ROUTE, source: "consent_cleanup" }),
         deleteConversations,
         hasPaymentHistory,
         clock: Date.now,

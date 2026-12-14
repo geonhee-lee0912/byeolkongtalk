@@ -93,11 +93,18 @@ const appleRow = (patch: Record<string, unknown> = {}) => ({
 async function withdraw(
   setup: (s: typeof Fakes.state) => void = () => {},
   headers: Record<string, string> = { origin: BASE },
+  body?: unknown,
 ) {
   const { POST, fakes } = await load();
   fakes.reset();
   setup(fakes.state);
-  const res = await POST(new NextRequest(`${BASE}/api/auth/withdraw`, { method: "POST", headers }));
+  const res = await POST(
+    new NextRequest(`${BASE}/api/auth/withdraw`, {
+      method: "POST",
+      headers: body === undefined ? headers : { ...headers, "content-type": "application/json" },
+      body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
   return { status: res.status, body: (await res.json()) as Record<string, unknown>, s: fakes.state, USER_ID: fakes.USER_ID };
 }
 
@@ -138,7 +145,7 @@ test("카카오 회원 — 수단 조회 → unlink → 유입 스냅샷 → 탈
     { table: "user_identities", filters: [["user_id", USER_ID]] },
     { table: "user_acquisition", filters: [["user_id", USER_ID]] },
   ]);
-  assert.deepEqual(s.inserts, [{ table: "account_withdrawals", row: { kakao_id_hash: kakaoLedgerHash(KAKAO_ID), ...ACQ } }]);
+  assert.deepEqual(s.inserts, [{ table: "account_withdrawals", row: { kakao_id_hash: kakaoLedgerHash(KAKAO_ID), ...ACQ, source: "mypage" } }]);
   // 지우는 건 전부 이 회원 것
   assert.deepEqual(s.deletes, [
     { table: "users", filters: [["id", USER_ID]] },
@@ -227,7 +234,7 @@ test("애플 회원 — 저장된 토큰을 풀어 그 토큰을 발급한 clien
     "clearAllCookies",
   ]);
   assert.deepEqual(s.appleRevokes, [{ refreshToken: APPLE_REFRESH, clientId: APPLE_CLIENT }]); // 암호문이 아니라 푼 토큰
-  assert.deepEqual(s.inserts, [{ table: "account_withdrawals", row: { kakao_id_hash: appleLedgerHash(APPLE_SUB), ...ACQ } }]);
+  assert.deepEqual(s.inserts, [{ table: "account_withdrawals", row: { kakao_id_hash: appleLedgerHash(APPLE_SUB), ...ACQ, source: "mypage" } }]);
   assert.deepEqual(s.logs, []);
 });
 
@@ -409,4 +416,21 @@ test("세션 없음 → 401, DB·외부 호출 0", async () => {
   assert.equal(status, 401);
   assert.deepEqual(body, { error: "Login required" });
   assert.deepEqual(s.calls, ["getSession"]);
+});
+
+test("어디서 탈퇴: 동의 화면 가입 취소는 consent_gate, 본문 없음·모르는 값·깨진 본문은 mypage", async () => {
+  const cases: [unknown, string][] = [
+    [{ from: "consent_gate" }, "consent_gate"],
+    [undefined, "mypage"],
+    [{ from: "consent_cleanup" }, "mypage"], // 크론 몫은 요청으로 못 쓴다
+    ["{깨진", "mypage"],
+  ];
+  for (const [body, want] of cases) {
+    const { status, s } = await withdraw((st) => {
+      st.identities = [kakaoRow()];
+      st.acquisition = ACQ;
+    }, { origin: BASE }, body);
+    assert.equal(status, 200, String(want));
+    assert.equal(s.inserts[0].row.source, want, JSON.stringify(body));
+  }
 });

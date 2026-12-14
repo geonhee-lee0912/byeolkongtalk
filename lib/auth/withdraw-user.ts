@@ -21,14 +21,20 @@ export type WithdrawDeps = {
   unlinkKakao: typeof unlinkKakao;
   revokeAppleToken: typeof revokeAppleToken;
 };
+/** 탈퇴 원장 source — 어디서 탈퇴했는지(어드민이 '동의 화면 가입 취소'를 따로 센다). DB check 와 같은 세 값. */
+export type WithdrawSource = "mypage" | "consent_gate" | "consent_cleanup";
 export type WithdrawResult = { ok: true } | { ok: false; status: number; error: string };
 
 export function defaultWithdrawDeps(): WithdrawDeps {
   return { supabase: getServiceSupabase(), unlinkKakao, revokeAppleToken };
 }
 
-/** ctx.route — 로그에 남는 호출 지점 이름(라우트는 "/api/auth/withdraw", 크론은 자기 이름) */
-export async function withdrawUser(userId: string, deps: WithdrawDeps, ctx: { route: string }): Promise<WithdrawResult> {
+/** ctx.route — 로그에 남는 호출 지점 이름(라우트는 "/api/auth/withdraw", 크론은 자기 이름) · ctx.source — 탈퇴 원장에 남는 탈퇴 경로 */
+export async function withdrawUser(
+  userId: string,
+  deps: WithdrawDeps,
+  ctx: { route: string; source: WithdrawSource },
+): Promise<WithdrawResult> {
   const { supabase, unlinkKakao, revokeAppleToken } = deps;
 
   // 로그인 수단 조회 — 실패하면 멈춘다(연결을 못 끊은 채 지우면 좀비 OAuth 가 남는다)
@@ -133,7 +139,7 @@ export async function withdrawUser(userId: string, deps: WithdrawDeps, ctx: { ro
       .maybeSingle();
     const { error: wErr, status: wStatus } = await supabase
       .from("account_withdrawals")
-      .insert({ kakao_id_hash: hash, ...(acq ?? {}) });
+      .insert({ kakao_id_hash: hash, ...(acq ?? {}), source: ctx.source });
     if (wErr) {
       await logError(dbFailure("withdrawal ledger insert", wErr, wStatus), {
         route: ctx.route,
