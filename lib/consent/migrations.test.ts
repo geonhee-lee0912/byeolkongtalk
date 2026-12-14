@@ -119,3 +119,10 @@ test("admin_consent_summary 어드민 빼기: 옛 2인자 지우고 기본값 �
   assert.match(f, /revoke execute on function public\.admin_consent_summary\(timestamptz, jsonb, uuid\[\]\) from public, anon, authenticated/);
   assert.match(f, /grant execute on function public\.admin_consent_summary\(timestamptz, jsonb, uuid\[\]\) to service_role/);
 });
+
+test("account_withdrawals.source: 비워도 되는 칸·값 세 가지만", () => {
+  const f = read("20261214030000_account_withdrawals_source.sql");
+  assert.match(f, /alter table account_withdrawals\s+add column if not exists source text/);
+  assert.match(f, /check \(source is null or source in \('mypage', 'consent_gate', 'consent_cleanup'\)\)/);
+  assert.doesNotMatch(f, /not null/i);
+});
