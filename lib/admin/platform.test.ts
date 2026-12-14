@@ -129,5 +129,5 @@ test("appInstallClicks — 문자열 BIGINT·빈 행", () => {
 
 test("appInstallSlotLine — 자리별 한 줄", () => {
   assert.equal(appInstallSlotLine({ ios: 0, android: 0, total: 6, home: 3, tarot: 2, fortune: 1 }),
-    "앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 3명 · 타로 결과 2명 · 운세 결과 1명 · 같은 브라우저에서 여러 번 눌러도 1명");
+    "앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 3명 · 타로 결과 2명 · 운세 결과 1명 · 같은 브라우저에서 여러 번 눌러도 1명(다른 브라우저면 따로)");
 });

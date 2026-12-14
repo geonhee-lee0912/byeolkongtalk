@@ -43,7 +43,7 @@ export function appInstallClicks(row: Record<string, unknown> | undefined): AppI
 
 /** 대시보드 '앱 / 웹' 표 아래 한 줄 — 최근 7일 자리별 */
 export function appInstallSlotLine(c: AppInstallClicks): string {
-  return `앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 ${c.home}명 · 타로 결과 ${c.tarot}명 · 운세 결과 ${c.fortune}명 · 같은 브라우저에서 여러 번 눌러도 1명`;
+  return `앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 ${c.home}명 · 타로 결과 ${c.tarot}명 · 운세 결과 ${c.fortune}명 · 같은 브라우저에서 여러 번 눌러도 1명(다른 브라우저면 따로)`;
 }
 
 /** 날짜별 행을 주어진 날짜 축 순서로 — 활동이 없어 RPC 가 행을 안 준 날은 0. */

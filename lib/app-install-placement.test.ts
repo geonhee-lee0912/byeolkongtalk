@@ -35,3 +35,20 @@ test("띠·카드 둘 다 web-only 로 감싼다(앱 웹뷰에선 숨김)", () =
   const comp = read("components/common/AppInstall.tsx");
   assert.ok((comp.match(/web-only/g) ?? []).length >= 2);
 });
+
+test("띠 '앱 받기' — 누르는 중에 링크를 지우지 않는다(숨김 기록은 바로, 치우기는 다음 차례)", () => {
+  // 클릭 처리 중 <a> 가 DOM 에서 빠지면 사파리·앱 안 브라우저가 이동을 안 할 수 있다(최종 리뷰 지적)
+  const comp = read("components/common/AppInstall.tsx");
+  const i = comp.indexOf('href={storeUrl(os, "web_home")}');
+  assert.ok(i > 0);
+  const handler = comp.slice(i, comp.indexOf("</a>", i));
+  assert.match(handler, /hideStrip\(/);
+  assert.match(handler, /setTimeout\(/);
+  assert.doesNotMatch(handler, /\bclose\(\)/);
+});
+
+test("띠 펼침 애니메이션은 끝난 뒤 높이 상한을 남기지 않는다(큰 글자 폰에서 잘림 방지)", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const rule = css.slice(css.indexOf(".animate-strip-open"), css.indexOf("}", css.indexOf(".animate-strip-open")));
+  assert.match(rule, /strip-open [\d.]+s ease-out backwards/);
+});

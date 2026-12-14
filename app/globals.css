@@ -160,14 +160,15 @@ body {
   animation: fade-in 0.5s ease-out both;
 }
 
-/* 홈 '앱 받기' 띠 — 마운트 뒤에 나타나므로 아래가 툭 밀리지 않게 짧게 펼친다(components/common/AppInstall.tsx) */
+/* 홈 '앱 받기' 띠 — 마운트 뒤에 나타나므로 아래가 툭 밀리지 않게 짧게 펼친다(components/common/AppInstall.tsx).
+   backwards: 끝난 뒤엔 높이 상한이 남지 않는다 — 큰 글자 폰에서 띠 글이 잘리지 않게 */
 @keyframes strip-open {
   from { max-height: 0; opacity: 0; }
   to { max-height: 120px; opacity: 1; }
 }
 
 .animate-strip-open {
-  animation: strip-open 0.3s ease-out both;
+  animation: strip-open 0.3s ease-out backwards;
   overflow: hidden;
 }
 

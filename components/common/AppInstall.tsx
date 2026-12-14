@@ -70,7 +70,9 @@ export function AppInstallStrip() {
         href={storeUrl(os, "web_home")}
         onClick={() => {
           track("web_home", os);
-          close();
+          // 숨김 기록은 바로, 띠 치우기는 다음 차례 — 누르는 중에 <a> 가 빠지면 사파리·앱 안 브라우저가 이동을 안 할 수 있다
+          hideStrip(() => localStorage, Date.now());
+          setTimeout(() => setHidden(true), 0);
         }}
         className="btn btn-primary btn-sm flex-none"
       >
