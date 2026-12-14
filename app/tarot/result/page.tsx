@@ -31,6 +31,7 @@ import { replayMessages } from "@/lib/tarot/replay";
 import { closedResultView, type ClosedResultView } from "@/lib/consult-share-closed";
 import { CONVERSATION_DELETED_STATUS } from "@/lib/consent/client";
 import ConversationDeletedScreen from "@/components/consent/ConversationDeletedScreen";
+import { AppInstallCard } from "@/components/common/AppInstall";
 
 export default function TarotResultPage() {
   return (
@@ -312,6 +313,9 @@ function TarotResultInner() {
       {/* 공유는 닫았다 — 공유 글·공개 화면에 손님 고민과 대화 전체가 실렸다(운영자 12-11) */}
       {/* 한마디 카드가 없으면(한마디를 못 뽑은 결과) 다시 볼 날 줄은 다시보기 아래에 혼자 선다 */}
       {!closingLine && revisit(false)}
+
+      {/* 웹(폰)에서만 '앱 받기' 카드 — 닫기 없음. 이 본문은 소유자에게만 그려진다(웹 앱 받기 설계 4-3, 운영자 12-14) */}
+      <AppInstallCard slot="web_tarot_result" />
 
       {/* ② 다음 — '이 고민으로 카드 다시 뽑기'를 추천 묶음 맨 위에 같은 무게로(디자인 다듬기 /tarot/result ③ M2, 운영자 11-14).
           예전엔 재충전 블록의 보라 버튼이었다. 가격 = 가장 싼 스프레드(원카드)부터. 계측은 그때와 같은 cta:"new" */}

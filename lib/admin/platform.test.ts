@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel, trafficSplit } from "./platform.ts";
+import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel, trafficSplit, appInstallClicks, appInstallSlotLine } from "./platform.ts";
 
 test("platformCounts 문자열 숫자 변환·빈 행 0", () => {
   const c = platformCounts({ uv_app: "3", won_toss: "4900" });
@@ -119,4 +119,15 @@ test("trafficSplit — UV·PV 를 OS 까지, 새 열 없으면 0", () => {
   assert.deepEqual(trafficSplit(c, "uv"), { web: 100, app: 5, os: { ios: 3, android: 1 } });
   assert.deepEqual(trafficSplit(c, "pv"), { web: 900, app: 20, os: { ios: 12, android: 6 } });
   assert.deepEqual(trafficSplit(platformCounts({ uv_app: 2, uv_web: 9 }), "uv"), { web: 9, app: 2, os: { ios: 0, android: 0 } });
+});
+
+test("appInstallClicks — 문자열 BIGINT·빈 행", () => {
+  assert.deepEqual(appInstallClicks({ ios: "3", android: 1, total: "4", web_home: "2", web_tarot_result: 1, web_fortune_result: null }),
+    { ios: 3, android: 1, total: 4, home: 2, tarot: 1, fortune: 0 });
+  assert.deepEqual(appInstallClicks(undefined), { ios: 0, android: 0, total: 0, home: 0, tarot: 0, fortune: 0 });
+});
+
+test("appInstallSlotLine — 자리별 한 줄", () => {
+  assert.equal(appInstallSlotLine({ ios: 0, android: 0, total: 6, home: 3, tarot: 2, fortune: 1 }),
+    "앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 3명 · 타로 결과 2명 · 운세 결과 1명 · 같은 브라우저에서 여러 번 눌러도 1명(다른 브라우저면 따로)");
 });
