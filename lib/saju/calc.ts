@@ -124,6 +124,16 @@ function toParts(cycle: SixtyCycle): PillarParts {
  * 입력 날짜 → 양력 날짜. 음력은 KASI 표(lunarToSolar)로 바꾼다 — tyme4ts 의 음력(LunarHour 등)은 중국 농력이라
  * 한국과 64개월이 다르다(2012·2017 윤달 포함, specs/2026-10-02-음력-KASI-대조-findings.md). 없는 음력 날짜는 throw.
  */
+/** 양력 출생 연도 — 음력 입력도 KASI 표로 바꾼 뒤의 연도. 대운 나이(세는나이)와 같은 기준으로 '지금 몇 살 구간'을 맞출 때 쓴다. */
+export function solarBirthYear(input: SajuInput): number {
+  return toSolarDate(input).year;
+}
+
+/** 대운 표와 같은 셈의 올해 나이(세는나이) — 올해 − 양력 출생 연도 + 1. tyme4ts DecadeFortune 의 나이 셈과 같다. */
+export function daeunNowAge(input: SajuInput, kstYear: number): number {
+  return kstYear - solarBirthYear(input) + 1;
+}
+
 function toSolarDate(input: SajuInput): { year: number; month: number; day: number } {
   if (input.isLunar !== true) return input;
   const solar = lunarToSolar(input.year, input.month, input.day, input.isLeapMonth === true);
@@ -283,8 +293,8 @@ export function calcTemporalLuck(
 
 /** 대운(10년 단위) 한 기둥. */
 export interface DaeunPillar {
-  startAge: number; // 이 대운 시작 만나이
-  endAge: number; // 종료 만나이
+  startAge: number; // 이 대운 시작 나이 — 세는나이(시작 연도 − 양력 출생 연도 + 1, tyme4ts getStartAge). 만나이 아님
+  endAge: number; // 종료 나이(같은 셈)
   stem: string; // 한글 천간
   branch: string; // 한글 지지
   hanja: string; // "戊辰"

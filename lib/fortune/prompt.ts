@@ -124,7 +124,9 @@ interface FortuneInput {
   sajuB?: SajuResult;
   names?: { a: PromptName; b: PromptName }; // null = 본인
   tarotCards?: TarotDrawnForPrompt[];
-  daeun?: DaeunPillar[]; // 평생사주·인생그래프 — 대운 10년 흐름(결정론) 주입
+  daeun?: DaeunPillar[]; // 평생사주·인생그래프·결혼운 — 대운 10년 흐름(결정론) 주입
+  /** 대운 표와 같은 셈(세는나이)의 올해 나이 — 있으면 그 구간에 '← 지금 이 구간'(lib/saju/calc daeunNowAge). */
+  daeunNowAge?: number;
   /** daily 전용 — 리포트 대상 날짜(YYYY-MM-DD). 오늘이 아니면 시제 지시 줄이 붙는다. */
   reportDate?: string;
   /** daily 전용 — KST 오늘(YYYY-MM-DD). reportDate 와 짝으로만 쓴다. */
@@ -373,7 +375,7 @@ export const GENERIC_GUIDE_SPEC = {
     sections: [
       { heading: "결혼 인연의 결", spec: "어떤 결의 사람과 결혼 인연이 깊은지. 10~12문장." },
       { heading: "배우자의 결", spec: "잘 맞는 배우자상의 성향·기질. 10~12문장." },
-      { heading: "결혼 시기 흐름", spec: "결혼운이 무르익는 시기의 흐름. 10~12문장." },
+      { heading: "결혼 시기 흐름", spec: "위 [대운] 표에서 결혼운이 무르익는 구간을 나이로 짚어 — 지금 구간부터 보고, 왜 그 구간인지 사주 근거와 함께. 연도·날짜를 단정하지 말고 '몇 살 무렵' 흐름으로. 10~12문장." },
       { heading: "결혼 생활에서의 나", spec: "결혼 후 드러날 나의 모습·강점·과제. 10~12문장." },
       { heading: "함께 자라는 법", spec: "결혼 후 서로 채우며 자라는 법. 10~12문장." },
       { heading: "양가·주변과의 조화", spec: "가족·주변 관계에서 챙길 점. 10~12문장." },
@@ -816,7 +818,8 @@ export function buildFortuneSystem(
     parts.push(sajuBlock(input.saju, undefined, dayWord));
     if (input.daeun && input.daeun.length > 0) {
       parts.push("");
-      parts.push(daeunBlock(input.daeun, input.saju.temporal?.age ?? null));
+      // 지금 구간 표시는 대운과 같은 셈(세는나이)의 나이로만 — temporal.age(올해 − 출생 연도)는 한 살 어긋난다.
+      parts.push(daeunBlock(input.daeun, input.daeunNowAge ?? null));
     }
   } else if (input.tarotCards) {
     parts.push(tarotBlock(input.tarotCards));

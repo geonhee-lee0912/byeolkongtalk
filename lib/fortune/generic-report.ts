@@ -23,6 +23,19 @@ export function needsDaeun(t: FortuneType): boolean {
   return (DAEUN_FORTUNE_TYPES as readonly string[]).includes(t);
 }
 
+/** 대운 표를 지시문에 넣는 종목 — 위 둘 + 결혼운(2026-12-14, '결혼 시기 흐름'에 근거가 없었다).
+ *  결혼운은 지시문에만 넣고 saju_data 엔 저장하지 않는다(결과 화면 대운 표는 평생사주만 — 운영자 결정). */
+export const DAEUN_PROMPT_TYPES: readonly FortuneType[] = [...DAEUN_FORTUNE_TYPES, "marriage"];
+export function promptNeedsDaeun(t: FortuneType): boolean {
+  return (DAEUN_PROMPT_TYPES as readonly string[]).includes(t);
+}
+
+/** 대운 표에 '← 지금 이 구간'을 붙이는 종목 — 지금 나이를 넘긴다(2026-12-14 운영자: 평생사주·결혼운). 인생그래프는 그대로. */
+export const DAEUN_NOW_MARK_TYPES: readonly FortuneType[] = ["life_full", "marriage"];
+export function marksDaeunNow(t: FortuneType): boolean {
+  return (DAEUN_NOW_MARK_TYPES as readonly string[]).includes(t);
+}
+
 export interface GenericReportSection {
   heading: string; // 섹션 제목 (예: "타고난 기질")
   body: string; // 본문
