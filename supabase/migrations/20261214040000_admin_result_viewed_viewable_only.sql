@@ -88,7 +88,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   )
   SELECT 'first_reading_rate'::TEXT,
          -- first_reading 은 코호트의 첫 리딩을 유저당 1행 담으므로 COUNT(*) 이 곧 "리딩 1건
-         -- 이상인 코호트 수" 다. EXISTS 재조회와 값이 같음을 prod 대조로 확인했다(둘 다 779).
+         -- 이상인 코호트 수" 다. EXISTS 재조회와 값이 같음을 prod 대조로 확인했다.
          (SELECT COUNT(*) FROM first_reading)::BIGINT,
          (SELECT COUNT(*) FROM coh)::BIGINT
   UNION ALL
