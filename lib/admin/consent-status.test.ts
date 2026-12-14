@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONSENT_VERSIONS } from "@/lib/consent/versions";
-import { itemStatus, latestByItem, normalizeSummary, pct, type ConsentRecord } from "./consent-status";
+import { allGranted, consentedSignups, itemStatus, latestByItem, normalizeSummary, pct, type ConsentRecord } from "./consent-status";
 
 const rec = (item: string, action: "granted" | "refused", created_at: string, version = CONSENT_VERSIONS.sensitive): ConsentRecord => ({
   item, action, version, screen: "consent_gate", platform: "web", created_at,
@@ -56,4 +56,24 @@ test("pct: 회원 0명이면 —, 아니면 반올림한 정수 %", () => {
   assert.equal(pct(1, 3), "33%");
   assert.equal(pct(2, 3), "67%");
   assert.equal(pct(5, 5), "100%");
+});
+
+const cur = (item: string, action: "granted" | "refused" = "granted", at = "2026-12-14T02:00:00Z"): ConsentRecord =>
+  rec(item, action, at, CONSENT_VERSIONS[item as "terms"]);
+
+test("allGranted: 세 항목 모두 지금 버전 동의일 때만", () => {
+  assert.equal(allGranted([cur("age14"), cur("terms"), cur("sensitive")]), true);
+  assert.equal(allGranted([cur("age14"), cur("terms")]), false);
+  assert.equal(allGranted([cur("age14"), cur("terms"), cur("sensitive"), cur("sensitive", "refused", "2026-12-14T03:00:00Z")]), false);
+  assert.equal(allGranted([cur("age14"), rec("terms", "granted", "x", "2026-01-01"), cur("sensitive")]), false);
+});
+
+test("consentedSignups: 오늘 = 오늘 0시 기준 신규 줄, 누적 = 시행 시각 기준 기존+신규", () => {
+  const todayRows = [{ cohort: "existing", all_granted: 7 }, { cohort: "new", all_granted: 3 }];
+  const allRows = [{ cohort: "existing", all_granted: 4 }, { cohort: "new", all_granted: 6 }];
+  assert.deepEqual(consentedSignups(todayRows, allRows), { today: 3, all: 10 });
+});
+
+test("consentedSignups: 줄이 없으면 0", () => {
+  assert.deepEqual(consentedSignups([], null), { today: 0, all: 0 });
 });
