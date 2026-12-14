@@ -2,7 +2,7 @@
 // 봇 트래픽이 UV/PV 에 섞이면 퍼널 전환율이 전부 낮게 나온다. 다만 여기서 요청을 막지는 않는다 —
 // /api/pv 가 is_bot 플래그로 표시해 그대로 저장하고, 실제 제외는 분석 쿼리에서 한다.
 
-import { parseAppUserAgent } from "../app-bridge/protocol.ts";
+import { parseAppUserAgent, type AppPlatform } from "../app-bridge/protocol.ts";
 
 const BOT_UA =
   /bot|crawler|spider|crawling|facebookexternalhit|slurp|bingpreview|curl|wget|python-requests|okhttp|headlesschrome|lighthouse|pingdom|monitor|preview/i;
@@ -49,4 +49,10 @@ export function detectBrowserEnv(
   if (/kakaotalk/i.test(ua)) return "kakao";
   if (/naver\(inapp|daumapps|; wv\)/i.test(ua)) return "other_inapp";
   return "browser";
+}
+
+// 우리 앱 웹뷰의 OS — page_views.app_os(어드민 대시보드 '오늘' 칸을 iOS·안드로 나눈다). browser_env='app' 과
+// 같은 함수(parseAppUserAgent)로 읽어 둘이 어긋나지 않는다: 앱이면 'ios'·'android', 아니면 null.
+export function detectAppOs(ua: string | null | undefined): AppPlatform | null {
+  return parseAppUserAgent(ua)?.platform ?? null;
 }
