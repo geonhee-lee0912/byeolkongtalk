@@ -373,3 +373,15 @@ test("되풀이 금지 지시 — '한 장 더' 지시보다 앞(제안 지시�
   const d = dyn({ ...freeCtx, clarifierCandidate: true });
   assert.ok(d.indexOf(NO_REPEAT_HEAD) > 0 && d.indexOf(NO_REPEAT_HEAD) < d.indexOf(CLARIFIER_HEAD));
 });
+
+// ── 오늘 날짜 (2026-12-14 설문·대화 대조) — 날짜를 몰라 12월에 "늦어도 올해 안에" 같은 시기 모순이 났다 ──
+test("세션 정보에 오늘 날짜(한국 시간)가 들어간다 — UTC 로는 전날이어도 KST 날짜", () => {
+  // 2026-12-13 16:30 UTC = 2026-12-14 01:30 KST (월)
+  const d = dyn({ ...ctxBase, now: new Date("2026-12-13T16:30:00Z") });
+  assert.ok(d.includes("[오늘: 2026년 12월 14일 (월) · 한국 시간"), d.slice(0, 400));
+});
+test("오늘 날짜 줄은 세션 정보 안(매 턴 바뀌는 쪽)에만 — 고정 지시문엔 없다(캐시 지점 보호)", () => {
+  const m = buildTarotSystemMessage({ ...ctxBase, now: new Date("2026-12-14T03:00:00Z") });
+  assert.ok(!m.staticPart.includes("[오늘:"));
+  assert.ok(m.dynamicPart.indexOf("[오늘:") > m.dynamicPart.indexOf("## 이번 세션 정보"));
+});
