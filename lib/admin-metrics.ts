@@ -144,13 +144,13 @@ export const METRICS = {
     key: "result_viewed",
     label: "결과 열람",
     definition:
-      "가입 코호트 기준 — 그 코호트의 **첫 리딩이 유료인 사람** 중 그 첫 리딩의 result_viewed_at 이 채워진 비율.",
+      "가입 코호트 기준 — 그 코호트의 **첫 리딩이 유료 상담인 사람** 중 그 첫 리딩의 result_viewed_at 이 채워진 비율. 결과 화면이 원래 없는 첫 리딩(사주 운세 리포트·연애 상담)은 분모에서 뺀다.",
     unit: "percent",
     source: "admin_layer1_guard / result_viewed",
     alertBelow: 55,
     minSample: MIN_SAMPLE.RATE,
     caveat:
-      "result_viewed_at 은 '[결과 보기 →] 버튼을 눌렀나'를 잰다. 자동 이동이 아니라 수동 버튼이다. 무료 첫 리딩은 분모에서 빠진다(3층 roadmap KPI 와 같은 정의).",
+      "result_viewed_at 은 '[결과 보기 →] 버튼을 눌렀나'를 잰다. 자동 이동이 아니라 수동 버튼이다. 무료 첫 리딩과 결과 화면이 없는 첫 리딩은 분모에서 빠진다. 3층 roadmap KPI 의 결과 열람은 고정한 판정 정의라 리포트·연애 상담도 분모에 넣는다 — 두 숫자가 다르게 나온다.",
   },
   login_success_rate: {
     key: "login_success_rate",
