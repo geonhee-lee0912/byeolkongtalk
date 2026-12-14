@@ -6,7 +6,8 @@
 --    NULL 기본값·DEFAULT 없음이라 표를 다시 쓰지 않는다(카탈로그만 바뀜).
 -- 2) admin_event_app_os · admin_signup_app_os — 기존 admin_event_is_app · admin_signup_is_app(20261129000000)과
 --    같은 방문을 골라 OS 를 돌려준다: 웹(또는 방문 기록 없음) = NULL, 앱 = 'ios'·'android', OS 칸 생기기 전 앱 = 'unknown'.
---    즉 is_app = (app_os IS NOT NULL) 이 그대로 성립한다. 옛 두 함수는 이제 아무 RPC 도 안 부르지만 지우지 않는다.
+--    즉 이 보조 함수의 결과가 NULL 인 경우 = 옛 is_app 이 false 인 경우다(⚠️ page_views.app_os 칸이 NULL 이라고 웹이 아니다 —
+--    칸 생기기 전 앱 방문도 NULL 이다. 앱 여부는 늘 browser_env 로 본다). 옛 두 함수는 이제 아무 RPC 도 안 부르지만 지우지 않는다.
 -- 3) admin_dashboard_platform — 반환에 ios·android 열을 덧붙인다. web·app 열은 정의 그대로(앱 = ios + android + 모름).
 --    매출은 결제 수단: apple = ios, google = android.
 -- 4) admin_platform_summary — 반환 끝에 uv_ios·uv_android·pv_ios·pv_android 를 덧붙인다. 나머지 열·정의 그대로.
