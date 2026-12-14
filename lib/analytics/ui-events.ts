@@ -21,6 +21,9 @@ export const UI_EVENTS = [
   "fortune_chip_clicked",
   /** 홈 히어로 캐러셀 배너 클릭 — meta.slot 에 카드 id(intro|charge|gonghap|sim|survey|pass) */
   "banner_clicked",
+  /** 웹 '앱 받기' 누름(홈 띠·타로 결과·운세 리포트 결과). meta:{slot: web_home|web_tarot_result|web_fortune_result, os: ios|android}
+   *  어드민 대시보드 '앱 받기 누른 사람'(admin_app_install_clicks)의 원천 — 2026-12-14~ */
+  "app_install_clicked",
   /** 별자리 초대 링크 복사(초대 발신) — meta.shareId */
   "byeoljari_invite_clicked",
   /** 사주 MBTI 퍼널 — intro 시작(quiz 진입) */
