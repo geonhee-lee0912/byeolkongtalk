@@ -8,7 +8,7 @@
 
 ## 지금 상태
 - ① 넣음: `data/persona/byeolkong_tarot.md` §후속 대화 + `lib/tarot/end-rule-wording.test.ts`
-- ② 코드 확인 중(`lib/claude.ts` `CRISIS_STAY_GUIDE`, 코어 §위기 공통 규칙 1)
+- ② 확인 끝, 운영자 결정 대기: 핫라인을 되풀이한 대화는 위기 감지에 안 걸려 서버 위기 지시를 받지 않았다(되풀이는 코어 §위기 규칙 1·6에서 나옴). 감지 정규식이 '죽을까 고민' 류를 놓친다(`lib/sensitive-patterns.ts`). 고칠지·어디를 고칠지 운영자가 정한다
 
 ## 다음 할 일
 - [어디서든] ②~⑤ 문구를 운영자와 정해 넣기(③~⑤는 코어 — 반대편 리뷰 + Claude 코드 리뷰 대상)
