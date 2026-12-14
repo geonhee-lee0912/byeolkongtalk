@@ -7,6 +7,8 @@ export type PlatformCounts = {
   signupsApp: number; signupsWeb: number; signupsUnknown: number;
   payToss: number; payApple: number; payGoogle: number;
   wonToss: number; wonApple: number; wonGoogle: number;
+  /** 앱 방문을 OS 로(20261214050000). OS 칸 생기기 전 앱 방문은 어느 쪽에도 안 든다 — uvApp 과의 차이 = OS 모름 */
+  uvIos: number; uvAndroid: number; pvIos: number; pvAndroid: number;
 };
 
 const COLUMNS: [keyof PlatformCounts, string][] = [
@@ -14,6 +16,7 @@ const COLUMNS: [keyof PlatformCounts, string][] = [
   ["signupsApp", "signups_app"], ["signupsWeb", "signups_web"], ["signupsUnknown", "signups_unknown"],
   ["payToss", "pay_toss"], ["payApple", "pay_apple"], ["payGoogle", "pay_google"],
   ["wonToss", "won_toss"], ["wonApple", "won_apple"], ["wonGoogle", "won_google"],
+  ["uvIos", "uv_ios"], ["uvAndroid", "uv_android"], ["pvIos", "pv_ios"], ["pvAndroid", "pv_android"],
 ];
 
 /** RPC 한 행(snake_case, BIGINT 는 문자열일 수 있다) → 숫자. 행이 없거나 칸이 비면 0. */
@@ -87,18 +90,35 @@ export function payersWindowLabel(todayKst: string): string {
 
 // ── 대시보드 웹/앱 나눠 보기 (admin_dashboard_platform, 20261129000000) ──
 
-export type Split = { web: number; app: number };
+/** os 가 있으면 화면이 앱을 iOS·안드로 나눠 쓴다(app − ios − android = OS 모름). 없으면 "웹 · 앱" 그대로. */
+export type Split = { web: number; app: number; os?: { ios: number; android: number } };
 
-/** RPC 행 (metric, win, web, app) → 조회기. 없는 조합은 0(행이 없는 날·창). 키는 Map 이라 동적 키에 안전하다. */
+/** RPC 행 (metric, win, web, app, ios, android) → 조회기. 없는 조합은 0(행이 없는 날·창). 키는 Map 이라 동적 키에 안전하다.
+ *  withOs 는 대시보드 '오늘' 칸만 켠다 — 누적·구독 칸은 OS 칸이 생기기 전 기록이 대부분이라 'OS 모름' 만 커진다. */
 export function dashboardSplits(rows: Record<string, unknown>[]) {
   const byKey = new Map(rows.map((r) => [`${r.metric}|${r.win}`, r]));
-  const get = (metric: string, win: string): Split => {
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const get = (metric: string, win: string, withOs = false): Split => {
     const r = byKey.get(`${metric}|${win}`);
-    return { web: Number(r?.web ?? 0) || 0, app: Number(r?.app ?? 0) || 0 };
+    const s: Split = { web: n(r?.web), app: n(r?.app) };
+    if (withOs) s.os = { ios: n(r?.ios), android: n(r?.android) };
+    return s;
   };
-  const sum = (metrics: string[], win: string): Split =>
-    metrics.reduce((a, m) => { const s = get(m, win); return { web: a.web + s.web, app: a.app + s.app }; }, { web: 0, app: 0 });
+  const sum = (metrics: string[], win: string, withOs = false): Split =>
+    metrics.reduce<Split>((a, m) => {
+      const s = get(m, win, withOs);
+      const out: Split = { web: a.web + s.web, app: a.app + s.app };
+      if (withOs) out.os = { ios: (a.os?.ios ?? 0) + (s.os?.ios ?? 0), android: (a.os?.android ?? 0) + (s.os?.android ?? 0) };
+      return out;
+    }, withOs ? { web: 0, app: 0, os: { ios: 0, android: 0 } } : { web: 0, app: 0 });
   return { get, sum };
+}
+
+/** 대시보드 UV·PV 칸 — admin_platform_summary 한 행을 OS 까지 나눈 Split 으로. */
+export function trafficSplit(c: PlatformCounts, kind: "uv" | "pv"): Split {
+  return kind === "uv"
+    ? { web: c.uvWeb, app: c.uvApp, os: { ios: c.uvIos, android: c.uvAndroid } }
+    : { web: c.pvWeb, app: c.pvApp, os: { ios: c.pvIos, android: c.pvAndroid } };
 }
 
 /** 오늘 결제 줄의 웹/앱 — 결제 수단 기준(앱 안 별 충전은 스토어 결제만). */

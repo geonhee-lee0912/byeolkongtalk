@@ -19,11 +19,25 @@ export function Delta({ today, yesterday, label = "어제" }: { today: number; y
   );
 }
 
-/** 카드 맨 아래 "웹 n · 앱 n" — 대시보드 웹/앱 나눠 보기(admin_dashboard_platform). 앱이 0 보다 크면 앱 쪽을 밝게. */
+/** 카드 맨 아래 "웹 n · 앱 n" — 대시보드 웹/앱 나눠 보기(admin_dashboard_platform). 앱이 0 보다 크면 앱 쪽을 밝게.
+ *  s.os 가 있으면(대시보드 '오늘' 칸) 앱을 "iOS n · 안드 n" 으로 나누고, OS 칸이 생기기 전 앱 기록이 남으면
+ *  "OS 모름 n" 을 덧붙인다(0 이면 안 쓴다). 조각마다 nowrap — 좁은 폭에선 조각 사이에서 줄이 바뀐다. */
 export function SplitLine({ s }: { s: Split }) {
+  const part = (label: string, v: number, app: boolean) => (
+    <span className={`whitespace-nowrap${app && v > 0 ? " text-sky-300" : ""}`}>{label} {v.toLocaleString()}</span>
+  );
+  if (!s.os) {
+    return (
+      <span className="whitespace-nowrap">
+        웹 {s.web.toLocaleString()} · <span className={s.app > 0 ? "text-sky-300" : undefined}>앱 {s.app.toLocaleString()}</span>
+      </span>
+    );
+  }
+  const unknown = Math.max(0, s.app - s.os.ios - s.os.android);
   return (
-    <span className="whitespace-nowrap">
-      웹 {s.web.toLocaleString()} · <span className={s.app > 0 ? "text-sky-300" : undefined}>앱 {s.app.toLocaleString()}</span>
+    <span>
+      {part("웹", s.web, false)} · {part("iOS", s.os.ios, true)} · {part("안드", s.os.android, true)}
+      {unknown > 0 && <> · {part("OS 모름", unknown, true)}</>}
     </span>
   );
 }

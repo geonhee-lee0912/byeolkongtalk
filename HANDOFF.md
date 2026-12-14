@@ -11,9 +11,14 @@
 - 두 PR 로 나눈다: ① 마이그레이션만(브랜치 `claude/app-os-split-db`) ② 이 브랜치(코드·화면). ②가 ①보다 먼저 뜨면 `/api/pv` insert 가 없는 칸 때문에 실패해 방문 기록이 빠진다 — 순서 지킬 것.
 
 ## 다음 할 일
-1. [어디서든] ① 마이그레이션 PR → dev 머지 → Supabase dev 적용 확인
-2. [어디서든] ② 코드 PR(이 브랜치, origin/dev 합친 뒤) → dev 머지
+1. [어디서든] ① 마이그레이션 PR #185(브랜치 `claude/app-os-split-db`) — 리뷰·운영자 머지 → Supabase dev 적용 확인(`page_views.app_os` 칸·두 RPC 의 ios·android 열)
+2. [어디서든] ①이 dev 에 적용된 뒤: 이 브랜치에 origin/dev 합치기 → 마지막 커밋(HANDOFF 삭제·ROADMAP 끝남) → 코드 PR 을 draft 에서 ready 로
 3. [로컬에서] 운영 배포는 운영자 go 뒤 ① → ② 순서
+
+## 끝난 것(코드, 이 브랜치)
+- `/api/pv` 가 `app_os` 저장(`detectAppOs` — browser_env 와 같은 UA 해석)
+- 대시보드 '오늘' 8칸: `웹 n · iOS n · 안드 n`(+ 앱인데 OS 모르는 기록이 있으면 `OS 모름 n`). 누적·구독·'앱 / 웹' 표는 그대로
+- 로컬 확인: 타입·전체 테스트 통과(로컬에 없는 애플 결제 라이브러리 테스트 1개 제외), 폰·PC 폭 화면 가로 넘침 없음. dev DB 에 칸이 없을 때 `/api/pv` insert 가 실패하는 것도 실제로 봤다(순서 근거)
 
 ## 확인 못 한 것
 - 실제 안드로이드·아이폰 앱에서 `app_os` 가 찍히는지(배포 뒤 운영 읽기 조회로 확인)

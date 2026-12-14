@@ -2,7 +2,7 @@
 import { getServiceSupabase } from "@/lib/supabase";
 import { adminExclusionList, adminExclusionArray } from "@/lib/admin";
 import { Stat, Delta } from "@/components/admin/Stat";
-import { dashboardSplits } from "@/lib/admin/platform";
+import { dashboardSplits, trafficSplit } from "@/lib/admin/platform";
 // 🔴 조회 실패를 0/빈 배열로 위장하지 않는다 — 규칙은 컴포넌트 헤더 주석 참조
 import LoadFailed from "@/components/admin/LoadFailed";
 import { CONSENT_EFFECTIVE_AT, CONSENT_VERSIONS } from "@/lib/consent/versions";
@@ -107,9 +107,10 @@ async function loadStats() {
   const BM = ["bm_report", "bm_card", "bm_pair"];
   // 조회 실패면 null — 카드는 "웹 0 · 앱 0" 으로 위장하지 않고 그 줄만 뺀다.
   const split = platFailed ? null : {
-    signups: { today: sp.get("signups", "today"), all: sp.get("signups", "all") },
-    tarot: sp.get("tarot", "today"), saju: sp.get("saju", "today"), fortune: sp.get("fortune", "today"), byeolmaru: sp.sum(BM, "today"),
-    revenue: { today: sp.get("revenue", "today"), all: sp.get("revenue", "all") },
+    // '오늘' 칸만 앱을 iOS·안드로 나눈다(true) — 누적은 OS 칸(20261214050000) 생기기 전 기록이라 그대로 웹·앱
+    signups: { today: sp.get("signups", "today", true), all: sp.get("signups", "all") },
+    tarot: sp.get("tarot", "today", true), saju: sp.get("saju", "today", true), fortune: sp.get("fortune", "today", true), byeolmaru: sp.sum(BM, "today", true),
+    revenue: { today: sp.get("revenue", "today", true), all: sp.get("revenue", "all") },
     readingsAll: sp.get("readings", "all"),
     sub: {
       startedToday: sp.get("sub_started", "today"), expiredToday: sp.get("sub_expired", "today"),
@@ -352,7 +353,8 @@ export default async function AdminDashboard() {
             이 줄만 **오늘 하루**다. 나란히 놓고 빼거나 비교하지 말 것. */}
         <h2 className="text-sm text-white/60 mb-1">오늘 <span className="text-white/35">(KST 자정 기준)</span></h2>
         <p className="text-[11px] text-white/35 mb-3">
-          웹 · 앱 = 일어난 곳 — 가입은 가입 직후 첫 방문 · 상담·구독은 그 시각의 방문 · 매출은 결제 수단(애플·구글 = 앱) · 앱 흔적이 없으면 웹
+          웹 · 앱 = 일어난 곳 — 가입은 가입 직후 첫 방문 · 상담·구독은 그 시각의 방문 · 매출은 결제 수단(애플·구글 = 앱) · 앱 흔적이 없으면 웹 ·
+          앱은 iOS · 안드로 나눈다(앱이 알려 준 기기 · 매출은 애플 = iOS, 구글 = 안드) · 기기 기록 전의 앱 기록은 OS 모름
         </p>
         {s.failed.revenue && <LoadFailed className="mb-3" block="매출(admin_dashboard_revenue)" />}
         {s.failed.traffic && (
@@ -413,7 +415,7 @@ export default async function AdminDashboard() {
           <Stat
             label="UV"
             value={s.failed.traffic ? "—" : s.today.uv.toLocaleString()}
-            split={s.failed.traffic || D.platform.failed ? null : { web: D.platform.today.uvWeb, app: D.platform.today.uvApp }}
+            split={s.failed.traffic || D.platform.failed ? null : trafficSplit(D.platform.today, "uv")}
             sub={
               s.today.mixUv > 0 ? (
                 <>
@@ -426,7 +428,7 @@ export default async function AdminDashboard() {
           >
             {!s.failed.traffic && <Delta today={s.today.uv} yesterday={s.yesterday.uv} />}
           </Stat>
-          <Stat label="PV" value={s.failed.traffic ? "—" : s.today.pv.toLocaleString()} split={s.failed.traffic || D.platform.failed ? null : { web: D.platform.today.pvWeb, app: D.platform.today.pvApp }}>
+          <Stat label="PV" value={s.failed.traffic ? "—" : s.today.pv.toLocaleString()} split={s.failed.traffic || D.platform.failed ? null : trafficSplit(D.platform.today, "pv")}>
             {!s.failed.traffic && <Delta today={s.today.pv} yesterday={s.yesterday.pv} />}
           </Stat>
         </div>
