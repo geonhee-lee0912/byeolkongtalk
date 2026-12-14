@@ -338,7 +338,7 @@ export default async function AdminDashboard() {
             ⚠️ 탈퇴는 2층 `탈퇴 ▾` 로 내려갔다(Task 8) — 오늘/어제·누적·가입대비가 거기 다 있다. */}
         {s.failed.readings && <LoadFailed className="mb-3" block="종목별 리딩(readings · byeolmaru_*)" />}
         {s.failed.platform && <LoadFailed className="mb-3" block="웹/앱 나누기(admin_dashboard_platform)" />}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
           <Stat label="신규 가입" value={s.today.newUsers} split={s.split?.signups.today}>
             <Delta today={s.today.newUsers} yesterday={s.yesterday.newUsers} />
           </Stat>
