@@ -4,7 +4,7 @@
 // 보관 기간·국외 이전을 바꾸면 개인정보처리방침(components/legal/PrivacyBody)과 같이 고칠 것.
 
 // 시행일 — 약관·처리방침과 같은 날. 운영자가 정하면 이 상수만 바꾼다.
-const SHIM_DATE = "2026년 12월 ○○일";
+const SHIM_DATE = "2026년 12월 14일";
 
 /** 항목·보관 기간 강조 — 본문 글자색(eye-purple)과 확실히 갈리는 색 */
 function Em({ children }: { children: React.ReactNode }) {

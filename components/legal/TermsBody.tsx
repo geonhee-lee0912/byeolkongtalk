@@ -1,7 +1,7 @@
 // 이용약관 본문 — /terms 페이지와 동의 화면의 문서 시트(components/consent/DocSheet)가 같이 쓴다.
 // 운영자 검토 반영(12-11, 설계 2026-12-10 §5). 시행일은 배포 날 아래 상수와 lib/legal/archive.ts 의 판 날짜를 같이 바꾼다.
 
-const SHIM_DATE = "2026년 12월 ○○일";
+const SHIM_DATE = "2026년 12월 14일";
 
 export default function TermsBody() {
   return (

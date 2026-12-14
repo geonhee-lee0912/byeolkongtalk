@@ -10,9 +10,9 @@ export type LegalDoc = "terms" | "privacy";
 export type LegalVersion = { effective: string; body: "live" | ComponentType };
 
 export const LEGAL_ARCHIVE: Record<LegalDoc, LegalVersion[]> = {
-  // effective 는 임시값(lib/consent/versions.ts CONSENT_VERSIONS.terms 와 같다) — 배포 때 SHIM_DATE 와 같이 바꾼다
-  terms: [{ effective: "2026-12-11", body: "live" }],
-  privacy: [{ effective: "2026-12-11", body: "live" }],
+  // effective 는 시행일(lib/consent/versions.ts CONSENT_VERSIONS.terms·SHIM_DATE 와 같다 — effective-date.test.ts 가 잠근다)
+  terms: [{ effective: "2026-12-14", body: "live" }],
+  privacy: [{ effective: "2026-12-14", body: "live" }],
 };
 
 export function findLegalVersion(doc: LegalDoc, date: string): LegalVersion | undefined {

@@ -3,17 +3,17 @@ export type ConsentItem = "age14" | "terms" | "sensitive";
 
 export const REQUIRED_ITEMS: readonly ConsentItem[] = ["age14", "terms", "sensitive"];
 
-// 임시값 — Task 11 에서 약관 개정 날짜로 확정한다.
+// 시행일(2026-12-14 운영 배포).
 // 버전을 올리면 게이트(computeMissing)는 다시 동의를 받지만, 미동의 정리 크론(cleanup.ts)은 버전을 보지 않는다 —
 // 옛 버전이라도 항목별 최신 기록이 granted 면 동의한 회원으로 보고 지우지 않는다.
 export const CONSENT_VERSIONS: Record<ConsentItem, string> = {
-  age14: "2026-12-11",
-  terms: "2026-12-11",
-  sensitive: "2026-12-11",
+  age14: "2026-12-14",
+  terms: "2026-12-14",
+  sensitive: "2026-12-14",
 };
 
-// 임시값 — 배포 때 실제 배포 시각으로 교체한다.
-export const CONSENT_EFFECTIVE_AT = new Date("2026-12-11T00:00:00+09:00");
+// 시행 시각 = 시행일 0시(KST) — 문서의 '12월 14일 이후 가입한 회원'과 같은 경계.
+export const CONSENT_EFFECTIVE_AT = new Date("2026-12-14T00:00:00+09:00");
 
 // 미동의 기존 회원 대화 일괄 삭제 시각 = 시행 + 3개월.
 export const BULK_CLEANUP_AT: Date = (() => {

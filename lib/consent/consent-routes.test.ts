@@ -5,6 +5,10 @@ import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
 import { NextRequest } from "next/server";
 import type * as Fakes from "./consent-routes.fakes.ts";
+import { CONSENT_EFFECTIVE_AT } from "./versions.ts";
+
+// 시행 뒤 가입 — 시행 시각 하루 뒤(시행일을 바꿔도 테스트가 따라온다)
+const AFTER_EFFECTIVE = new Date(CONSENT_EFFECTIVE_AT.getTime() + 86_400_000).toISOString();
 
 globalThis.fetch = (async (input: unknown) => {
   throw new Error(`consent-routes.test: 네트워크 호출 금지 — ${String(input)}`);
@@ -97,7 +101,7 @@ test("me: 기록 없는 기존 회원 → consentRequired 3개, isNewMember fals
 
 test("me: 시행 뒤 가입 + 완료 결제 + 광고 동의 중 → 맥락 true, 결제 대기만 있으면 false", async () => {
   const { me, fakes } = await load();
-  seedUser(fakes, "2026-12-12T00:00:00Z");
+  seedUser(fakes, AFTER_EFFECTIVE);
   fakes.rows("payments").push({ id: 1, user_id: fakes.USER_ID, status: "pending" });
   fakes.rows("ad_consents").push({ user_id: fakes.USER_ID, status: "granted", first_granted_at: "x", granted_at: "x" });
   let body = await (await me()).json();
@@ -109,7 +113,7 @@ test("me: 시행 뒤 가입 + 완료 결제 + 광고 동의 중 → 맥락 true,
 
 test("me: 시행 뒤 가입이어도 옛 버전에 동의한 적 있으면 신규 회원이 아니다(버전을 올린 뒤 '가입 취소'가 주 버튼이 되지 않게)", async () => {
   const { me, fakes } = await load();
-  seedUser(fakes, "2026-12-12T00:00:00Z");
+  seedUser(fakes, AFTER_EFFECTIVE);
   for (const item of ALL) {
     fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: "old", action: "granted", created_at: "2026-12-12T00:01:00Z" });
   }
@@ -120,7 +124,7 @@ test("me: 시행 뒤 가입이어도 옛 버전에 동의한 적 있으면 신�
 
 test("me: 시행 뒤 가입 + 동의를 마친 뒤 민감정보만 끈 회원은 신규 회원이 아니다('가입 취소'가 주 버튼이 되지 않게)", async () => {
   const { me, fakes } = await load();
-  seedUser(fakes, "2026-12-12T00:00:00Z");
+  seedUser(fakes, AFTER_EFFECTIVE);
   for (const item of ALL) {
     fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item, version: "x", action: "granted", created_at: "2026-12-12T00:01:00Z" });
   }
@@ -147,7 +151,7 @@ test("me: 지금 판 약관에 동의하고 민감정보만 끈 회원 → terms
 
 test("me: 시행 뒤 가입 + 거부 기록만 있으면 여전히 신규 회원", async () => {
   const { me, fakes } = await load();
-  seedUser(fakes, "2026-12-12T00:00:00Z");
+  seedUser(fakes, AFTER_EFFECTIVE);
   fakes.rows("user_consents").push({ user_id: fakes.USER_ID, item: "sensitive", version: "x", action: "refused", created_at: "2026-12-12T00:01:00Z" });
   assert.equal((await (await me()).json()).consentContext.isNewMember, true);
 });
