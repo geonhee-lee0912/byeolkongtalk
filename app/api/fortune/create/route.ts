@@ -9,7 +9,7 @@ import { spendStars, chargeStars, getStarBalance } from "@/lib/stars";
 import { findRecentDuplicateReading } from "@/lib/reading-dedupe";
 import { findExistingFortuneReadingId } from "@/lib/fortune/existing-lookup";
 import { randomUUID } from "crypto";
-import { calcSaju, calcTemporalLuck, calcDaeun, canCalcSaju, baseDateForKst, type SajuInput, type SajuGender, type SajuResult } from "@/lib/saju/calc";
+import { calcSaju, calcTemporalLuck, calcDaeun, daeunNowAge, canCalcSaju, baseDateForKst, type SajuInput, type SajuGender, type SajuResult } from "@/lib/saju/calc";
 import { kstDate } from "@/lib/admin-time";
 import {
   parseGenericReportJson,
@@ -17,6 +17,8 @@ import {
   serializeGenericReport,
   isGenericFortuneType,
   needsDaeun,
+  promptNeedsDaeun,
+  marksDaeunNow,
 } from "@/lib/fortune/generic-report";
 import { parseReportCardJson, buildReportCardReport, serializeReportCardReport } from "@/lib/fortune/report-card-report";
 import { parseLifeGraphJson, buildLifeGraphReport, serializeLifeGraphReport, alignDecadeAges } from "@/lib/fortune/life-graph-report";
@@ -419,8 +421,15 @@ export async function POST(req: NextRequest) {
       ? { saju, sajuB, names: promptNames }
       : cfg.base === "tarot"
         ? { tarotCards: tarotCardsForPrompt! }
-        : needsDaeun(cfg.type) && sajuInput
-          ? { saju, daeun: calcDaeun(sajuInput, 9) }
+        : promptNeedsDaeun(cfg.type) && sajuInput
+          ? {
+              saju,
+              daeun: calcDaeun(sajuInput, 9),
+              // 평생사주·결혼운만 '← 지금 이 구간' — KST 올해로 대운과 같은 셈(세는나이)
+              daeunNowAge: marksDaeunNow(cfg.type)
+                ? daeunNowAge(sajuInput, Number(kstDate(new Date().toISOString()).slice(0, 4)))
+                : undefined,
+            }
           : { saju, year: cfg.year };
 
   const supabase = getServiceSupabase();
