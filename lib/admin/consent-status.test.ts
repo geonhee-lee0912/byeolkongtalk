@@ -68,20 +68,12 @@ test("allGranted: 세 항목 모두 지금 버전 동의일 때만", () => {
   assert.equal(allGranted([cur("age14"), rec("terms", "granted", "x", "2026-01-01"), cur("sensitive")]), false);
 });
 
-test("consentedSignups: 오늘 = 오늘 기준 줄의 신규, 누적 = 기존+신규, 어드민은 뺀다", () => {
-  const today = "2026-12-13T15:00:00.000Z"; // KST 12-14 0시
+test("consentedSignups: 오늘 = 오늘 0시 기준 신규 줄, 누적 = 시행 시각 기준 기존+신규", () => {
   const todayRows = [{ cohort: "existing", all_granted: 7 }, { cohort: "new", all_granted: 3 }];
-  const allRows = [{ cohort: "existing", all_granted: 7 }, { cohort: "new", all_granted: 3 }];
-  const ok = [cur("age14"), cur("terms"), cur("sensitive")];
-  const admins = [
-    { createdAt: "2026-12-14T01:00:00+00:00", records: ok },   // 오늘 가입·동의 → 둘 다에서 뺀다
-    { createdAt: "2026-11-01T00:00:00+00:00", records: ok },   // 옛 가입·동의 → 누적에서만
-    { createdAt: "2026-12-14T01:00:00+00:00", records: [] },   // 동의 안 함 → 안 뺀다
-  ];
-  assert.deepEqual(consentedSignups(todayRows, allRows, admins, today), { today: 2, all: 8 });
+  const allRows = [{ cohort: "existing", all_granted: 4 }, { cohort: "new", all_granted: 6 }];
+  assert.deepEqual(consentedSignups(todayRows, allRows), { today: 3, all: 10 });
 });
 
-test("consentedSignups: 결과가 음수로 내려가지 않는다", () => {
-  const ok = [cur("age14"), cur("terms"), cur("sensitive")];
-  assert.deepEqual(consentedSignups([], [], [{ createdAt: "2026-12-14T01:00:00Z", records: ok }], "2026-12-13T15:00:00.000Z"), { today: 0, all: 0 });
+test("consentedSignups: 줄이 없으면 0", () => {
+  assert.deepEqual(consentedSignups([], null), { today: 0, all: 0 });
 });

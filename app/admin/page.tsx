@@ -6,7 +6,7 @@ import { dashboardSplits } from "@/lib/admin/platform";
 // 🔴 조회 실패를 0/빈 배열로 위장하지 않는다 — 규칙은 컴포넌트 헤더 주석 참조
 import LoadFailed from "@/components/admin/LoadFailed";
 import { CONSENT_EFFECTIVE_AT, CONSENT_VERSIONS } from "@/lib/consent/versions";
-import { consentedSignups, pct, type ConsentRecord } from "@/lib/admin/consent-status";
+import { consentedSignups, pct } from "@/lib/admin/consent-status";
 import { startOfTodayKstIso, kstDate, daysAgoKstIso } from "@/lib/admin-time";
 import {
   fillTrafficAxis,
@@ -118,26 +118,13 @@ async function loadStats() {
   };
   // 신규 가입 옆 '동의 완료' — 가입 칸은 로그인 때 생긴 계정 수라 동의 화면에서 나간 사람도 든다(운영자 12-14).
   // 동의 완료 = 필수 3개 모두 지금 버전 동의(회원 목록 '동의 현황'과 같은 함수·정의). 숫자는 DB 안에서 센다.
-  const [cToday, cAll, adminUsers, adminConsents] = await Promise.all([
-    supa.rpc("admin_consent_summary", { p_cutoff: today, p_versions: CONSENT_VERSIONS }),
-    supa.rpc("admin_consent_summary", { p_cutoff: CONSENT_EFFECTIVE_AT.toISOString(), p_versions: CONSENT_VERSIONS }),
-    p_exclude.length ? supa.from("users").select("id, created_at").in("id", p_exclude) : Promise.resolve({ data: [], error: null }),
-    p_exclude.length
-      ? supa.from("user_consents").select("user_id, item, action, version, screen, platform, created_at").in("user_id", p_exclude)
-      : Promise.resolve({ data: [], error: null }),
+  // 어드민 계정은 가입 칸처럼 함수 안에서 뺀다(p_exclude).
+  const [cToday, cAll] = await Promise.all([
+    supa.rpc("admin_consent_summary", { p_cutoff: today, p_versions: CONSENT_VERSIONS, p_exclude }),
+    supa.rpc("admin_consent_summary", { p_cutoff: CONSENT_EFFECTIVE_AT.toISOString(), p_versions: CONSENT_VERSIONS, p_exclude }),
   ]);
-  const consentFailed = Boolean(cToday.error || cAll.error || adminUsers.error || adminConsents.error);
-  const consented = consentFailed
-    ? null
-    : consentedSignups(
-        cToday.data as unknown[] | null,
-        cAll.data as unknown[] | null,
-        ((adminUsers.data ?? []) as { id: string; created_at: string }[]).map((u) => ({
-          createdAt: u.created_at,
-          records: ((adminConsents.data ?? []) as (ConsentRecord & { user_id: string })[]).filter((r) => r.user_id === u.id),
-        })),
-        today,
-      );
+  const consentFailed = Boolean(cToday.error || cAll.error);
+  const consented = consentFailed ? null : consentedSignups(cToday.data as unknown[] | null, cAll.data as unknown[] | null);
 
   // BIGINT 는 PostgREST 를 지나며 문자열로 온다 → Number() 필수
   // 🔴 `?? 0` 은 "쿼리 실패"와 "진짜 0원"을 구분 불가능하게 만든다 — 실패 여부를 따로 들고

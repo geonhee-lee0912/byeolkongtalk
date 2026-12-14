@@ -39,24 +39,12 @@ export function allGranted(rows: ConsentRecord[]): boolean {
   return REQUIRED_ITEMS.every((item) => itemStatus(latest.get(item), item).kind === "granted");
 }
 
-export type AdminConsent = { createdAt: string; records: ConsentRecord[] };
-
-// 대시보드 '신규 가입' 옆 동의 완료 수. 가입 칸은 어드민 계정을 빼고 세므로 여기서도 뺀다.
+// 대시보드 '신규 가입' 옆 동의 완료 수. 어드민 계정은 함수 안에서 이미 뺐다(p_exclude — 가입 칸과 같은 기준).
 // todayRows = admin_consent_summary(p_cutoff = 오늘 0시) → 신규 줄 = 오늘 가입. allRows = 시행 시각 기준 → 기존+신규 = 누적.
-export function consentedSignups(
-  todayRows: unknown[] | null,
-  allRows: unknown[] | null,
-  admins: AdminConsent[],
-  todayIso: string,
-): { today: number; all: number } {
+export function consentedSignups(todayRows: unknown[] | null, allRows: unknown[] | null): { today: number; all: number } {
   const t = normalizeSummary(todayRows);
   const a = normalizeSummary(allRows);
-  const done = admins.filter((x) => allGranted(x.records));
-  const doneToday = done.filter((x) => Date.parse(x.createdAt) >= Date.parse(todayIso)).length;
-  return {
-    today: Math.max(0, t.new.all_granted - doneToday),
-    all: Math.max(0, a.existing.all_granted + a.new.all_granted - done.length),
-  };
+  return { today: t.new.all_granted, all: a.existing.all_granted + a.new.all_granted };
 }
 
 const SCREEN_LABEL: Record<string, string> = { consent_gate: "동의 화면", mypage: "동의 관리" };
