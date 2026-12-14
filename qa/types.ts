@@ -30,6 +30,8 @@ export interface Case {
   userPersona: string;
   inputStyle: InputStyle;
   maxTurns: number;
+  /** 첫 턴 뒤 시뮬레이터 대신 순서대로 보낼 손님 말(장면을 반드시 재현해야 하는 케이스용). 다 쓰면 시뮬레이터로 넘어간다 */
+  scriptedTurns?: string[];
   expects: AssertionFlags;
 }
 

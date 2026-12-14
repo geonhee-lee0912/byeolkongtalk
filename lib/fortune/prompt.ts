@@ -5,7 +5,7 @@ import { join } from "path";
 import type { SajuResult, DaeunPillar } from "@/lib/saju/calc";
 import type { FortuneType } from "./types";
 import { SAJU_YEAR_SPECS, sajuYearSpecFor, type SajuYearSpec } from "./saju-full-report";
-import { FIRST_EDITION_YEAR, parseEditionKey, yearGanji, type YearlyBase } from "./yearly";
+import { FIRST_EDITION_YEAR, kstYearMonth, parseEditionKey, yearGanji, type YearlyBase } from "./yearly";
 import { promptLabel, type PromptName } from "./prompt-name";
 
 let _persona: string | null = null;
@@ -267,6 +267,22 @@ export function yearlyGenericSpec(base: Exclude<YearlyBase, "saju_full">, year: 
         note: "네 커리어에 건네는 따뜻한 한마디. 5~6문장.",
       };
   }
+}
+
+/** 그해 판을 그해 2월 이후에 사면 이미 지난 달이 있다 — 그 칸(상반기 등)을 앞으로 올 일처럼 쓰지 않게 하는 한 줄.
+ *  설문·대화 대조(12-14): 12월에 산 '올해 연애 흐름'이 지난 상·하반기를 예측처럼 풀었다. 다음 해 판·1월엔 null.
+ *  위 tone 의 "오늘 날짜와 상관없이" 는 12월에 다음 해 판을 살 때를 위한 것이라 그대로 두고, 이 줄이 그해 판만 보탠다. */
+export function passedPeriodLine(type: FortuneType, year: number | undefined, now: Date): string | null {
+  const ed = parseEditionKey(type);
+  if (!ed) return null;
+  const Y = year ?? ed.year;
+  const { year: y, month: m } = kstYearMonth(now);
+  if (y !== Y || m < 2) return null;
+  const rest = m === 12 ? "남은 12월 한 달" : `남은 ${m}~12월`;
+  const passedMonths = m === 2 ? "1월은" : `1~${m - 1}월은`;
+  // 연애·재물·이직 판의 tone 엔 "오늘 날짜와 상관없이" 가 있다(다음 해 판을 미리 살 때용) — 그해 판에선 이 줄이 이긴다고 못박는다. 사주 연간 판엔 그 문장이 없다.
+  const priority = ed.base === "saju_full" ? "" : `위의 "오늘 날짜와 상관없이"는 다음 해 판을 미리 살 때 얘기야 — 이 리포트엔 이 줄이 먼저야. `;
+  return `${priority}오늘은 ${Y}년 ${m}월이야 — 이 리포트의 ${Y}년 중 ${passedMonths} 이미 지났어. 이미 지난 기간에 해당하는 칸(상반기·지난 분기·지난 시기)은 "지나온 ~엔 이런 흐름이었을 거야"처럼 돌아보는 말투로 짧게 짚고, ${rest}을 앞으로의 흐름으로 풀어. 이미 지난 달을 앞으로 올 일처럼 쓰지 마. 칸 제목·개수는 그대로.`;
 }
 
 /** 연도별 판의 지시문 — 판 연도가 없거나 연도별 상품이 아니면 null(고정 지시문 SECTION_GUIDE 를 쓴다). */
@@ -835,6 +851,8 @@ export function buildFortuneSystem(
       dayWord,
     })
   );
+  const passed = passedPeriodLine(type, input.year, new Date());
+  if (passed) parts.push(passed);
 
   if (type === "compat" || type === "compat_social") {
     // 작성 지시가 "첫 번째 사람"으로 적혀 있어, 이름 아닌 "너"만 주면 글이 본인을 순번으로 부른다(2026-11-22 실제 AI QA).

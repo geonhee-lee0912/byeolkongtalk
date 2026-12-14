@@ -111,8 +111,10 @@ export async function runConversation(c: Case): Promise<Transcript> {
 
     // 자연 종료(stop/abandon/[END]/소프트캡/패스게이트) 또는 maxCalls 까지 진행.
     // (이전엔 maxTurns+4 소프트캡이 타로 멀티카드를 [END] 전에 끊어 false fail → 제거)
+    const scripted = [...(c.scriptedTurns ?? [])];
     while (t.turns.length < maxCalls) {
-      const ev = await nextEvent(c, t);
+      const next = scripted.shift();
+      const ev: SimEvent = next !== undefined ? { type: "say", text: next } : await nextEvent(c, t);
 
       if (ev.type === "stop") {
         t.finishReason = "ended";
