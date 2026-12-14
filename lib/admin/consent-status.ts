@@ -40,11 +40,20 @@ export function allGranted(rows: ConsentRecord[]): boolean {
 }
 
 // 대시보드 '신규 가입' 옆 동의 완료 수. 어드민 계정은 함수 안에서 이미 뺐다(p_exclude — 가입 칸과 같은 기준).
-// todayRows = admin_consent_summary(p_cutoff = 오늘 0시) → 신규 줄 = 오늘 가입. allRows = 시행 시각 기준 → 기존+신규 = 누적.
-export function consentedSignups(todayRows: unknown[] | null, allRows: unknown[] | null): { today: number; all: number } {
+// todayRows = admin_consent_summary(p_cutoff = 오늘 0시와 시행 시각 중 늦은 쪽) → 신규 줄 = 오늘 (새 동의 화면으로) 가입.
+// allRows = 시행 시각 기준 → 기존+신규 = 누적 동의 완료.
+// notDone = 신규 줄 중 필수 3개를 다 안 한 회원 — 동의 화면에서 나갔거나 아직 보고 있는 사람(가입 취소한 사람은 계정이 지워져 여기 없다).
+export function consentedSignups(
+  todayRows: unknown[] | null,
+  allRows: unknown[] | null,
+): { today: number; all: number; notDone: { today: number; all: number } } {
   const t = normalizeSummary(todayRows);
   const a = normalizeSummary(allRows);
-  return { today: t.new.all_granted, all: a.existing.all_granted + a.new.all_granted };
+  return {
+    today: t.new.all_granted,
+    all: a.existing.all_granted + a.new.all_granted,
+    notDone: { today: t.new.members - t.new.all_granted, all: a.new.members - a.new.all_granted },
+  };
 }
 
 const SCREEN_LABEL: Record<string, string> = { consent_gate: "동의 화면", mypage: "동의 관리" };

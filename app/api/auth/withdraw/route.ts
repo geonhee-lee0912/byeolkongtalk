@@ -24,7 +24,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Login required" }, { status: 401 });
   }
 
-  const result = await withdrawUser(userId, defaultWithdrawDeps(), { route: ROUTE });
+  // 어디서 탈퇴했는지 — 동의 화면 '가입 취소'만 본문에 from 을 싣는다. 본문 없음·모르는 값은 마이페이지로 본다
+  // (consent_cleanup 은 크론 몫이라 요청으로는 못 쓴다).
+  const body = (await request.json().catch(() => null)) as { from?: unknown } | null;
+  const source = body?.from === "consent_gate" ? "consent_gate" : "mypage";
+
+  const result = await withdrawUser(userId, defaultWithdrawDeps(), { route: ROUTE, source });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
