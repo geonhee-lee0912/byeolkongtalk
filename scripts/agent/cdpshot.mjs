@@ -1,4 +1,4 @@
-// 헤드리스 Edge(CDP) 화면 찍기 [로컬에서] — node scripts/agent/cdpshot.mjs <url> <out.png> [--app ios|android] [--user <uuid>] [--eval <js>] [--steps <json>] [--full]
+// 헤드리스 Edge(CDP) 화면 찍기 [로컬에서] — node scripts/agent/cdpshot.mjs <url> <out.png> [--ua <폰 브라우저 UA>] [--app ios|android] [--user <uuid>] [--eval <js>] [--steps <json>] [--full]
 // --steps: [{"click":"css"},{"wait":500},{"eval":"js"},{"shot":"path"},{"back":true},{"scroll":800}]
 import { spawn } from "node:child_process";
 import { writeFileSync, mkdtempSync } from "node:fs";
@@ -27,7 +27,9 @@ const send = (method, params = {}) => new Promise((r) => { const i = ++id; pendi
 await send("Runtime.enable"); await send("Page.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: Number(opt("--w") ?? 390), height: Number(opt("--h") ?? 844), deviceScaleFactor: opt("--w") ? 1 : 2, mobile: !opt("--w") });
 await send("Emulation.setTouchEmulationEnabled", { enabled: true });
-const baseUa = (await send("Runtime.evaluate", { expression: "navigator.userAgent", returnByValue: true })).result.result.value.replace("HeadlessChrome", "Chrome");
+// --ua: 폰 웹 브라우저 흉내(기기별로 다르게 그리는 화면 확인용). --app 과 같이 주면 그 뒤에 앱 꼬리가 붙는다
+const baseUa = opt("--ua") ?? (await send("Runtime.evaluate", { expression: "navigator.userAgent", returnByValue: true })).result.result.value.replace("HeadlessChrome", "Chrome");
+if (opt("--ua") && !app) await send("Emulation.setUserAgentOverride", { userAgent: baseUa });
 if (app) {
   await send("Emulation.setUserAgentOverride", { userAgent: `${baseUa} ByeolkongApp/1.0.0 (${app})` });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__BYEOLKONG_APP__={version:"1.0.0",platform:${JSON.stringify(app)},caps:${JSON.stringify((opt("--caps")??"push").split(","))}};` });
