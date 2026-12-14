@@ -464,7 +464,7 @@ export default async function AdminDashboard() {
         {D.platform.failed ? (
           <LoadFailed block="앱/웹(admin_platform_summary)" />
         ) : (
-          <PlatformTable today={D.platform.today} yesterday={D.platform.yesterday} last7={D.platform.last7} />
+          <PlatformTable today={D.platform.today} yesterday={D.platform.yesterday} last7={D.platform.last7} install={D.appInstall} />
         )}
       </section>
 
