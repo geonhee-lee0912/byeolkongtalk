@@ -22,6 +22,7 @@ BG = "0xF7F3EE"
 PURPLE = (90, 62, 140, 255)
 CREAM = (255, 248, 238, 238)
 # 릴스·쇼츠 화면 위아래 버튼에 가리지 않는 자리
+SLIDE_PX = 36  # slide 전환 때 자막이 움직이는 거리
 CAPTION_Y = {"top": "220", "middle": "(H-h)/2", "bottom": "H-h-380", "low": "H-h-300"}
 MOTIONS = {"zoom-in", "zoom-out", "pan-left", "pan-right", "none"}
 
@@ -234,12 +235,37 @@ def build_ffmpeg_cmd(script: dict, base_dir: Path, workdir: Path, out: Path) -> 
             k = add_input("-framerate", str(fps), "-i", str(flip_pattern(workdir, i)))
             filters.append(f"[{k}:v]{_cover()},fps={fps},trim=duration={dur},setpts=PTS-STARTPTS[b{i}]")
         cur = f"b{i}"
+        cf = float(script.get("caption_fade", 0))
+        # fade: 사라진 뒤 나타남 · cross: 겹쳐 바뀜 · slide: 겹쳐 바뀌며 위로 밀려 올라감
+        mode = script.get("caption_transition", "fade")
         for j, c in enumerate(s.get("captions") or []):
-            k = add_input("-i", str(caption_path(workdir, i, j)))
+            t0, t1 = float(c["from"]), float(c["to"])
+            # 장면 중간에 바뀌는 자막만 서서히 — 장면 첫 화면(첫 프레임 훅)과 장면 끝은 그대로 둔다
+            fade_in, fade_out = cf > 0 and t0 > 0, cf > 0 and t1 < dur
+            a = max(0.0, t0 - cf) if fade_in and mode != "fade" else t0  # 겹치는 방식은 앞 자막이 지는 동안 미리 떠오른다
+            b = max(a, t1 - cf)
+            y = CAPTION_Y[c["pos"]]
+            if fade_in or fade_out:
+                k = add_input("-loop", "1", "-framerate", str(fps), "-t", f"{dur}", "-i", str(caption_path(workdir, i, j)))
+                fx = ["format=rgba"]
+                if fade_in:
+                    fx.append(f"fade=t=in:st={a:.3f}:d={cf}:alpha=1")
+                if fade_out:
+                    fx.append(f"fade=t=out:st={b:.3f}:d={cf}:alpha=1")
+                filters.append(f"[{k}:v]{','.join(fx)}[f{i}_{j}]")
+                src = f"[f{i}_{j}]"
+                if mode == "slide":
+                    if fade_in:
+                        y += f"+{SLIDE_PX}*(1-clip((t-{a:.3f})/{cf},0,1))"
+                    if fade_out:
+                        y += f"-{SLIDE_PX}*clip((t-{b:.3f})/{cf},0,1)"
+            else:
+                k = add_input("-i", str(caption_path(workdir, i, j)))
+                src = f"[{k}:v]"
             nxt = f"c{i}_{j}"
             filters.append(
-                f"[{cur}][{k}:v]overlay=x=(W-w)/2:y={CAPTION_Y[c['pos']]}:"
-                f"enable='between(t,{c['from']},{c['to']})'[{nxt}]"
+                f"[{cur}]{src}overlay=x=(W-w)/2:y='{y}':"
+                f"enable='between(t,{a:.3f},{t1})'[{nxt}]"
             )
             cur = nxt
         labels.append(f"[{cur}]")
