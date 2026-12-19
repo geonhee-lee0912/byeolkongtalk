@@ -7,7 +7,8 @@
 --   링크 연 사람(link_openers)  page_views 의 path 가 '/invite/' 로 시작하는 행(left(path, 8) — LIKE 의 '_' 함정을 피한다).
 --       봇 행(is_bot)은 다른 page_views 집계처럼 뺀다. 사람 = coalesce(anon_id, user_id::text) 중복 없이.
 --       링크 주인이 로그인한 채 자기 링크를 연 행은 뺀다(referral_codes.code = substr(path, 9) 이고 user_id 가 같음).
---       로그아웃 상태로 연 건 못 가린다.
+--       로그아웃 상태로 연 건 못 가린다 — 단 링크 주인이 p_exclude 면 누가(비로그인 포함) 연 방문이든 뺀다
+--       (어드민이 시크릿 창에서 자기 링크를 시험해도 숫자가 늘지 않게).
 --   공유 누른 사람(sharers)  ui_events.event = 'invite_share_clicked', 사람 셈은 위와 같다.
 --   초대 가입(signups) · 별 받음(granted)  referrals.created_at · granted_at 이 기간 안.
 --   나간 별  star_transactions.created_at 이 기간 안.
@@ -15,8 +16,9 @@
 --       초대한 사람 몫(inviter_stars) source = 'referral_inviter' 이고 payment_id = 'referral_inviter:' || 초대 id.
 --   결제(payers · paid_won)  payments.status = 'completed', user_id 가 초대로 온 친구, created_at 이 기간 안. 사람 수 · 원 합.
 --   막힌 초대(admin_referral_stuck)  granted_at 이 비었고 친구가 있고, 친구의 필수 3항목(age14 · terms · sensitive)마다
---       가장 최근 기록(created_at desc, id desc)이 현재 판(p_versions) granted — admin_consent_summary(20261214020000)와
---       같은 셈이고, 별 지급 판정 computeMissing(lib/consent/gate.ts)과 같다.
+--       가장 최근 기록(created_at desc, id desc)이 현재 판(p_versions) granted. 별 지급 판정 computeMissing(lib/consent/gate.ts) ·
+--       admin_consent_summary(20261214020000)와 같은 규칙('필수 항목마다 최신 기록이 현재 판 granted')이다.
+--       computeMissing 의 시행일 전 지름길(시행 전엔 미동의 없음)은 옮기지 않았다 — 시행일(2026-12-14)이 이미 지났다.
 --
 -- 어드민 제외(p_exclude)
 --   한 초대는 초대한 사람이나 친구 중 하나라도 목록에 있으면 모든 숫자에서 뺀다.
@@ -30,6 +32,7 @@
 -- 롤백: 함수 6개 drop. 표는 건드리지 않는다.
 
 -- ① 기간 합계 한 행 — 대시보드 한 줄 · 새 메뉴 머리 숫자. GROUP BY 가 없어 값이 없어도 늘 한 행(0)이 나온다.
+--    ⚠️ ok · ev 정의는 ②와 같은 글이다 — 고칠 땐 둘 다 같이. ②를 ①에서 끌어낼 수 없는 건 사람 수(distinct)가 날짜끼리 더해지지 않아서다.
 create or replace function public.admin_referral_summary(p_since timestamptz, p_until timestamptz, p_exclude uuid[])
 returns table (
   link_openers bigint,
@@ -57,8 +60,11 @@ language sql stable security definer set search_path = public as $$
       and (p_since is null or v.created_at >= p_since)
       and (p_until is null or v.created_at < p_until)
       and (v.user_id is null or v.user_id <> all(ex.ids))
+      -- 주인 본인 방문(로그인) 또는 제외된 주인의 링크 방문. v.user_id 가 NULL 이면 앞 비교는 NULL 이라 뒤 비교만 남는다
       and not exists (
-        select 1 from referral_codes rc where rc.code = substr(v.path, 9) and rc.user_id = v.user_id
+        select 1 from referral_codes rc
+        where rc.code = substr(v.path, 9)
+          and (rc.user_id = v.user_id or rc.user_id = any(ex.ids))
       )
     union all
     select 'share', coalesce(e.anon_id, e.user_id::text), 0
@@ -110,6 +116,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ② KST 날짜별 — ①과 같은 정의를 날짜로 나눈다. 활동 없는 날은 행이 없다.
+--    ⚠️ ok · ev 정의는 ①과 같은 글이다 — 고칠 땐 둘 다 같이. 사람 수(distinct)는 날짜끼리 더해지지 않아 ①을 이 함수로 대신할 수 없다.
 create or replace function public.admin_referral_daily(p_since timestamptz, p_exclude uuid[])
 returns table (
   d date,
@@ -138,8 +145,11 @@ language sql stable security definer set search_path = public as $$
       and v.is_bot = false
       and (p_since is null or v.created_at >= p_since)
       and (v.user_id is null or v.user_id <> all(ex.ids))
+      -- 주인 본인 방문(로그인) 또는 제외된 주인의 링크 방문. v.user_id 가 NULL 이면 앞 비교는 NULL 이라 뒤 비교만 남는다
       and not exists (
-        select 1 from referral_codes rc where rc.code = substr(v.path, 9) and rc.user_id = v.user_id
+        select 1 from referral_codes rc
+        where rc.code = substr(v.path, 9)
+          and (rc.user_id = v.user_id or rc.user_id = any(ex.ids))
       )
     union all
     select (e.created_at at time zone 'UTC' + interval '9 hours')::date, 'share', coalesce(e.anon_id, e.user_id::text), 0
