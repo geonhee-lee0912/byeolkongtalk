@@ -1,5 +1,7 @@
 // app/admin/page.tsx — 대시보드.
+import Link from "next/link";
 import { getServiceSupabase } from "@/lib/supabase";
+import { dashboardReferralLine, referralCounts } from "@/lib/admin/referral";
 import { adminExclusionList, adminExclusionArray } from "@/lib/admin";
 import { Stat, Delta } from "@/components/admin/Stat";
 import { dashboardSplits, trafficSplit } from "@/lib/admin/platform";
@@ -159,6 +161,18 @@ async function loadStats() {
   //    이전 구조로는 2일치 행만 받아 계산 자체가 불가능했다.
   // ⚠️ visitor_mix 의 UV 는 **세션 시작 귀속**이라 trend 의 UV(페이지뷰 귀속)와 하루 1명 수준으로
   //    다를 수 있다. 두 지표를 같은 값으로 기대하지 말 것 — 자세한 근거는 RPC 주석.
+  // 친구 초대 한 줄 — 오늘 [today, ∞) · 어제 [yesterday, today). 한쪽이라도 실패면 줄 대신 경고(0 위장 금지)
+  const [refToday, refYesterday] = await Promise.all([
+    supa.rpc("admin_referral_summary", { p_since: today, p_until: null, p_exclude }),
+    supa.rpc("admin_referral_summary", { p_since: yesterday, p_until: today, p_exclude }),
+  ]);
+  const referralFailed = Boolean(refToday.error || refYesterday.error);
+  const referralLine = referralFailed
+    ? null
+    : dashboardReferralLine(
+        referralCounts(((refToday.data ?? []) as Record<string, unknown>[])[0]),
+        referralCounts(((refYesterday.data ?? []) as Record<string, unknown>[])[0]),
+      );
   const todayBucket = kstDate(new Date().toISOString());
   const [trendRes, mixRes] = await Promise.all([
     supa.rpc("admin_traffic_trend", { p_since: yesterday, p_exclude }),
@@ -207,7 +221,8 @@ async function loadStats() {
     consented,
     gateCancel,
     // 실패한 RPC 블록. 화면이 0 대신 "—" + 경고 한 줄을 그리는 데 쓴다.
-    failed: { revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error), platform: platFailed, consent: consentFailed, gateCancel: gateCancelFailed },
+    referralLine,
+    failed: { referral: referralFailed, revenue: revenueFailed, traffic: trafficFailed, readings: readingsFailed, alerts: Boolean(errs.error || sens.error), platform: platFailed, consent: consentFailed, gateCancel: gateCancelFailed },
   };
 }
 
@@ -432,6 +447,13 @@ export default async function AdminDashboard() {
             {!s.failed.traffic && <Delta today={s.today.pv} yesterday={s.yesterday.pv} />}
           </Stat>
         </div>
+        {s.failed.referral ? (
+          <LoadFailed className="mt-3" block="친구 초대(admin_referral_summary)" />
+        ) : (
+          <Link href="/admin/referrals" className="mt-3 block text-sm text-white/70 hover:text-white underline-offset-2 hover:underline">
+            {s.referralLine}
+          </Link>
+        )}
       </section>
 
       <AlertStrip

@@ -13,10 +13,8 @@ test("보너스 한꺼번 조회엔 사람당 한 줄인 것만 — 초대한 �
   assert.match(m[1], /welcome_bonus/);
 });
 
-test("초대한 수는 서버가 센 수(count exact, head) — 행을 받아 세거나 더하지 않는다", () => {
-  assert.match(
-    src,
-    /\.select\("id",\s*\{\s*count:\s*"exact",\s*head:\s*true\s*\}\)[\s\S]{0,120}\.eq\("source",\s*"referral_inviter"\)/,
-  );
+test("초대 칸 숫자는 서버 함수(admin_referral_user)가 센다 — 행을 받아 세거나 더하지 않는다", () => {
+  assert.match(src, /rpc\("admin_referral_user"/);
   assert.doesNotMatch(src, /\.filter\(\(t\) => t\.source === "referral_inviter"\)/);
+  assert.doesNotMatch(src, /\.eq\("source",\s*"referral_inviter"\)/);
 });
