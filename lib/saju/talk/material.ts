@@ -246,6 +246,9 @@ const YEAR_RELATION_PHRASE: Record<ElementRelation, string> = {
   아극: "내가 올해 기운을 다스리는 편",
 };
 
+// 두 사람 줄은 기운 이름을 notes 에 적는다 — 다른 줄(formatLine)처럼 뜻을 괄호로 붙여야 별콩이가 이름 대신 뜻으로 말한다(2026-12-19 '정인'·'상관' 노출)
+const godWithMeaning = (g: TenGod): string => `${g}(${TEN_GOD_SELF_MEANING[g]})`;
+
 function pairLines(a: SajuResult, b: SajuResult): MaterialLine[] {
   const rel = pairRelation(a, b);
   const bd = b.pillars.day;
@@ -260,7 +263,7 @@ function pairLines(a: SajuResult, b: SajuResult): MaterialLine[] {
       hanja: bd.hanja,
       element: elementOf(bd.stem, bd.branch),
       tenGod: rel.tenGodAtoB,
-      notes: [`{self}가 보는 {partner}: ${rel.tenGodAtoB}`, `{partner}가 보는 {self}: ${rel.tenGodBtoA}`],
+      notes: [`{self}가 보는 {partner}: ${godWithMeaning(rel.tenGodAtoB)}`, `{partner}가 보는 {self}: ${godWithMeaning(rel.tenGodBtoA)}`],
       pillar: "partner_day",
     },
     { label: "끌림과 부딪힘", hanja: "", element: "", notes },
@@ -274,7 +277,7 @@ function pairYearLines(a: SajuResult, b: SajuResult, birthYear: number, years: n
       label: `${y}년`,
       hanja: luck.hanja,
       element: elementOf(luck.stem, luck.branch),
-      notes: [`{self}: ${tenGod(a.dayStem, luck.stem)} · {partner}: ${tenGod(b.dayStem, luck.stem)}`],
+      notes: [`{self}: ${godWithMeaning(tenGod(a.dayStem, luck.stem))} · {partner}: ${godWithMeaning(tenGod(b.dayStem, luck.stem))}`],
       pillar: "luck_year" as const,
     };
   });

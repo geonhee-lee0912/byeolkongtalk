@@ -21,6 +21,35 @@ test("asks_when_timing_question", () => {
   assert.equal(isTimingOfferCandidate({ ...base, userText: "그 사람 성격은 어때?" }), false);
 });
 
+// 2026-12-19 운영 대화: "나중에라도 미련이…"·"그 사람이 나중에 연락할까" 같은 시기 질문이 후보에서 빠졌다
+test("asks_when_later_or_near_term", () => {
+  for (const userText of [
+    "걔는 나중에라도 미련이",
+    "그 사람이 나중에 연락할까 안할까",
+    "조만간 만날 수 있을까",
+    "이번 달 안에 연락 올 수 있을까",
+    "이번달안에연락올수잇을까",
+    "다음달에 사과하는 게 나을까",
+    "몇 주 안에 연락이 올까",
+    "몇 달 뒤에 보내는 게 나을까",
+    "며칠?",
+  ])
+    assert.equal(isTimingOfferCandidate({ ...base, userText }), true, userText);
+});
+
+// 지난 일을 말하는 '며칠 전·몇 주 만에·몇 달째'는 시기 질문이 아니다. '지금'·'요즘'은 사연 속에 너무 흔해 일부러 넣지 않았다
+test("not_past_durations_or_now", () => {
+  for (const userText of [
+    "며칠전부터 인사랑 업무대화를 시작했어",
+    "헤어지고 나서 몇주만에 다른 사람이 생긴 것 같아",
+    "몇 달 전에 마음이 식었다고 했어",
+    "몇 달째 연락이 없어",
+    "지금 그 사람은 어떤 마음일까",
+    "요즘 카톡이 너무 사무적이야",
+  ])
+    assert.equal(isTimingOfferCandidate({ ...base, userText }), false, userText);
+});
+
 test("no_offer_on_deep", () => {
   assert.equal(isTimingOfferCandidate({ ...base, depth: "deep" }), false);
 });
