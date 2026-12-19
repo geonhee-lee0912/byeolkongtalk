@@ -239,8 +239,6 @@ export default function MyPage() {
         </div>
       </div>
 
-      <InviteFriends />
-
       {/* 보관함 — 종목별 요약 (한 박스 가로 4분할) */}
       <div className="w-full max-w-md mx-auto px-5 mb-7">
         <div className="text-15 font-bold text-eye-purple mb-3">
@@ -321,6 +319,9 @@ export default function MyPage() {
           onClose={() => setShowAcqModal(false)}
         />
       )}
+
+      {/* 친구 초대 — 내 사주 아래·계정 위(운영자 12-19) */}
+      <InviteFriends />
 
       {/* 계정 */}
       <div className="w-full max-w-md mx-auto px-5 mb-5">
