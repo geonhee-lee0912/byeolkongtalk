@@ -3,6 +3,8 @@ import { generateReferralCode, isValidReferralCode } from "./code.ts";
 import { REFERRAL_INVITEE_STARS, REFERRAL_INVITER_STARS } from "../constants.ts";
 
 export interface ReferralRow {
+  /** 초대 기록 referrals.id */
+  id: string;
   inviterUserId: string | null;
   code: string;
   grantedAt: string | null;
@@ -55,13 +57,14 @@ export async function grantPendingReferral(
   if (!row) return "none";
   if (row.grantedAt) return "already";
 
+  // 초대한 사람 키는 초대 기록 id — 친구가 탈퇴해도 초대한 사람 별 기록에 친구 회원 id 가 남지 않게.
   const inviteePay = `referral_invitee:${inviteeUserId}`;
   const r1 = await charge(inviteeUserId, REFERRAL_INVITEE_STARS, inviteePay, "referral_invitee");
   if (!r1.success) throw new Error(`referral charge failed: invitee`);
 
   // 초대한 사람이 탈퇴해 NULL 이면 친구 몫만
   if (row.inviterUserId) {
-    const inviterPay = `referral_inviter:${inviteeUserId}`;
+    const inviterPay = `referral_inviter:${row.id}`;
     const r2 = await charge(row.inviterUserId, REFERRAL_INVITER_STARS, inviterPay, "referral_inviter");
     if (!r2.success) throw new Error(`referral charge failed: inviter`);
   }

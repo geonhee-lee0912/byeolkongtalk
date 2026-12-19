@@ -617,7 +617,7 @@ test("POST /api/consent: 삭제 뒤 대화 없이 고민 글만 남은 상담(�
 
 // ── 친구 초대 별 지급 ──
 function seedPendingReferral(f: typeof Fakes) {
-  f.rows("referrals").push({ invitee_user_id: f.USER_ID, inviter_user_id: "inviter-1", code: "k7m2p9qa", granted_at: null });
+  f.rows("referrals").push({ id: "R-1", invitee_user_id: f.USER_ID, inviter_user_id: "inviter-1", code: "k7m2p9qa", granted_at: null });
 }
 const CONSENT_BODY = { items: ["age14", "terms", "sensitive"], ad: false };
 
@@ -628,7 +628,7 @@ test("대기 초대가 있으면 동의 저장 뒤 양쪽에 별", async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(
     fakes.state.charges.map((c) => c.paymentId).sort(),
-    [`referral_invitee:${fakes.USER_ID}`, `referral_inviter:${fakes.USER_ID}`],
+    [`referral_invitee:${fakes.USER_ID}`, "referral_inviter:R-1"],
   );
   assert.ok(fakes.rows("referrals")[0].granted_at);
 });
@@ -654,7 +654,7 @@ test("동시에 두 번 동의해도 별은 각자 한 번", async () => {
   assert.equal(b.status, 200);
   assert.deepEqual(
     fakes.state.charges.map((c) => c.paymentId).sort(),
-    [`referral_invitee:${fakes.USER_ID}`, `referral_inviter:${fakes.USER_ID}`],
+    [`referral_invitee:${fakes.USER_ID}`, "referral_inviter:R-1"],
   );
 });
 

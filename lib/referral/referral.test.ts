@@ -31,7 +31,7 @@ function makeFake() {
     },
     async insertPending(r) {
       if (fake.rows.has(r.inviteeUserId)) return "exists";
-      fake.rows.set(r.inviteeUserId, { inviterUserId: r.inviterUserId, code: r.code, grantedAt: null });
+      fake.rows.set(r.inviteeUserId, { id: `R-${r.inviteeUserId}`, inviterUserId: r.inviterUserId, code: r.code, grantedAt: null });
       return "inserted";
     },
     async findByInvitee(id) {
@@ -93,7 +93,7 @@ test("새 가입이면 대기 한 줄, 같은 사람 두 번째는 exists", asyn
   const { fake, db } = makeFake();
   const base = baseOf(db);
   assert.equal(await recordReferralOnSignUp(base), "recorded");
-  assert.deepEqual(fake.rows.get("B"), { inviterUserId: "A", code: CODE, grantedAt: null });
+  assert.deepEqual(fake.rows.get("B"), { id: "R-B", inviterUserId: "A", code: CODE, grantedAt: null });
   assert.equal(await recordReferralOnSignUp(base), "exists");
 });
 
@@ -103,11 +103,20 @@ test("대기가 있으면 양쪽에 주고 granted 로 적는다", async () => {
   assert.equal(await grantPendingReferral(db, charge, "B"), "granted");
   assert.deepEqual(fake.charges.map((c) => [c.userId, c.amount, c.paymentId, c.source]), [
     ["B", REFERRAL_INVITEE_STARS, "referral_invitee:B", "referral_invitee"],
-    ["A", REFERRAL_INVITER_STARS, "referral_inviter:B", "referral_inviter"],
+    ["A", REFERRAL_INVITER_STARS, "referral_inviter:R-B", "referral_inviter"],
   ]);
   assert.ok(fake.rows.get("B")!.grantedAt);
   assert.equal(await grantPendingReferral(db, charge, "B"), "already");
   assert.equal(fake.charges.length, 2);
+});
+
+test("초대한 사람 키에 친구 회원 id 가 들어가지 않는다", async () => {
+  const { fake, db, charge } = makeFake();
+  await recordReferralOnSignUp(baseOf(db));
+  await grantPendingReferral(db, charge, "B");
+  const inviter = fake.charges.find((c) => c.source === "referral_inviter")!;
+  assert.equal(inviter.paymentId, "referral_inviter:R-B");
+  assert.ok(!inviter.paymentId.includes(":B"));
 });
 
 test("대기가 없으면 none, 별도 없음", async () => {
@@ -118,7 +127,7 @@ test("대기가 없으면 none, 별도 없음", async () => {
 
 test("초대한 사람이 없으면 친구 몫만 준다", async () => {
   const { fake, db, charge } = makeFake();
-  fake.rows.set("B", { inviterUserId: null, code: CODE, grantedAt: null });
+  fake.rows.set("B", { id: "R-B", inviterUserId: null, code: CODE, grantedAt: null });
   assert.equal(await grantPendingReferral(db, charge, "B"), "granted");
   assert.deepEqual(fake.charges.map((c) => c.userId), ["B"]);
 });
@@ -126,7 +135,7 @@ test("초대한 사람이 없으면 친구 몫만 준다", async () => {
 test("지급이 실패하면 throw 하고 granted 로 적지 않는다 — 다시 부르면 마저 준다", async () => {
   const { fake, db, charge } = makeFake();
   await recordReferralOnSignUp(baseOf(db));
-  fake.failCharge = "referral_inviter:B";
+  fake.failCharge = "referral_inviter:R-B";
   await assert.rejects(grantPendingReferral(db, charge, "B"), (e: Error) => {
     assert.ok(e.message.includes("charge failed") && !e.message.includes("B"));
     return true;

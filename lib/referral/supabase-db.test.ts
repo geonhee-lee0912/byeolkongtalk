@@ -84,8 +84,9 @@ test("inviterSummary: star_transactions 의 referral_inviter 를 센다", async 
 });
 
 test("findByInvitee: 행을 ReferralRow 로, 없으면 null", async () => {
-  const row = { inviter_user_id: "A", code: "abcd2345", granted_at: "2026-12-19T00:00:00.000Z" };
+  const row = { id: "R-1", inviter_user_id: "A", code: "abcd2345", granted_at: "2026-12-19T00:00:00.000Z" };
   assert.deepEqual(await makeFake({ referrals: { data: row } }).db.findByInvitee("B"), {
+    id: "R-1",
     inviterUserId: "A",
     code: "abcd2345",
     grantedAt: "2026-12-19T00:00:00.000Z",

@@ -30,12 +30,13 @@ export function supabaseReferralDb(supabase: SupabaseClient): ReferralDb {
     async findByInvitee(inviteeUserId) {
       const { data, error, status } = await supabase
         .from("referrals")
-        .select("inviter_user_id, code, granted_at")
+        .select("id, inviter_user_id, code, granted_at")
         .eq("invitee_user_id", inviteeUserId)
         .maybeSingle();
       if (error) throw dbFailure("referral lookup", error, status);
       if (!data) return null;
       const row: ReferralRow = {
+        id: data.id,
         inviterUserId: data.inviter_user_id ?? null,
         code: data.code,
         grantedAt: data.granted_at ?? null,
