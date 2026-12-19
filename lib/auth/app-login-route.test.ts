@@ -516,3 +516,15 @@ test("본문 칸이 10,000자를 넘으면 없는 것으로 본다 — 토큰·n
   assert.equal((await apple(appleReq(appleBody({ authorizationCode: long })))).status, 200);
   assert.equal(fakes.state.exchangeCalls.length, 1); // 위 이름 요청의 정상 코드 1번만 — 거대한 코드는 애플에 보내지 않는다
 });
+
+test("앱 카카오·애플 — 초대 표시를 읽지 않는다(웹 가입 라우트만 referral 를 켠다)", async () => {
+  const { kakao, apple, fakes } = await load();
+  fakes.reset();
+  await kakao(kakaoReq({ accessToken: "kakao-at", platform: "android" }));
+  assert.notEqual(fakes.state.depsRoute, null); // 라우트가 실제로 불렸는지 — 아니면 아래 단언이 빈 채로 통과한다
+  assert.ok(!fakes.state.depsOpts?.referral);
+  fakes.reset();
+  await apple(appleReq(appleBody()));
+  assert.ok(!fakes.state.depsOpts?.referral);
+  assert.notEqual(fakes.state.depsRoute, null);
+});

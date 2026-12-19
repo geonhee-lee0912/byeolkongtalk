@@ -43,6 +43,7 @@ type State = {
   /** supabaseSignInDeps 를 부른 인자 — 로그 라벨과, 유입 쿠키·CAPI 신호를 읽을 요청 */
   depsRoute: string | null;
   depsRequest: unknown;
+  depsOpts: { referral?: boolean } | null;
   refreshRows: Parameters<AppSessionStore["insertRefresh"]>[0][];
   handoffRows: Parameters<AppSessionStore["insertHandoff"]>[0][];
   /** 앱 세션 표 쓰기가 던질 오류(DB 순간 오류 자리) */
@@ -68,6 +69,7 @@ function fresh(): State {
     newUserHash: null,
     depsRoute: null,
     depsRequest: null,
+    depsOpts: null,
     refreshRows: [],
     handoffRows: [],
     storeError: null,
@@ -125,9 +127,10 @@ export async function exchangeAppleCode(
 }
 
 // ── @/lib/auth/sign-in-deps ──
-export function supabaseSignInDeps(request: unknown, route: string): SignInDeps {
+export function supabaseSignInDeps(request: unknown, route: string, opts: { referral?: boolean } = {}): SignInDeps {
   state.depsRequest = request;
   state.depsRoute = route;
+  state.depsOpts = opts;
   return {
     findIdentityUserId: async () => state.existingUserId,
     findLegacyKakaoUserId: async () => null,

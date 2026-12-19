@@ -517,3 +517,11 @@ test("본문이 폼이 아니면 throw 없이 csrf_state_mismatch", async () => 
   );
   assertFail(res, "csrf_state_mismatch", "/");
 });
+
+test("신규 회원 — 초대 표시를 읽도록 가입 처리에 알리고(referral), byeolkong_ref 쿠키를 지운다", async () => {
+  const { complete, fakes } = await load();
+  fakes.reset();
+  const res = await complete(completeReq(good()));
+  assert.deepEqual(fakes.state.depsOpts, { referral: true });
+  assert.match(setCookie(res, "byeolkong_ref") ?? "", /^byeolkong_ref=;.*Max-Age=0/i);
+});

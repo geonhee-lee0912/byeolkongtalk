@@ -24,7 +24,7 @@ type RegisterHooks = (hooks: {
 const registerHooks = (nodeModule as unknown as { registerHooks?: RegisterHooks }).registerHooks;
 
 const FAKES_URL = new URL("./consent-routes.fakes.ts", import.meta.url).href;
-const FAKED = ["/lib/supabase.ts", "/lib/session.ts", "/lib/logger.ts"];
+const FAKED = ["/lib/supabase.ts", "/lib/session.ts", "/lib/logger.ts", "/lib/stars.ts"];
 
 type Handler = (request: NextRequest) => Promise<Response>;
 type Loaded = {
@@ -614,3 +614,56 @@ test("POST /api/consent: 삭제 뒤 대화 없이 고민 글만 남은 상담(�
   assert.notEqual(fakes.rows("consent_cleanups")[0].done_at, "2026-12-11T00:00:01Z");
 });
 
+
+// ── 친구 초대 별 지급 ──
+function seedPendingReferral(f: typeof Fakes) {
+  f.rows("referrals").push({ id: "R-1", invitee_user_id: f.USER_ID, inviter_user_id: "inviter-1", code: "k7m2p9qa", granted_at: null });
+}
+const CONSENT_BODY = { items: ["age14", "terms", "sensitive"], ad: false };
+
+test("대기 초대가 있으면 동의 저장 뒤 양쪽에 별", async () => {
+  const { fakes, consent } = await load();
+  seedPendingReferral(fakes);
+  const res = await consent(post("/api/consent", CONSENT_BODY));
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    fakes.state.charges.map((c) => c.paymentId).sort(),
+    [`referral_invitee:${fakes.USER_ID}`, "referral_inviter:R-1"],
+  );
+  assert.ok(fakes.rows("referrals")[0].granted_at);
+});
+
+test("지급이 실패해도 동의 저장은 200, error_logs 에 남고 granted 아님", async () => {
+  const { fakes, consent } = await load();
+  seedPendingReferral(fakes);
+  fakes.state.chargeFail = true;
+  const res = await consent(post("/api/consent", CONSENT_BODY));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, adNotice: null });
+  assert.equal(fakes.rows("referrals")[0].granted_at, null);
+  assert.ok(fakes.state.logs.some((l) => l.level === "error" && l.route === "/api/consent" && l.step === "referral_grant"));
+  // error_logs 는 탈퇴 뒤에도 남는다 — 메시지에 회원 번호가 없어야 한다
+  assert.ok(fakes.state.logs.every((l) => !l.message.includes(fakes.USER_ID)));
+});
+
+test("동시에 두 번 동의해도 별은 각자 한 번", async () => {
+  const { fakes, consent } = await load();
+  seedPendingReferral(fakes);
+  const [a, b] = await Promise.all([consent(post("/api/consent", CONSENT_BODY)), consent(post("/api/consent", CONSENT_BODY))]);
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
+  assert.deepEqual(
+    fakes.state.charges.map((c) => c.paymentId).sort(),
+    [`referral_invitee:${fakes.USER_ID}`, "referral_inviter:R-1"],
+  );
+});
+
+test("필수 동의 저장이 실패하면 지급하지 않는다", async () => {
+  const { fakes, consent } = await load();
+  seedPendingReferral(fakes);
+  fakes.state.tableErrors.user_consents = { message: "boom" };
+  const res = await consent(post("/api/consent", CONSENT_BODY));
+  assert.equal(res.status, 500);
+  assert.equal(fakes.state.charges.length, 0);
+  assert.equal(fakes.rows("referrals")[0].granted_at, null);
+});

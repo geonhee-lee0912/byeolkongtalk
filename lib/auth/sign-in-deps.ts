@@ -7,6 +7,9 @@ import { logError } from "@/lib/logger";
 import { chargeStars } from "@/lib/stars";
 import { WELCOME_BONUS_STARS } from "@/lib/constants";
 import { sendCapiEvent, capiSignalsFromRequest } from "@/lib/meta-capi";
+import { REFERRAL_COOKIE } from "@/lib/referral/code";
+import { recordReferralOnSignUp } from "@/lib/referral/referral";
+import { supabaseReferralDb } from "@/lib/referral/supabase-db";
 import { ACQ_COOKIE, parseAcqCookie, acqFromPageView, type AcqPayload } from "@/lib/acquisition";
 import type { SignInDeps } from "./sign-in";
 import { dbFailure } from "./db-failure";
@@ -14,7 +17,8 @@ import { dbFailure } from "./db-failure";
 const UNIQUE_VIOLATION = "23505";
 type Db = ReturnType<typeof getServiceSupabase>;
 
-export function supabaseSignInDeps(request: NextRequest, route: string): SignInDeps {
+// opts.referral — 웹 가입 라우트(카카오 콜백·애플 complete)만 켠다. 앱 라우트는 쿠키가 실려 와도 초대 표시를 보지 않는다.
+export function supabaseSignInDeps(request: NextRequest, route: string, opts: { referral?: boolean } = {}): SignInDeps {
   const supabase = getServiceSupabase();
   return {
     async findIdentityUserId(provider, providerUserId) {
@@ -116,7 +120,8 @@ export function supabaseSignInDeps(request: NextRequest, route: string): SignInD
           extra: { severity: "WELCOME_CLAIM_CHECK_FAILED", dbCode: welcomeClaimErr.code || null },
         });
       }
-      if (!welcomeClaimErr && (welcomeClaim?.length ?? 0) > 0) {
+      const welcomeClaimed = !welcomeClaimErr && (welcomeClaim?.length ?? 0) > 0;
+      if (welcomeClaimed) {
         // charge_stars RPC 멱등 키(welcome:{userId}) — 같은 계정 더블 콜백 방어
         const welcome = await chargeStars(userId, WELCOME_BONUS_STARS, `welcome:${userId}`, "welcome_bonus");
         if (!welcome.success) {
@@ -126,6 +131,19 @@ export function supabaseSignInDeps(request: NextRequest, route: string): SignInD
             extra: { severity: "WELCOME_BONUS_FAILED" },
           });
         }
+      }
+
+      // 친구 초대 '대기' 한 줄 — 가입의 부수 작업이라 실패해도 가입을 막지 않는다(쿠키 값은 로그에 안 남긴다).
+      try {
+        await recordReferralOnSignUp({
+          enabled: !!opts.referral,
+          welcomeClaimed,
+          cookieValue: request.cookies.get(REFERRAL_COOKIE)?.value,
+          inviteeUserId: userId,
+          db: supabaseReferralDb(supabase),
+        });
+      } catch (err) {
+        await logError(err, { route, userId, extra: { step: "referral_pending" } });
       }
 
       // Meta CAPI 가입 전환 (신규 유저만). eventId=reg:{userId} 로 Pixel/재시도 중복 제거.

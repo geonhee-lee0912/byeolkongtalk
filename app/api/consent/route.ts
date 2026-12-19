@@ -10,6 +10,9 @@ import { isSameOriginRequest } from "@/lib/consent/csrf";
 import { parseAppUserAgent } from "@/lib/app-bridge/protocol";
 import { getAdConsent, setAdConsent } from "@/lib/push/store";
 import { noticeOf } from "@/lib/push/user-api";
+import { grantPendingReferral } from "@/lib/referral/referral";
+import { supabaseReferralDb } from "@/lib/referral/supabase-db";
+import { chargeStars } from "@/lib/stars";
 
 const ROUTE = "/api/consent";
 
@@ -47,6 +50,13 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     await logError(err, { route: ROUTE, userId });
     return NextResponse.json({ error: "save_failed" }, { status: 500 });
+  }
+
+  // 친구 초대 별 — 동의가 끝난 지금 대기 초대를 지급. 실패해도 동의 저장은 성공으로 답한다(로그만)
+  try {
+    await grantPendingReferral(supabaseReferralDb(db), chargeStars, userId);
+  } catch (err) {
+    await logError(err, { route: ROUTE, userId, extra: { step: "referral_grant" } });
   }
 
   // 광고 동의는 덤 — 실패해도 필수 동의 저장은 성공으로 답한다. 동의가 새로 생긴 때만 결과 통지(법정)를 내려준다.
