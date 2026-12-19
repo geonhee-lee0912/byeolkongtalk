@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Footer from "@/components/layout/Footer";
 import StorageSummary from "@/components/mypage/StorageSummary";
+import InviteFriends from "@/components/mypage/InviteFriends";
 import SajuBoard from "@/components/saju/SajuBoard";
 import SelfSajuEditModal from "@/components/mypage/SelfSajuEditModal";
 import AcquaintanceListModal from "@/components/mypage/AcquaintanceListModal";
@@ -318,6 +319,8 @@ export default function MyPage() {
           onClose={() => setShowAcqModal(false)}
         />
       )}
+
+      <InviteFriends />
 
       {/* 계정 */}
       <div className="w-full max-w-md mx-auto px-5 mb-5">
