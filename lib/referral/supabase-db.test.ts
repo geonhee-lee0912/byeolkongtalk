@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseReferralDb } from "./supabase-db.ts";
 
-type Result = { data?: unknown; error?: { code?: string; message?: string } | null; count?: number | null };
+type Result = { data?: unknown; error?: { code?: string; message?: string; details?: string } | null; count?: number | null };
 type Call = unknown[];
 
 function makeFake(results: Record<string, Result>) {
@@ -38,6 +38,13 @@ test("insertPending: 23505 면 exists, 다른 오류는 throw", async () => {
   assert.equal(await makeFake({ referrals: {} }).db.insertPending(args), "inserted");
   assert.equal(await makeFake({ referrals: { error: { code: "23505" } } }).db.insertPending(args), "exists");
   await assert.rejects(makeFake({ referrals: { error: { code: "XX000", message: "boom" } } }).db.insertPending(args));
+  // 원문 details(회원 번호가 실린다)는 던지는 오류에 안 실린다 — error_logs 는 탈퇴 뒤에도 남는다
+  const leaky = { code: "23503", message: "fk", details: "Key (inviter_user_id)=(9f8e7d6c-0000-4000-8000-aaaaaaaaaaaa) is not present" };
+  await assert.rejects(makeFake({ referrals: { error: leaky } }).db.insertPending(args), (e: Error) => {
+    assert.ok(e.message.includes("23503"));
+    assert.ok(!e.message.includes("9f8e7d6c"));
+    return true;
+  });
   const f = makeFake({ referrals: {} });
   await f.db.insertPending(args);
   assert.deepEqual(f.calls("referrals"), [["insert", { invitee_user_id: "B", inviter_user_id: "A", code: "abcd2345" }]]);
