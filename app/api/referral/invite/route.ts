@@ -5,9 +5,10 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { chargeStars } from "@/lib/stars";
 import { logError } from "@/lib/logger";
 import { getMissingConsents } from "@/lib/consent/gate";
-import { inviteViewAfterConsent } from "@/lib/referral/referral";
+import { inviteViewAfterConsent, referralCookieValue } from "@/lib/referral/referral";
 import { supabaseReferralDb } from "@/lib/referral/supabase-db";
-import { REFERRAL_INVITEE_STARS, WELCOME_BONUS_STARS } from "@/lib/constants";
+import { REFERRAL_INVITEE_STARS, WELCOME_BONUS_STARS, REFERRAL_MARKER_MAX_AGE_SEC } from "@/lib/constants";
+import { REFERRAL_COOKIE } from "@/lib/referral/code";
 
 export const dynamic = "force-dynamic";
 
@@ -25,15 +26,33 @@ export async function GET(request: Request) {
       chargeStars,
       code ?? "",
       userId,
-      async (id) => (await getMissingConsents(supabase, id)).length === 0,
+      // 동의 조회가 던지면 '아직 안 끝남'으로 — 화면 전체를 500 으로 죽이지 않는다
+      async (id) => {
+        try {
+          return (await getMissingConsents(supabase, id)).length === 0;
+        } catch {
+          return false;
+        }
+      },
       (err) => logError(err, { route: ROUTE, userId: userId ?? undefined, extra: { step: "referral_grant_retry" } }),
     );
-    return NextResponse.json(
+    const res = NextResponse.json(
       { ...view, inviteeStars: REFERRAL_INVITEE_STARS, welcomeStars: WELCOME_BONUS_STARS },
       { headers: NO_STORE },
     );
+    // 서버가 유일한 쓰는 쪽 — 클라이언트가 읽어야 하므로 httpOnly 아님(hasReferralMarker)
+    const cookieCode = referralCookieValue(view, code ?? "");
+    if (cookieCode) {
+      res.cookies.set(REFERRAL_COOKIE, cookieCode, {
+        path: "/",
+        maxAge: REFERRAL_MARKER_MAX_AGE_SEC,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+      });
+    }
+    return res;
   } catch (err) {
-    logError(err, { route: ROUTE, userId: userId ?? undefined });
+    await logError(err, { route: ROUTE, userId: userId ?? undefined });
     return NextResponse.json({ error: "referral_failed" }, { status: 500, headers: NO_STORE });
   }
 }

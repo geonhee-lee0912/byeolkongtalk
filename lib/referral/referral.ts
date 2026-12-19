@@ -93,6 +93,11 @@ export type InviteView = {
   invited: "none" | "pending" | "granted";
 };
 
+/** 초대 쿠키에 남길 코드 — 유효한 코드로 들어온 비회원일 때만(서버가 쓴다). 아니면 null */
+export function referralCookieValue(view: InviteView, code: string): string | null {
+  return view.codeValid && view.viewer === "guest" && isValidReferralCode(code) ? code : null;
+}
+
 /** 초대 페이지가 보여줄 상태 */
 export async function inviteView(
   db: ReferralDb,

@@ -88,7 +88,7 @@ export default function AuthBootstrap() {
     welcomePathRef.current = pathname;
     let intent = false;
     try {
-      if (sp.get("login") === "success" && sp.get("welcome") === "1" && pathname !== "/start" && !pathname.startsWith("/invite/")) {
+      if (sp.get("login") === "success" && sp.get("welcome") === "1" && pathname !== "/start") {
         sessionStorage.setItem(WELCOME_PENDING, "1");
       }
       intent = sessionStorage.getItem(WELCOME_PENDING) === "1";

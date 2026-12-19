@@ -6,6 +6,7 @@ import {
   getOrCreateReferralCode,
   inviteView,
   inviteViewAfterConsent,
+  referralCookieValue,
   type ReferralDb,
   type ReferralRow,
   type ChargeFn,
@@ -208,4 +209,11 @@ test("inviteViewAfterConsent — 비회원이면 consentComplete 를 부르지 �
     assert.fail("called");
   }, () => {});
   assert.deepEqual(v, { codeValid: true, viewer: "guest", invited: "none" });
+});
+
+test("초대 쿠키 값 — 유효한 비회원만 코드, 나머지는 null", () => {
+  assert.equal(referralCookieValue({ codeValid: true, viewer: "guest", invited: "none" }, CODE), CODE);
+  assert.equal(referralCookieValue({ codeValid: false, viewer: "guest", invited: "none" }, CODE), null);
+  assert.equal(referralCookieValue({ codeValid: true, viewer: "guest", invited: "none" }, "zz"), null);
+  assert.equal(referralCookieValue({ codeValid: true, viewer: "member", invited: "none" }, CODE), null);
 });

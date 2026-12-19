@@ -12,3 +12,13 @@ test("화면 고르기", () => {
   assert.equal(inviteScreen({ codeValid: true, viewer: "member", invited: "granted" }, "clear"), "done");
   assert.equal(inviteScreen({ codeValid: false, viewer: "member", invited: "none" }, "clear"), "member");
 });
+
+test("방금 가입했는데 초대 기록이 없으면 joined, 플래그 없으면 member 그대로", () => {
+  const v = { codeValid: true, viewer: "member", invited: "none" } as const;
+  assert.equal(inviteScreen(v, "clear", true), "joined");
+  assert.equal(inviteScreen(v, "clear", false), "member");
+  assert.equal(inviteScreen(v, "clear"), "member");
+  assert.equal(inviteScreen({ ...v, invited: "granted" }, "clear", true), "done");
+  assert.equal(inviteScreen({ ...v, invited: "pending" }, "clear", true), "pending");
+  assert.equal(inviteScreen({ codeValid: true, viewer: "guest", invited: "none" }, "clear", true), "invite");
+});
