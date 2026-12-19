@@ -1,6 +1,6 @@
 "use client";
 
-// 웹 '앱 받기' — 홈 맨 위 띠(AppInstallStrip)와 결과 화면 카드(AppInstallCard).
+// 웹 '앱 받기' — 홈 맨 위 띠(AppInstallStrip)와 결과 화면 카드(AppInstallCard), 초대 가입 끝 화면의 큰 버튼(AppInstallButton).
 // 설계 docs/superpowers/specs/2026-12-14-웹-앱받기-배너-design.md · 시안 docs/superpowers/specs/assets/2026-12-14-웹-앱받기/
 // 서버는 기기와 숨김 기록을 모르므로 마운트 뒤에 판정해서 그린다(서버 HTML·첫 그림엔 없음).
 // 폰 웹에서만: 우리 앱 웹뷰는 web-only 로 숨기고, 판정에서도 빼 둔다(web-only CSS 가 늦어도 그리지 않게).
@@ -14,7 +14,8 @@ import {
 } from "@/lib/app-install";
 import { hasReferralMarker } from "@/lib/referral/code";
 
-function useStoreOs(): StoreOs | null {
+/** 이 브라우저의 스토어 — 폰 웹만. 우리 앱 웹뷰·PC 는 null(그리지 않는다). 마운트 뒤에 정해진다 */
+export function useStoreOs(): StoreOs | null {
   const [os, setOs] = useState<StoreOs | null>(null);
   useEffect(() => {
     if (getAppInfo()) return;
@@ -85,7 +86,7 @@ export function AppInstallStrip() {
 }
 
 /** 결과 화면 카드 — 닫기 없음. 공유로 남이 연 화면엔 부르는 쪽이 넣지 않는다 */
-export function AppInstallCard({ slot }: { slot: "web_tarot_result" | "web_fortune_result" | "web_invite_done" }) {
+export function AppInstallCard({ slot }: { slot: "web_tarot_result" | "web_fortune_result" }) {
   const os = useStoreOs();
   // 초대 표시가 있으면 카드도 숨김(첫 그림 깜빡임 방지로 기본 숨김, 마운트 뒤 판정)
   const [hidden, setHidden] = useState(true);
@@ -106,5 +107,15 @@ export function AppInstallCard({ slot }: { slot: "web_tarot_result" | "web_fortu
         </a>
       </div>
     </div>
+  );
+}
+
+/** 초대 가입 끝 화면 맨 아래 버튼 묶음의 '앱 받기'(운영자 12-19 시안) — 그릴지는 부르는 쪽이 useStoreOs 로 정한다.
+ *  그 화면은 가입 콜백이 초대 표시를 지운 뒤라 초대 가드가 필요 없다 */
+export function AppInstallButton({ slot, os }: { slot: "web_invite_done"; os: StoreOs }) {
+  return (
+    <a href={storeUrl(os, slot)} onClick={() => track(slot, os)} className="web-only btn btn-primary btn-lg">
+      {APP_INSTALL_COPY.cta}
+    </a>
   );
 }

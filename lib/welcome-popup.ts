@@ -16,5 +16,7 @@ export function shouldShowWelcomePopup(p: {
   if (!p.loggedIn) return false;
   if (p.consentPending) return false;
   if (p.pathname === "/start") return false; // /start 는 자기 팝업(app/start/page.tsx)
+  // 초대 페이지는 가입 끝 화면이 웰컴 별·초대 선물·앱 받기를 한 번에 말한다(app/invite/[code]/page.tsx)
+  if (p.pathname.startsWith("/invite/")) return false;
   return typeof p.balance === "number" && p.balance >= WELCOME_BONUS_STARS;
 }

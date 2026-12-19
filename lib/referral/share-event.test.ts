@@ -9,15 +9,17 @@ const buttons = read("../../components/referral/InviteShareButtons.tsx");
 const mypage = read("../../components/mypage/InviteFriends.tsx");
 const invitePage = read("../../app/invite/[code]/page.tsx");
 
-test("공유 버튼 3개가 각각 invite_share_clicked 를 method 와 함께 보낸다", () => {
-  assert.equal(buttons.match(/trackUiEvent\("invite_share_clicked"/g)?.length, 3);
-  for (const m of ["copy", "kakao", "device"]) {
+test("공유 버튼 2개(카카오톡·링크 복사)가 각각 invite_share_clicked 를 method 와 함께 보낸다", () => {
+  assert.equal(buttons.match(/trackUiEvent\("invite_share_clicked"/g)?.length, 2);
+  for (const m of ["copy", "kakao"]) {
     assert.match(buttons, new RegExp(`method:\\s*"${m}"`));
   }
-  // 세 호출 모두 meta 안에 surface 를 넘긴다(prop 선언만으로 통과하지 않게)
+  // 폰 공유창 버튼('링크 보내기')은 '링크 복사'로 바뀌었다(운영자 12-19)
+  assert.doesNotMatch(buttons, /method:\s*"device"/);
+  // 두 호출 모두 meta 안에 surface 를 넘긴다(prop 선언만으로 통과하지 않게)
   assert.equal(
     buttons.match(/trackUiEvent\("invite_share_clicked",\s*\{\s*meta:\s*\{[^}]*surface/g)?.length,
-    3,
+    2,
   );
 });
 
