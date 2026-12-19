@@ -17,6 +17,10 @@ test("UI_EVENTS — 웹 '앱 받기' 누름이 등록돼 있다", () => {
   assert.equal(isUiEvent("app_install_clicked"), true);
 });
 
+test("UI_EVENTS — 친구 초대 공유 버튼 누름이 등록돼 있다", () => {
+  assert.equal(isUiEvent("invite_share_clicked"), true);
+});
+
 test("UI_EVENTS — 쇼츠 안내 칸 누름이 등록돼 있다", () => {
   assert.equal(isUiEvent("shorts_tile_clicked"), true);
 });

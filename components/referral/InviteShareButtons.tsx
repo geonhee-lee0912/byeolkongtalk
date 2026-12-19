@@ -4,10 +4,19 @@
 import { useState } from "react";
 import { shareToKakao, isKakaoReady } from "@/lib/kakao-share";
 import { isShareCancel } from "@/lib/share-cancel";
+import { trackUiEvent } from "@/lib/analytics/ui-events";
 
 const SHARE_TITLE = "친구가 별콩톡에 초대했어요";
 
-export default function InviteShareButtons({ code, inviteeTotalStars }: { code: string; inviteeTotalStars: number }) {
+export default function InviteShareButtons({
+  code,
+  inviteeTotalStars,
+  surface,
+}: {
+  code: string;
+  inviteeTotalStars: number;
+  surface: "mypage" | "invite_self";
+}) {
   const [toast, setToast] = useState<string | null>(null);
 
   const say = (t: string) => {
@@ -59,16 +68,33 @@ export default function InviteShareButtons({ code, inviteeTotalStars }: { code: 
     <div className="relative w-full">
       <button
         type="button"
-        onClick={() => void copyLink()}
+        onClick={() => {
+          trackUiEvent("invite_share_clicked", { meta: { method: "copy", surface } });
+          void copyLink();
+        }}
         className="mt-1 block w-full truncate text-left text-12 text-text-light underline"
       >
         {link}
       </button>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={shareKakao} className="btn btn-primary btn-sm">
+        <button
+          type="button"
+          onClick={() => {
+            trackUiEvent("invite_share_clicked", { meta: { method: "kakao", surface } });
+            shareKakao();
+          }}
+          className="btn btn-primary btn-sm"
+        >
           카카오톡으로 보내기
         </button>
-        <button type="button" onClick={() => void shareLink()} className="btn btn-secondary btn-sm">
+        <button
+          type="button"
+          onClick={() => {
+            trackUiEvent("invite_share_clicked", { meta: { method: "device", surface } });
+            void shareLink();
+          }}
+          className="btn btn-secondary btn-sm"
+        >
           링크 보내기
         </button>
       </div>

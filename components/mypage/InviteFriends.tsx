@@ -46,7 +46,7 @@ export default function InviteFriends() {
           초대로 가입한 친구 {info.invitedCount}명 · 받은 별 {info.starsEarned}개
         </p>
         <div className="mt-2">
-          <InviteShareButtons code={info.code} inviteeTotalStars={inviteeTotal} />
+          <InviteShareButtons code={info.code} inviteeTotalStars={inviteeTotal} surface="mypage" />
         </div>
       </div>
     </div>
