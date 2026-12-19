@@ -29,7 +29,11 @@ export function parseUploadSection(md: string, id: string): UploadItem {
 export function kstToIso(s: string): string {
   const m = s.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/);
   if (!m) throw new Error(`--at 은 "YYYY-MM-DD HH:MM"(한국 시각): ${s}`);
-  return new Date(`${m[1]}T${m[2]}:00+09:00`).toISOString();
+  // 없는 날짜(2027-02-29)는 Date 가 다음 날로 넘겨 버려 미리보기와 실제 예약이 달라진다 — 한국 시각으로 되돌려 입력과 같을 때만 받는다
+  const t = new Date(`${m[1]}T${m[2]}:00+09:00`).getTime();
+  const back = Number.isNaN(t) ? "" : new Date(t + 9 * 3_600_000).toISOString().slice(0, 16);
+  if (back !== `${m[1]}T${m[2]}`) throw new Error(`--at 이 달력에 없는 날짜·시각이야: ${s}`);
+  return new Date(t).toISOString();
 }
 
 /** 유튜브가 거절하는 값을 올리기 전에 잡는다(제목 100자·설명 5000자·꺾쇠 금지·예약은 미래) */
