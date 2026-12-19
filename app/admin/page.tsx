@@ -161,11 +161,16 @@ async function loadStats() {
   //    이전 구조로는 2일치 행만 받아 계산 자체가 불가능했다.
   // ⚠️ visitor_mix 의 UV 는 **세션 시작 귀속**이라 trend 의 UV(페이지뷰 귀속)와 하루 1명 수준으로
   //    다를 수 있다. 두 지표를 같은 값으로 기대하지 말 것 — 자세한 근거는 RPC 주석.
-  // 친구 초대 한 줄 — 오늘 [today, ∞) · 어제 [yesterday, today). 한쪽이라도 실패면 줄 대신 경고(0 위장 금지)
-  const [refToday, refYesterday] = await Promise.all([
+  const todayBucket = kstDate(new Date().toISOString());
+  // 친구 초대 한 줄(admin_referral_summary)도 같이 부른다 — 오늘 [today, ∞) · 어제 [yesterday, today).
+  const [trendRes, mixRes, refToday, refYesterday] = await Promise.all([
+    supa.rpc("admin_traffic_trend", { p_since: yesterday, p_exclude }),
+    supa.rpc("admin_traffic_visitor_mix", { p_since: yesterday, p_exclude }),
     supa.rpc("admin_referral_summary", { p_since: today, p_until: null, p_exclude }),
     supa.rpc("admin_referral_summary", { p_since: yesterday, p_until: today, p_exclude }),
   ]);
+  const trafficFailed = Boolean(trendRes.error) || Boolean(mixRes.error);
+  // 한쪽이라도 실패면 줄 대신 경고(0 위장 금지)
   const referralFailed = Boolean(refToday.error || refYesterday.error);
   const referralLine = referralFailed
     ? null
@@ -173,12 +178,6 @@ async function loadStats() {
         referralCounts(((refToday.data ?? []) as Record<string, unknown>[])[0]),
         referralCounts(((refYesterday.data ?? []) as Record<string, unknown>[])[0]),
       );
-  const todayBucket = kstDate(new Date().toISOString());
-  const [trendRes, mixRes] = await Promise.all([
-    supa.rpc("admin_traffic_trend", { p_since: yesterday, p_exclude }),
-    supa.rpc("admin_traffic_visitor_mix", { p_since: yesterday, p_exclude }),
-  ]);
-  const trafficFailed = Boolean(trendRes.error) || Boolean(mixRes.error);
   const pv = pickTodayYesterday(
     fillTrafficAxis(
       ((trendRes.data ?? []) as { bucket: string; uv: number; pv: number }[]).map((r) => ({

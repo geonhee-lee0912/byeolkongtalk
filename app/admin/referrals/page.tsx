@@ -126,6 +126,9 @@ export default async function ReferralsPage({
         <p className="text-[13px] text-white/50 mt-1">
           초대 링크가 가입을 데려오는지, 별을 한 사람이 유난히 많이 받는지 — 보기만 하는 화면입니다. 날짜는 KST 자정 기준.
         </p>
+        <p className="text-[12px] text-white/40 mt-1">
+          탈퇴한 사람의 별·결제는 숫자에서 빠진다(지난 기간 숫자가 줄어들 수 있다).
+        </p>
         <div className="flex gap-2 mt-3 text-[13px]">
           {PERIODS.map((o) => (
             <Link
@@ -143,10 +146,14 @@ export default async function ReferralsPage({
         </div>
       </div>
 
-      {!stuckFailed && stuck.length > 0 && (
-        <div className="rounded-lg bg-red-500/20 text-red-300 px-4 py-2 text-[13px] font-bold">
-          별이 막힌 초대 {stuckCountLabel} — 아래 목록
-        </div>
+      {stuckFailed ? (
+        <LoadFailed block="별이 막힌 초대(admin_referral_stuck)" />
+      ) : (
+        stuck.length > 0 && (
+          <div className="rounded-lg bg-red-500/20 text-red-300 px-4 py-2 text-[13px] font-bold">
+            별이 막힌 초대 {stuckCountLabel} — 아래 목록
+          </div>
+        )
       )}
 
       {/* 1. 위 숫자 */}

@@ -14,7 +14,11 @@ test("공유 버튼 3개가 각각 invite_share_clicked 를 method 와 함께 �
   for (const m of ["copy", "kakao", "device"]) {
     assert.match(buttons, new RegExp(`method:\\s*"${m}"`));
   }
-  assert.match(buttons, /surface/);
+  // 세 호출 모두 meta 안에 surface 를 넘긴다(prop 선언만으로 통과하지 않게)
+  assert.equal(
+    buttons.match(/trackUiEvent\("invite_share_clicked",\s*\{\s*meta:\s*\{[^}]*surface/g)?.length,
+    3,
+  );
 });
 
 test("copyLink·shareLink·shareKakao 본문 안에서는 기록하지 않는다 — 폴백 연쇄가 두 번 세지 않게", () => {
