@@ -6,7 +6,10 @@ import type { SajuTalkConcern, SajuTalkDepth } from "./types.ts";
 
 export const TIMING_OFFER_MARKER = "[RECO:saju:timing]";
 
-const TIMING_QUESTION_RE = /(언제|몇\s*월|몇\s*년|시기|타이밍|올해|내년)/;
+// '나중에 연락할까'·'이번 달 안에'·'몇 주 안에'도 시기 질문이다(2026-12-19 운영 대화). 며칠·몇 주·몇 달은 지난 일(전·째·동안·만에)이면 빼고,
+// '지금'·'요즘'은 사연 속에 너무 흔해 넣지 않는다 — 후보가 돼도 제안할지는 별콩이가 지시 기준으로 정한다.
+const TIMING_QUESTION_RE =
+  /(언제|몇\s*월|몇\s*년|시기|타이밍|올해|내년|나중|조만간|이번\s*달|다음\s*달|(며칠|몇\s*(주|달|개월))(?!\s*(전|째|동안|만에)))/;
 
 /** 이 대화에서 이미 제안했나 — 칩을 띄우는 파서(parseAllRecoMarkers, 대소문자 무시)와 같은 눈으로 센다 */
 export function timingOfferedBefore(pastAssistantTexts: string[]): boolean {
