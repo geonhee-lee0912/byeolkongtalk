@@ -103,7 +103,7 @@ export default function InvitePage() {
 
       {screen === "self" && (
         <div className="mt-6 w-full">
-          <InviteShareButtons code={code} inviteeTotalStars={total} />
+          <InviteShareButtons code={code} inviteeTotalStars={total} surface="invite_self" />
         </div>
       )}
 
