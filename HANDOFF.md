@@ -8,7 +8,7 @@
 ## 지금 상태
 - 계획 6작업 중 1~5 끝(단계마다 검토, 작업마다 리뷰 통과). 남은 건 Task 6(마무리)과 실물 확인.
 - DB: 집계 함수 6개 PR #205(`claude/referral-admin-db`, base dev) — Codex 깨끗 · Claude 리뷰 중요 문제 없음 · **운영자 머지 대기**.
-- 화면(이 브랜치): 숫자 변환 함수 `lib/admin/referral.ts` · 공유 버튼 누름 기록 `invite_share_clicked` · 새 메뉴 `/admin/referrals` · 대시보드 한 줄 · 회원 상세 두 칸. 타입·전체 테스트·빌드 통과.
+- 화면(이 브랜치): 숫자 변환 함수 `lib/admin/referral.ts` · 공유 버튼 누름 기록 `invite_share_clicked` · 새 메뉴 `/admin/referrals` · 대시보드 한 줄 · 회원 상세 두 칸. 타입·전체 테스트·빌드 통과. 브랜치 전체 검토(Critical·Important 0) 뒤 작은 점 4개 반영까지 끝.
 - 이 브랜치는 `claude/referral-stars`(PR #202, 아직 dev 미머지) 위에 있다.
 
 ## 다음 할 일
