@@ -105,3 +105,24 @@ export async function inviteView(
   const invited = !row ? "none" : row.grantedAt ? "granted" : "pending";
   return { codeValid, viewer: "member", invited };
 }
+
+/** 초대 페이지 상태 + 동의 직후 새로고침이면 못 받은 지급을 다시 시도(실패 재시도는 여기뿐) */
+export async function inviteViewAfterConsent(
+  db: ReferralDb,
+  charge: ChargeFn,
+  code: string,
+  viewerUserId: string | null,
+  consentComplete: (userId: string) => Promise<boolean>,
+  onGrantError: (err: unknown) => Promise<void> | void,
+): Promise<InviteView> {
+  const view = await inviteView(db, code, viewerUserId);
+  if (view.viewer !== "member" || view.invited !== "pending" || !viewerUserId) return view;
+  if (!(await consentComplete(viewerUserId))) return view;
+  try {
+    await grantPendingReferral(db, charge, viewerUserId);
+    return { ...view, invited: "granted" };
+  } catch (err) {
+    await onGrantError(err);
+    return view;
+  }
+}

@@ -5,6 +5,7 @@ import {
   grantPendingReferral,
   getOrCreateReferralCode,
   inviteView,
+  inviteViewAfterConsent,
   type ReferralDb,
   type ReferralRow,
   type ChargeFn,
@@ -170,4 +171,41 @@ test("inviteView", async () => {
   assert.deepEqual(await inviteView(db, CODE, null), { codeValid: true, viewer: "guest", invited: "none" });
   await grantPendingReferral(db, charge, "B");
   assert.deepEqual(await inviteView(db, CODE, "B"), { codeValid: true, viewer: "member", invited: "granted" });
+});
+
+test("inviteViewAfterConsent — 동의 완료한 대기 회원이면 지급하고 granted", async () => {
+  const { fake, db, charge } = makeFake();
+  await recordReferralOnSignUp(baseOf(db));
+  const v = await inviteViewAfterConsent(db, charge, CODE, "B", async () => true, () => assert.fail("no error"));
+  assert.deepEqual(v, { codeValid: true, viewer: "member", invited: "granted" });
+  assert.equal(fake.charges.length, 2);
+});
+
+test("inviteViewAfterConsent — 동의가 덜 됐으면 대기 그대로, 지급 없음", async () => {
+  const { fake, db, charge } = makeFake();
+  await recordReferralOnSignUp(baseOf(db));
+  const v = await inviteViewAfterConsent(db, charge, CODE, "B", async () => false, () => assert.fail("no error"));
+  assert.equal(v.invited, "pending");
+  assert.equal(fake.charges.length, 0);
+});
+
+test("inviteViewAfterConsent — 지급 실패는 onGrantError 한 번, 대기 그대로", async () => {
+  const { fake, db, charge } = makeFake();
+  await recordReferralOnSignUp(baseOf(db));
+  fake.failCharge = "referral_invitee:B";
+  let errs = 0;
+  const v = await inviteViewAfterConsent(db, charge, CODE, "B", async () => true, () => {
+    errs++;
+  });
+  assert.equal(errs, 1);
+  assert.equal(v.invited, "pending");
+  assert.equal(fake.rows.get("B")!.grantedAt, null);
+});
+
+test("inviteViewAfterConsent — 비회원이면 consentComplete 를 부르지 않는다", async () => {
+  const { db, charge } = makeFake();
+  const v = await inviteViewAfterConsent(db, charge, CODE, null, async () => {
+    assert.fail("called");
+  }, () => {});
+  assert.deepEqual(v, { codeValid: true, viewer: "guest", invited: "none" });
 });
