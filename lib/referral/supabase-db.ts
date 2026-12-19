@@ -5,6 +5,7 @@ import type { ReferralDb, ReferralRow } from "./referral.ts";
 import { dbFailure } from "../auth/db-failure.ts";
 
 const UNIQUE_VIOLATION = "23505";
+const SUMMARY_PAGE = 1000; // 한 번에 달라는 행 수 — 서버 상한이 더 작아도 받은 만큼 넘기니 합은 맞다
 
 export function supabaseReferralDb(supabase: SupabaseClient): ReferralDb {
   return {
@@ -72,16 +73,25 @@ export function supabaseReferralDb(supabase: SupabaseClient): ReferralDb {
     },
 
     async inviterSummary(userId) {
-      // 화면 표시용. Supabase Max rows 가 조용히 잘라서 1,000건을 넘는 회원은 starsEarned 가 모자랄 수 있다(invitedCount 는 count 라 정확)
-      const { data, error, count, status } = await supabase
-        .from("star_transactions")
-        .select("amount", { count: "exact" })
-        .eq("user_id", userId)
-        .eq("source", "referral_inviter")
-        .limit(1000);
-      if (error) throw dbFailure("referral summary", error, status);
-      const starsEarned = (data ?? []).reduce((sum, r) => sum + (r.amount as number), 0);
-      return { invitedCount: count ?? 0, starsEarned };
+      // 화면 표시용. Supabase Max rows 가 한 번에 받는 행을 조용히 자르므로(AGENTS.md) 받은 만큼 넘기며 빈 쪽이 나올 때까지 더한다.
+      // 쪽마다 같은 순서가 되도록 id(기본 키)로 정렬한다 — 순서가 없으면 쪽 사이에 행이 겹치거나 빠진다.
+      let invitedCount = 0;
+      let starsEarned = 0;
+      for (;;) {
+        const { data, error, status } = await supabase
+          .from("star_transactions")
+          .select("amount")
+          .eq("user_id", userId)
+          .eq("source", "referral_inviter")
+          .order("id")
+          .range(invitedCount, invitedCount + SUMMARY_PAGE - 1);
+        if (error) throw dbFailure("referral summary", error, status);
+        const rows = data ?? [];
+        if (rows.length === 0) break;
+        invitedCount += rows.length;
+        for (const r of rows) starsEarned += r.amount as number;
+      }
+      return { invitedCount, starsEarned };
     },
   };
 }

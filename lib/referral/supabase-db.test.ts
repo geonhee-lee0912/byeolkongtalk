@@ -68,19 +68,74 @@ test("markGranted 는 granted_at 이 null 인 줄만 고친다", async () => {
   await assert.rejects(makeFake({ referrals: { error: { code: "XX000" } } }).db.markGranted("B"));
 });
 
-test("inviterSummary: star_transactions 의 referral_inviter 를 센다", async () => {
-  const f = makeFake({ star_transactions: { data: [{ amount: 10 }, { amount: 10 }], count: 2 } });
-  assert.deepEqual(await f.db.inviterSummary("A"), { invitedCount: 2, starsEarned: 20 });
-  assert.deepEqual(f.calls("star_transactions"), [
-    ["select", "amount", { count: "exact" }],
+// star_transactions 만 흉내 — order·range 를 지키고, 더 달라고 해도 서버 Max rows(cap) 행까지만 준다(Supabase 가 조용히 자르는 것)
+function makePagedFake(rows: { id: string; amount: number }[], cap = 1000, error: Result["error"] = null) {
+  const calls: Call[] = [];
+  const client = {
+    from(table: string) {
+      assert.equal(table, "star_transactions");
+      let start = 0;
+      let end = Number.POSITIVE_INFINITY;
+      let ordered = false;
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "eq"]) {
+        q[m] = (...args: unknown[]) => {
+          calls.push([m, ...args]);
+          return q;
+        };
+      }
+      q.order = (...args: unknown[]) => {
+        calls.push(["order", ...args]);
+        ordered = true;
+        return q;
+      };
+      q.range = (a: number, b: number) => {
+        calls.push(["range", a, b]);
+        start = a;
+        end = b;
+        return q;
+      };
+      q.then = (ok: (v: unknown) => unknown, ng: (e: unknown) => unknown) => {
+        const sorted = ordered ? [...rows].sort((x, y) => x.id.localeCompare(y.id)) : rows;
+        const page = sorted.slice(start, Math.min(end + 1, start + cap)).map((r) => ({ amount: r.amount }));
+        return Promise.resolve({ data: error ? null : page, error, status: error ? 500 : 200 }).then(ok, ng);
+      };
+      return q;
+    },
+  };
+  return { db: supabaseReferralDb(client as unknown as SupabaseClient), calls };
+}
+
+const txRows = (n: number, amountOf: (i: number) => number) =>
+  Array.from({ length: n }, (_, i) => ({ id: `t${String(i).padStart(5, "0")}`, amount: amountOf(i) }));
+
+test("inviterSummary: Max rows(1,000)를 넘어도 끝까지 넘겨 더한다 — 1,001건이면 1,001건 전부", async () => {
+  const f = makePagedFake(txRows(1001, () => 50));
+  assert.deepEqual(await f.db.inviterSummary("A"), { invitedCount: 1001, starsEarned: 50050 });
+  assert.deepEqual(f.calls.slice(0, 5), [
+    ["select", "amount"],
     ["eq", "user_id", "A"],
     ["eq", "source", "referral_inviter"],
-    ["limit", 1000],
+    ["order", "id"],
+    ["range", 0, 999],
   ]);
-  assert.deepEqual(await makeFake({ star_transactions: { data: [], count: null } }).db.inviterSummary("A"), {
-    invitedCount: 0,
-    starsEarned: 0,
-  });
+  // 받은 만큼 넘기고, 빈 쪽이 나오면 멈춘다
+  assert.deepEqual(
+    f.calls.filter((c) => c[0] === "range"),
+    [["range", 0, 999], ["range", 1000, 1999], ["range", 1001, 2000]],
+  );
+});
+
+test("inviterSummary: 서버 상한이 한 번에 달라는 수보다 작아도 빠짐없이 더한다", async () => {
+  const f = makePagedFake(txRows(650, (i) => (i % 2 ? 50 : 10)), 300);
+  assert.deepEqual(await f.db.inviterSummary("A"), { invitedCount: 650, starsEarned: 325 * 50 + 325 * 10 });
+});
+
+test("inviterSummary: 없으면 0 · 오류는 throw", async () => {
+  const empty = makePagedFake([]);
+  assert.deepEqual(await empty.db.inviterSummary("A"), { invitedCount: 0, starsEarned: 0 });
+  assert.equal(empty.calls.filter((c) => c[0] === "range").length, 1);
+  await assert.rejects(makePagedFake(txRows(3, () => 50), 1000, { code: "XX000" }).db.inviterSummary("A"));
 });
 
 test("findByInvitee: 행을 ReferralRow 로, 없으면 null", async () => {
