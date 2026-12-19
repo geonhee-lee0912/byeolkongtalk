@@ -68,3 +68,35 @@ test("인스타 3초 넘김·쇼츠 이탈 표", () => {
   assert.match(md, /\| v1 \| 30 \| 91% \| 55% \| 40% \| 7\.5~9초 \(-12%p\) \| 0\.62 \|/);
   assert.match(md, /\| v2 \| .*HTTP 400/);
 });
+
+// 쇼츠 안내 페이지 칸별 표(설계 2026-12-19-쇼츠-시리즈-안내페이지 §6) — 지인 제외 목록은 env 로만, 꼬리표 없이 온 사람도 센다
+test("shorts-tiles.sql 은 앞자리를 적지 않고 자리표시를 쓴다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { buildLandingsSql } = await import("./weekly-report.ts");
+  const raw = readFileSync(new URL("./shorts-tiles.sql", import.meta.url), "utf8");
+  assert.doesNotMatch(raw, /'[0-9a-f]{8}'/);
+  assert.match(raw, /\/\*EXCLUDED_USER_PREFIXES\*\//);
+  assert.match(buildLandingsSql(raw, { CONTENT_EXCLUDED_USER_PREFIXES: "aaaaaaaa" }), /'aaaaaaaa'/);
+});
+
+test("shorts-tiles.sql 은 utm 으로 거르지 않는다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const raw = readFileSync(new URL("./shorts-tiles.sql", import.meta.url), "utf8");
+  assert.doesNotMatch(raw, /utm_source/);
+  assert.match(raw, /shorts_tile_clicked/);
+});
+
+test("쇼츠 안내 칸 표", () => {
+  const md = buildReport({
+    week: "2026-12-21",
+    sources: {
+      shorts: [
+        { category: "(본 사람)", people: 5, new_visitors: 3, logged_in: 1, read_after: 1 },
+        { category: "fact_bomb", people: 2, new_visitors: 1, logged_in: 1, read_after: 0 },
+      ],
+    },
+    errors: {},
+  });
+  assert.match(md, /## 쇼츠 안내 페이지/);
+  assert.match(md, /\| fact_bomb \| 2 \| 1 \| 1 \| 0 \|/);
+});
