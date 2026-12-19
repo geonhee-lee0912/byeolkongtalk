@@ -34,12 +34,12 @@ export const FIRST_CHARGE_BONUS_RATE = 0.2;
  * 설계: docs/superpowers/specs/2026-08-09-survey-이탈조사-design.md */
 export const SURVEY_REWARD_STARS = 10;
 
-/** 친구 초대 — 초대 링크로 가입·동의까지 마친 친구가 받는 별. 운영자 확정 전 임시값 — 운영 배포 전 확정 */
-export const REFERRAL_INVITEE_STARS = 10;
-/** 친구 초대 — 초대한 사람이 받는 별. 운영자 확정 전 임시값 — 운영 배포 전 확정 */
-export const REFERRAL_INVITER_STARS = 10;
-/** 친구 초대 표시 쿠키(byeolkong_ref) 유효 시간(초). 운영자 확정 전 임시값 — 운영 배포 전 확정 */
-export const REFERRAL_MARKER_MAX_AGE_SEC = 86400;
+/** 친구 초대 — 초대 링크로 가입·동의까지 마친 친구가 받는 별(웰컴 별과 합쳐 친구가 받는 전체). 운영자 확정 12-19 */
+export const REFERRAL_INVITEE_STARS = 15;
+/** 친구 초대 — 초대한 사람이 받는 별. 운영자 확정 12-19 */
+export const REFERRAL_INVITER_STARS = 50;
+/** 친구 초대 표시 쿠키(byeolkong_ref) 유효 시간(초) = 7일. 운영자 확정 12-19 — 바꾸면 처리방침 제8조 byeolkong_ref 줄도 같이 */
+export const REFERRAL_MARKER_MAX_AGE_SEC = 7 * 24 * 60 * 60;
 
 /** 별자리 1개 최대 인원(호스트 포함). 라벨 표시 상한(lib/byeoljari/scale.ts showLabels)과 일치. */
 export const MAX_STAR_MAP_MEMBERS = 20;

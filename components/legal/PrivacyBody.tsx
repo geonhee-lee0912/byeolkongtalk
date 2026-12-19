@@ -607,7 +607,7 @@ export default function PrivacyBody() {
             <li><b className="break-words">byeolkong_acq</b>: 광고·홍보 링크로 처음 방문한 때의 유입 경로(광고 클릭 식별자, UTM 등),
               최대 30일간 유효 (SameSite=Lax)</li>
             <li><b className="break-words">byeolkong_ref</b>: 친구 초대 링크로 들어온 사실(초대 코드),
-              최대 하루 유효 (SameSite=Lax)</li>
+              최대 7일 유효 (SameSite=Lax)</li>
             <li><b>_fbp, _fbc</b>: Meta 광고 성과 측정 쿠키 (제8조의2 참고)</li>
           </ul>
           <p className="mt-2">
