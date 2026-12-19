@@ -9,6 +9,7 @@ import { getKakaoToken, getKakaoUser } from "@/lib/kakao";
 import { setUserCookie } from "@/lib/session";
 import { logError, logWarn, ctxFromRequest } from "@/lib/logger";
 import { ACQ_COOKIE } from "@/lib/acquisition";
+import { REFERRAL_COOKIE } from "@/lib/referral/code";
 import { safeNextPath } from "@/lib/safe-internal-path";
 import { loginFailRedirectUrl } from "@/lib/auth-redirect";
 import { signIn } from "@/lib/auth/sign-in";
@@ -101,7 +102,7 @@ export async function GET(request: NextRequest) {
     // 3. 회원 찾기·만들기 — 신규면 유입 기록·별 잔액·웰컴 별·CAPI 까지(lib/auth/sign-in-deps.ts)
     const result = await signIn(
       { provider: "kakao", providerUserId: String(kakaoId), nickname, profileImg },
-      supabaseSignInDeps(request, "/api/auth/kakao")
+      supabaseSignInDeps(request, "/api/auth/kakao", { referral: true })
     );
     if (!result.ok) {
       return failRedirect(result.reason);
@@ -130,6 +131,8 @@ export async function GET(request: NextRequest) {
       path: "/",
       maxAge: 0,
     });
+    // 초대 쿠키도 같은 1회성 소비
+    res.cookies.set(REFERRAL_COOKIE, "", { path: "/", maxAge: 0 });
     return res;
   } catch (err) {
     await logError(err, ctxFromRequest(request, { route: "/api/auth/kakao" }));

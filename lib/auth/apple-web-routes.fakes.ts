@@ -41,6 +41,7 @@ type State = {
   /** supabaseSignInDeps 를 부른 인자 — 로그 라벨과, 유입 쿠키(acq·anon)·CAPI 신호(_fbp·_fbc)를 읽을 요청 */
   depsRoute: string | null;
   depsRequest: unknown;
+  depsOpts: { referral?: boolean } | null;
   logs: LoggedEntry[];
 };
 
@@ -60,6 +61,7 @@ function fresh(): State {
     newUserHash: null,
     depsRoute: null,
     depsRequest: null,
+    depsOpts: null,
     logs: [],
   };
 }
@@ -108,9 +110,10 @@ export async function exchangeAppleCode(
 }
 
 // ── @/lib/auth/sign-in-deps ──
-export function supabaseSignInDeps(request: unknown, route: string): SignInDeps {
+export function supabaseSignInDeps(request: unknown, route: string, opts: { referral?: boolean } = {}): SignInDeps {
   state.depsRequest = request;
   state.depsRoute = route;
+  state.depsOpts = opts;
   return {
     findIdentityUserId: async () => state.existingUserId,
     findLegacyKakaoUserId: async () => null,
