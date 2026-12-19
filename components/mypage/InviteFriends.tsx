@@ -44,6 +44,15 @@ export default function InviteFriends() {
   const link = `${location.origin}/invite/${info.code}`;
   const description = `지금 가입하면 별 ${info.inviteeStars}개를 받아요`;
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      say("링크를 복사했어요");
+    } catch {
+      say("복사를 못 했어요");
+    }
+  };
+
   // 모바일은 기기 공유창, 아니면(또는 취소 외 실패) 링크 복사
   const shareLink = async () => {
     const isMobile =
@@ -57,12 +66,7 @@ export default function InviteFriends() {
         /* 그 밖의 실패 — 링크 복사로 */
       }
     }
-    try {
-      await navigator.clipboard.writeText(link);
-      say("링크를 복사했어요");
-    } catch {
-      say("복사를 못 했어요");
-    }
+    await copyLink();
   };
 
   const shareKakao = () => {
@@ -88,6 +92,13 @@ export default function InviteFriends() {
       <div className="text-15 font-bold text-eye-purple mb-3">친구 초대</div>
       <div className="card relative">
         <p className="text-13 text-eye-purple font-medium">{rule}</p>
+        <button
+          type="button"
+          onClick={() => void copyLink()}
+          className="mt-1 block w-full truncate text-left text-12 text-text-light underline"
+        >
+          {link}
+        </button>
         <p className="mt-1 text-12 text-text-light">
           초대로 가입한 친구 {info.invitedCount}명 · 받은 별 {info.starsEarned}개
         </p>

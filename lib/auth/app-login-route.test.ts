@@ -521,6 +521,7 @@ test("앱 카카오·애플 — 초대 표시를 읽지 않는다(웹 가입 라
   const { kakao, apple, fakes } = await load();
   fakes.reset();
   await kakao(kakaoReq({ accessToken: "kakao-at", platform: "android" }));
+  assert.notEqual(fakes.state.depsRoute, null); // 라우트가 실제로 불렸는지 — 아니면 아래 단언이 빈 채로 통과한다
   assert.ok(!fakes.state.depsOpts?.referral);
   fakes.reset();
   await apple(appleReq(appleBody()));

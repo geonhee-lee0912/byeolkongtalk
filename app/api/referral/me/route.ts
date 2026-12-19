@@ -26,7 +26,7 @@ export async function GET() {
       { headers: NO_STORE },
     );
   } catch (err) {
-    logError(err, { route: ROUTE, userId });
+    await logError(err, { route: ROUTE, userId });
     return NextResponse.json({ error: "referral_failed" }, { status: 500, headers: NO_STORE });
   }
 }

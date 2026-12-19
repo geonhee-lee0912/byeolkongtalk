@@ -34,8 +34,6 @@ export default function robots(): MetadataRoute.Robots {
           // 2026-07-31 추가 — 이 목록에서 유일하게 빠져 있었다(의도가 아니라 누락).
           // 그 탓에 상품 화면 중 /relationship 만 색인 가능한 상태였다.
           "/relationship",
-          // 초대 링크는 개인 링크라 검색 표면이 아니다
-          "/invite",
         ],
       },
     ],
