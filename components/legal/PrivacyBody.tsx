@@ -1,5 +1,5 @@
 // 개인정보처리방침 본문 — /privacy 페이지와 동의 화면의 문서 시트(components/consent/DocSheet)가 같이 쓴다.
-// 운영자 검토 반영(12-11, 설계 2026-12-10 §5). 시행일은 배포 날 아래 상수와 lib/legal/archive.ts 의 판 날짜를 같이 바꾼다.
+// 운영자 검토 반영(12-11, 설계 2026-12-10 §5). 시행일은 배포 날 SHIM_DATE 와 lib/legal/archive.ts 의 판 날짜를 같이 바꾼다(CONSENT_REVISION_DATE 는 고정 — 동의 화면 판 날짜).
 
 const SHIM_DATE = "2026년 ○월 ○일";
 const CONSENT_REVISION_DATE = "2026년 12월 14일"; // 동의 화면이 시작된 판 — 아래 미동의 정리 기준일·지난 개정 이력은 이 날짜에 묶인다
@@ -596,7 +596,7 @@ export default function PrivacyBody() {
         </Article>
 
         <Article title="제8조 (쿠키의 사용)">
-          회사는 회원의 로그인 상태 유지와 게스트 식별, 광고 성과 측정을 위해
+          회사는 회원의 로그인 상태 유지와 게스트 식별, 광고 성과 측정, 친구 초대 확인을 위해
           다음 쿠키를 사용합니다.
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li><b>byeolkong_anon_id</b>: 익명 식별자 (HttpOnly, Secure, SameSite=Lax)</li>
@@ -732,7 +732,7 @@ export default function PrivacyBody() {
             개정 이력: {SHIM_DATE} 개정 — 친구 초대 항목·쿠키 추가(제1조·제3조·제4조·제8조)
           </p>
           <p>
-            개정 이력: {CONSENT_REVISION_DATE} 개정 — 처리 근거를 &lsquo;동의 없이 처리하는
+            {CONSENT_REVISION_DATE} 개정 — 처리 근거를 &lsquo;동의 없이 처리하는
             개인정보&rsquo;와 &lsquo;동의를 받아 처리하는 개인정보&rsquo;로 나눔(제3조),
             운영자 열람(제3조), 민감정보 조항 신설(제3조의2), 약관 동의 기록·앱
             결제 항목(제1조), 재가입 혜택 해시 보관 3년·위기 기록 탈퇴 시
