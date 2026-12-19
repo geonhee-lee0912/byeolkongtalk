@@ -12,6 +12,7 @@ import {
   APP_INSTALL_COPY, hideStrip, isStripHidden, storeTarget, storeUrl,
   type AppInstallSlot, type StoreOs,
 } from "@/lib/app-install";
+import { hasReferralMarker } from "@/lib/referral/code";
 
 function useStoreOs(): StoreOs | null {
   const [os, setOs] = useState<StoreOs | null>(null);
@@ -43,7 +44,8 @@ export function AppInstallStrip() {
   const os = useStoreOs();
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
-    setHidden(isStripHidden(() => localStorage, Date.now()));
+    // 초대받아 온 브라우저는 띠도 안 그린다(가입을 먼저 마친다)
+    setHidden(isStripHidden(() => localStorage, Date.now()) || hasReferralMarker(document.cookie));
   }, []);
   if (!os || hidden) return null;
 
@@ -85,7 +87,12 @@ export function AppInstallStrip() {
 /** 결과 화면 카드 — 닫기 없음. 공유로 남이 연 화면엔 부르는 쪽이 넣지 않는다 */
 export function AppInstallCard({ slot }: { slot: "web_tarot_result" | "web_fortune_result" | "web_invite_done" }) {
   const os = useStoreOs();
-  if (!os) return null;
+  // 초대 표시가 있으면 카드도 숨김(첫 그림 깜빡임 방지로 기본 숨김, 마운트 뒤 판정)
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    setHidden(hasReferralMarker(document.cookie));
+  }, []);
+  if (!os || hidden) return null;
   return (
     <div className="web-only w-full max-w-md mx-auto px-5 mt-4">
       <div className="flex items-center gap-3 rounded-2xl bg-white shadow-card py-3.5 pr-3 pl-3.5">
