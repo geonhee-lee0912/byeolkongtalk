@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = getServiceSupabase();
-  const [user, balance, profiles, readings, actions, bonusTx, consents, ad] = await Promise.all([
+  const [user, balance, profiles, readings, actions, bonusTx, inviterTx, consents, ad] = await Promise.all([
     supabase.from("users").select("*").eq("id", id).single(),
     supabase.from("star_balances").select("balance").eq("user_id", id).single(),
     supabase.from("user_profiles").select("*").eq("user_id", id),
@@ -41,7 +41,12 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
     supabase.from("star_transactions")
       .select("source, amount")
       .eq("user_id", id)
-      .in("source", ["welcome_bonus", "first_charge_bonus", "referral_invitee", "referral_inviter"]),
+      .in("source", ["welcome_bonus", "first_charge_bonus", "referral_invitee"]),
+    // 초대한 사람 몫은 횟수 제한이 없어 행을 받으면 Max rows 에 잘린다 — 서버가 센 수만(받은 별 합계는 친구 초대 어드민에서)
+    supabase.from("star_transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", id)
+      .eq("source", "referral_inviter"),
     supabase.from("user_consents")
       .select("item, action, version, screen, platform, created_at")
       .eq("user_id", id),
@@ -73,8 +78,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
   const welcomeBonus = bonusRows.find((t) => t.source === "welcome_bonus");
   const firstChargeBonus = bonusRows.find((t) => t.source === "first_charge_bonus");
   const inviteeBonus = bonusRows.find((t) => t.source === "referral_invitee");
-  const inviterBonuses = bonusRows.filter((t) => t.source === "referral_inviter");
-  const inviterStars = inviterBonuses.reduce((sum, t) => sum + t.amount, 0);
+  const inviterCount = inviterTx.count ?? 0;
 
   // 이 유저 대상 개별 팝업 이력 + 확인 여부
   const { data: userPopups } = await supabase
@@ -103,7 +107,7 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         <div className="rounded bg-white/5 p-3">웰컴 별: <b>{welcomeBonus ? `지급 (${welcomeBonus.amount}별)` : "미지급"}</b></div>
         <div className="rounded bg-white/5 p-3">첫 충전 보너스: <b>{firstChargeBonus ? `지급 (${firstChargeBonus.amount}별)` : "미지급"}</b></div>
         <div className="rounded bg-white/5 p-3">초대 가입 선물: <b>{inviteeBonus ? `지급 (${inviteeBonus.amount}별)` : "없음"}</b></div>
-        <div className="rounded bg-white/5 p-3">친구 초대 선물: <b>{inviterBonuses.length ? `${inviterBonuses.length}건 · ${inviterStars}별` : "없음"}</b></div>
+        <div className="rounded bg-white/5 p-3">친구 초대 선물: <b>{inviterTx.error ? "—" : inviterCount ? `${inviterCount}건` : "없음"}</b></div>
         <div className="rounded bg-white/5 p-3">과거 탈퇴: <b>{identityFailed ? "—" : `${withdrawalCount}회`}</b>{withdrawalCount > 0 ? " · 재가입 유저" : ""}</div>
         <div className="rounded bg-white/5 p-3">로그인: <b>{identityFailed ? "—" : identity?.provider === "apple" ? "애플" : identity ? "카카오" : "없음"}</b></div>
       </div>
