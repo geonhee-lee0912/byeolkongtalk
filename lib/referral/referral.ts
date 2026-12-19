@@ -57,13 +57,13 @@ export async function grantPendingReferral(
 
   const inviteePay = `referral_invitee:${inviteeUserId}`;
   const r1 = await charge(inviteeUserId, REFERRAL_INVITEE_STARS, inviteePay, "referral_invitee");
-  if (!r1.success) throw new Error(`referral charge failed: ${inviteePay}`);
+  if (!r1.success) throw new Error(`referral charge failed: invitee`);
 
   // 초대한 사람이 탈퇴해 NULL 이면 친구 몫만
   if (row.inviterUserId) {
     const inviterPay = `referral_inviter:${inviteeUserId}`;
     const r2 = await charge(row.inviterUserId, REFERRAL_INVITER_STARS, inviterPay, "referral_inviter");
-    if (!r2.success) throw new Error(`referral charge failed: ${inviterPay}`);
+    if (!r2.success) throw new Error(`referral charge failed: inviter`);
   }
 
   await db.markGranted(inviteeUserId);

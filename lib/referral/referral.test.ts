@@ -125,7 +125,10 @@ test("지급이 실패하면 throw 하고 granted 로 적지 않는다 — 다�
   const { fake, db, charge } = makeFake();
   await recordReferralOnSignUp(baseOf(db));
   fake.failCharge = "referral_inviter:B";
-  await assert.rejects(grantPendingReferral(db, charge, "B"));
+  await assert.rejects(grantPendingReferral(db, charge, "B"), (e: Error) => {
+    assert.ok(e.message.includes("charge failed") && !e.message.includes("B"));
+    return true;
+  });
   assert.equal(fake.rows.get("B")!.grantedAt, null);
   fake.failCharge = undefined;
   assert.equal(await grantPendingReferral(db, charge, "B"), "granted");

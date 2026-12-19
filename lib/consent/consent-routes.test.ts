@@ -642,6 +642,8 @@ test("지급이 실패해도 동의 저장은 200, error_logs 에 남고 granted
   assert.deepEqual(await res.json(), { ok: true, adNotice: null });
   assert.equal(fakes.rows("referrals")[0].granted_at, null);
   assert.ok(fakes.state.logs.some((l) => l.level === "error" && l.route === "/api/consent" && l.step === "referral_grant"));
+  // error_logs 는 탈퇴 뒤에도 남는다 — 메시지에 회원 번호가 없어야 한다
+  assert.ok(fakes.state.logs.every((l) => !l.message.includes(fakes.USER_ID)));
 });
 
 test("동시에 두 번 동의해도 별은 각자 한 번", async () => {
