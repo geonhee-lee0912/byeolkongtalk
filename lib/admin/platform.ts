@@ -46,6 +46,11 @@ export function appInstallSlotLine(c: AppInstallClicks): string {
   return `앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 ${c.home}명 · 타로 결과 ${c.tarot}명 · 운세 결과 ${c.fortune}명 · 같은 브라우저에서 여러 번 눌러도 1명(다른 브라우저면 따로)`;
 }
 
+/** 대시보드 '오늘' 아래 한 줄 — 옛 '앱 / 웹' 표의 앱 받기 칸(운영자 12-19 표를 뺐다). 자리별은 최근 7일 */
+export function dashboardInstallLine(today: AppInstallClicks, yesterday: AppInstallClicks, last7: AppInstallClicks): string {
+  return `앱 받기 누른 사람 — 오늘 ${today.total}(아이폰 ${today.ios} · 안드 ${today.android}) · 어제 ${yesterday.total} · 7일 ${last7.total} · 7일 자리별 홈 띠 ${last7.home} · 타로 결과 ${last7.tarot} · 운세 결과 ${last7.fortune}`;
+}
+
 /** 날짜별 행을 주어진 날짜 축 순서로 — 활동이 없어 RPC 가 행을 안 준 날은 0. */
 export function platformDailyRows(
   rows: Record<string, unknown>[],

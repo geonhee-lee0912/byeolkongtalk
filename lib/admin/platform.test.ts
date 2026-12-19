@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel, trafficSplit, appInstallClicks, appInstallSlotLine } from "./platform.ts";
+import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel, trafficSplit, appInstallClicks, appInstallSlotLine, dashboardInstallLine } from "./platform.ts";
 
 test("platformCounts 문자열 숫자 변환·빈 행 0", () => {
   const c = platformCounts({ uv_app: "3", won_toss: "4900" });
@@ -130,4 +130,12 @@ test("appInstallClicks — 문자열 BIGINT·빈 행", () => {
 test("appInstallSlotLine — 자리별 한 줄", () => {
   assert.equal(appInstallSlotLine({ ios: 0, android: 0, total: 6, home: 3, tarot: 2, fortune: 1 }),
     "앱 받기 누른 사람 — 자리별(최근 7일): 홈 띠 3명 · 타로 결과 2명 · 운세 결과 1명 · 같은 브라우저에서 여러 번 눌러도 1명(다른 브라우저면 따로)");
+});
+
+test("dashboardInstallLine — '오늘' 아래 한 줄(옛 앱/웹 표의 앱 받기 칸)", () => {
+  const z = { ios: 0, android: 0, total: 0, home: 0, tarot: 0, fortune: 0 };
+  assert.equal(
+    dashboardInstallLine({ ...z, ios: 2, android: 1, total: 3 }, { ...z, total: 4 }, { ios: 5, android: 2, total: 9, home: 4, tarot: 3, fortune: 1 }),
+    "앱 받기 누른 사람 — 오늘 3(아이폰 2 · 안드 1) · 어제 4 · 7일 9 · 7일 자리별 홈 띠 4 · 타로 결과 3 · 운세 결과 1",
+  );
 });

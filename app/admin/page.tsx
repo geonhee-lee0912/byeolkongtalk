@@ -4,7 +4,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { dashboardReferralLine, referralCounts } from "@/lib/admin/referral";
 import { adminExclusionList, adminExclusionArray } from "@/lib/admin";
 import { Stat, Delta } from "@/components/admin/Stat";
-import { dashboardSplits, trafficSplit } from "@/lib/admin/platform";
+import { dashboardSplits, trafficSplit, dashboardInstallLine } from "@/lib/admin/platform";
 // 🔴 조회 실패를 0/빈 배열로 위장하지 않는다 — 규칙은 컴포넌트 헤더 주석 참조
 import LoadFailed from "@/components/admin/LoadFailed";
 import { CONSENT_EFFECTIVE_AT, CONSENT_VERSIONS } from "@/lib/consent/versions";
@@ -16,11 +16,8 @@ import {
   buildVisitorMix,
   pickTodayVisitorMix,
 } from "@/lib/analytics/traffic";
-import { Metric } from "@/components/admin/Metric";
-import { Drilldown } from "@/components/admin/Drilldown";
 import { ContributionHero } from "@/components/admin/ContributionHero";
 import { BandGauge } from "@/components/admin/BandGauge";
-import { GuardrailRow } from "@/components/admin/GuardrailRow";
 import {
   rolling7,
   computeBand,
@@ -35,11 +32,9 @@ import { SurveyInbox } from "@/components/admin/daily/SurveyInbox";
 import { PaymentsToday } from "@/components/admin/daily/PaymentsToday";
 import { PayRateTable } from "@/components/admin/daily/PayRateTable";
 import { PeriodPayersTable } from "@/components/admin/daily/PeriodPayersTable";
-import { PlatformTable } from "@/components/admin/daily/PlatformTable";
-import { SubscriptionRow } from "@/components/admin/daily/SubscriptionRow";
 import { CreativeTable } from "@/components/admin/daily/CreativeTable";
 import { loadDaily } from "@/lib/admin/daily-load";
-import { computeUnit, computeGuardrails, pct1, type GuardRow } from "@/lib/admin/layer1";
+import { subscriptionLine } from "@/lib/admin/daily";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +96,7 @@ async function loadStats() {
     // (어드민 메뉴 뱃지 app/admin/layout.tsx 와 같은 기준).
     supa.from("error_logs").select("id", { count: "exact", head: true }).is("resolved_at", null).in("level", ["error", "warn"]),
     supa.from("sensitive_alerts").select("id", { count: "exact", head: true }).is("reviewed_at", null),
-    // 웹/앱 나눠 보기 — 위 칸들과 **같은 정의**를 일어난 곳으로 나눈 것(웹+앱 = 칸). win7 은 별마루 구독 7일 칸과 같은 창.
+    // 웹/앱 나눠 보기 — 위 칸들과 **같은 정의**를 일어난 곳으로 나눈 것(웹+앱 = 칸). 구독 행(win7)도 돌려주지만 대시보드는 이제 안 쓴다(12-19 구독 칸을 한 줄로).
     supa.rpc("admin_dashboard_platform", { p_today: today, p_yesterday: yesterday, p_win7: daysAgoKstIso(6), p_exclude }),
   ]);
   const platFailed = Boolean(platRes.error);
@@ -114,10 +109,6 @@ async function loadStats() {
     tarot: sp.get("tarot", "today", true), saju: sp.get("saju", "today", true), fortune: sp.get("fortune", "today", true), byeolmaru: sp.sum(BM, "today", true),
     revenue: { today: sp.get("revenue", "today", true), all: sp.get("revenue", "all") },
     readingsAll: sp.get("readings", "all"),
-    sub: {
-      startedToday: sp.get("sub_started", "today"), expiredToday: sp.get("sub_expired", "today"),
-      started7: sp.get("sub_started", "last7"), expired7: sp.get("sub_expired", "last7"), active: sp.get("sub_active", "now"),
-    },
   };
   // 신규 가입 옆 '동의 완료' — 가입 칸은 로그인 때 생긴 계정 수라 동의 화면에서 나간 사람도 든다(운영자 12-14).
   // 동의 완료 = 필수 3개 모두 지금 버전 동의(회원 목록 '동의 현황'과 같은 함수·정의). 숫자는 DB 안에서 센다.
@@ -232,20 +223,10 @@ async function loadLayer1() {
   const supa = getServiceSupabase();
   const p_exclude = adminExclusionArray();
   const since = daysAgoKstIso(BAND_DAYS - 1);
-  const win7 = daysAgoKstIso(6); // 오늘 포함 7일
 
-  // 🔴 리텐션 2칸(D7·2일+방문)만 30일 코호트 — 7일 코호트로는 "가입 후 7일 성숙" 조건을
-  //    만족하는 사람이 구조적으로 없어 분모가 0 이 된다(2026-09-27 실측: 7일 창 분모 0 /
-  //    30일 창 640명). 가입·리딩·UV(활동량 3칸)는 그대로 win7(7일).
-  const winRetention = daysAgoKstIso(29);
-
-  const [pnlRes, unitRes, guardRes, qualityRes, flowRes] = await Promise.all([
-    supa.rpc("admin_layer1_pnl", { p_since: since, p_exclude }),
-    supa.rpc("admin_layer1_unit", { p_since: win7, p_until: null, p_exclude }),
-    supa.rpc("admin_layer1_guard", { p_since: win7, p_until: null, p_exclude }),
-    supa.rpc("admin_layer1_quality", { p_since: win7, p_until: null, p_exclude }),
-    supa.rpc("admin_layer1_flow", { p_since: win7, p_until: null, p_exclude, p_retention_since: winRetention }),
-  ]);
+  // 12-19 운영자: 흐름·단가·매출의 질·가드레일 칸을 뺐다 → 그 집계(admin_layer1_flow·unit·quality·guard)는 더 안 부른다.
+  // 함수와 계산 코드(lib/admin/layer1.ts)는 남겨 뒀다 — 되살릴 때 여기 한 줄씩.
+  const pnlRes = await supa.rpc("admin_layer1_pnl", { p_since: since, p_exclude });
 
   // 🔴 NUMERIC 은 PostgREST 를 지나며 **문자열**로 온다 — BIGINT 와 같은 함정이다.
   //    Number() 를 빼면 cost 가 문자열 연결("0" + "12")로 더해져 조용히 틀린다.
@@ -264,40 +245,6 @@ async function loadLayer1() {
   const rolling = rolling7(dailyValues(days, axis));
   const band = computeBand(rolling);
 
-  const unitRow = ((unitRes.data ?? []) as Record<string, string>[])[0];
-  const unit = computeUnit({
-    signups: Number(unitRow?.signups ?? 0),
-    payers: Number(unitRow?.payers ?? 0),
-    revenueWon: Number(unitRow?.revenue_won ?? 0),
-    adSpendWon: Number(unitRow?.ad_spend_won ?? 0),
-  });
-
-  const guards = computeGuardrails(
-    ((guardRes.data ?? []) as Record<string, string>[]).map(
-      (r): GuardRow => ({ metric: r.metric, num: Number(r.num), den: Number(r.den) })
-    )
-  );
-
-  // BIGINT 는 PostgREST 를 지나며 문자열로 온다 — 위 pnl/unit 과 같은 이유로 Number() 필수.
-  const qRow = ((qualityRes.data ?? []) as Record<string, string>[])[0];
-  const fRow = ((flowRes.data ?? []) as Record<string, string>[])[0];
-  const quality = {
-    newPaymentWon: Number(qRow?.new_payment_won ?? 0),
-    repeatPaymentWon: Number(qRow?.repeat_payment_won ?? 0),
-    subscriptionWon: Number(qRow?.subscription_won ?? 0),
-    subscriptionStars: Number(qRow?.subscription_stars ?? 0),
-    subsNet: Number(qRow?.subs_started ?? 0) - Number(qRow?.subs_expired ?? 0),
-  };
-  const flow = {
-    signups: Number(fRow?.signups ?? 0),
-    readings: Number(fRow?.readings ?? 0),
-    uv: Number(fRow?.uv ?? 0),
-    d7Return: Number(fRow?.d7_return ?? 0),
-    d7Eligible: Number(fRow?.d7_eligible ?? 0),
-    visit2: Number(fRow?.visit2 ?? 0),
-    cohort: Number(fRow?.cohort ?? 0),
-  };
-
   return {
     sum7: {
       revenueWon: last7.reduce((s, d) => s + d.revenueWon, 0),
@@ -311,18 +258,7 @@ async function loadLayer1() {
     // 🔴 플랜 Task 6 절의 Step 4 코드 블록이 이 필드를 반환/전달에서 빠뜨렸다(Step 0-b 서술과
     //    불일치). ContributionHero.adStaleDays 는 필수 prop 이라 안 채우면 tsc 가 죽는다.
     adStaleDays: adSpendStaleDays(last7),
-    unit,
-    signups: Number(unitRow?.signups ?? 0),
-    guards,
-    quality,
-    flow,
-    failed: {
-      pnl: Boolean(pnlRes.error),
-      unit: Boolean(unitRes.error),
-      guard: Boolean(guardRes.error),
-      quality: Boolean(qualityRes.error),
-      flow: Boolean(flowRes.error),
-    },
+    failed: { pnl: Boolean(pnlRes.error) },
   };
 }
 
@@ -332,39 +268,16 @@ export default async function AdminDashboard() {
     <div className="space-y-8">
       <h1 className="text-xl font-bold">대시보드</h1>
 
-      {/* 🔴 1층(플랜B 단계3, Task 6) — 기존 섹션은 지우지 않는다. 위에 얹기만 한다.
-          2층으로 옮기는 것은 Task 8. */}
-      <section>
-        {L1.failed.pnl && <LoadFailed className="mb-3" block="손익(admin_layer1_pnl)" />}
-        {!L1.failed.pnl && (
-          <>
-            <ContributionHero
-              revenueWon={L1.sum7.revenueWon}
-              adSpendWon={L1.sum7.adSpendWon}
-              apiCostWon={L1.sum7.apiCostWon}
-              coverage={L1.coverage}
-              adStaleDays={L1.adStaleDays}
-            />
-            {L1.band ? (
-              <BandGauge
-                band={L1.band}
-                rolling={L1.rolling}
-                axis={L1.axis}
-                heroIncludesCost={L1.coverage.full}
-              />
-            ) : (
-              <div className="text-[12px] text-white/40 mt-3">
-                밴드는 8주치 롤링 값이 모여야 그린다 (현재 {L1.rolling.length}개).
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      <AlertStrip
+        unresolvedErrors={s.alerts.unresolvedErrors}
+        unreviewedSensitive={s.alerts.unreviewedSensitive}
+        alertsFailed={s.failed.alerts}
+        syncAlert={D.syncAlert}
+      />
 
       <section>
-        {/* 🔴 히어로 바로 아래 — 매일 먼저 확인하는 값이라 1층의 7일 지표들보다 위에 둔다
-            (2026-09-28 사용자 요청). ⚠️ 창이 다르다: 위 기여와 아래 매출의 질은 **7일**,
-            이 줄만 **오늘 하루**다. 나란히 놓고 빼거나 비교하지 말 것. */}
+        {/* 🔴 경보 바로 아래 — 매일 먼저 보는 값(2026-09-28 사용자 요청 · 12-19 경보를 그 위로).
+            ⚠️ 창이 다르다: 이 칸은 **오늘 하루**, 아래 기여·결제율·광고 소재는 **7일**이다. 나란히 놓고 빼거나 비교하지 말 것. */}
         <h2 className="text-sm text-white/60 mb-1">오늘 <span className="text-white/35">(KST 자정 기준)</span></h2>
         <p className="text-[11px] text-white/35 mb-3">
           웹 · 앱 = 일어난 곳 — 가입은 가입 직후 첫 방문 · 상담·구독은 그 시각의 방문 · 매출은 결제 수단(애플·구글 = 앱) · 앱 흔적이 없으면 웹 ·
@@ -377,7 +290,7 @@ export default async function AdminDashboard() {
         {/* 순서: 성과(가입 → 리딩 → 매출) 먼저, 트래픽(UV·PV)은 뒤. 매일 먼저 보는 값을
             왼쪽에 두는 배치 (퍼널 순서보다 판독 빈도 우선). UV/PV 는 봇 제외·어드민 제외 집계로
             /admin/traffic 과 같은 정의 (자세한 분해는 그 화면)
-            ⚠️ 탈퇴는 2층 `탈퇴 ▾` 로 내려갔다(Task 8) — 오늘/어제·누적·가입대비가 거기 다 있다. */}
+            ⚠️ 탈퇴는 대시보드에 없다 — 12-19 펼치는 칸(2층)을 뺐다. 계산은 app/api/admin/layer2/route.ts 의 withdrawal 절에 남아 있다. */}
         {s.failed.readings && <LoadFailed className="mb-3" block="종목별 리딩(readings · byeolmaru_*)" />}
         {s.failed.platform && <LoadFailed className="mb-3" block="웹/앱 나누기(admin_dashboard_platform)" />}
         {s.failed.consent && <LoadFailed className="mb-3" block="동의 완료(admin_consent_summary)" />}
@@ -446,29 +359,29 @@ export default async function AdminDashboard() {
             {!s.failed.traffic && <Delta today={s.today.pv} yesterday={s.yesterday.pv} />}
           </Stat>
         </div>
-        {s.failed.referral ? (
-          <LoadFailed className="mt-3" block="친구 초대(admin_referral_summary)" />
-        ) : (
-          <Link href="/admin/referrals" className="mt-3 block text-sm text-white/70 hover:text-white underline-offset-2 hover:underline">
-            {s.referralLine}
-          </Link>
-        )}
-      </section>
-
-      <AlertStrip
-        unresolvedErrors={s.alerts.unresolvedErrors}
-        unreviewedSensitive={s.alerts.unreviewedSensitive}
-        alertsFailed={s.failed.alerts}
-        syncAlert={D.syncAlert}
-      />
-
-      <section>
-        <h2 className="text-sm text-white/60 mb-3">새 설문</h2>
-        {D.survey.failed ? (
-          <LoadFailed block="새 설문(survey_responses · admin_seen_markers)" />
-        ) : (
-          <SurveyInbox count={D.survey.count} items={D.survey.items} seenUntil={D.survey.seenUntil} />
-        )}
+        {/* 아래 한 줄씩 — 친구 초대 · 별마루 구독(옛 구독 칸 5개) · 앱 받기 누른 사람(옛 앱/웹 표의 칸). 운영자 12-19 */}
+        <div className="mt-3 space-y-1">
+          {s.failed.referral ? (
+            <LoadFailed block="친구 초대(admin_referral_summary)" />
+          ) : (
+            <Link href="/admin/referrals" className="block text-sm text-white/70 hover:text-white underline-offset-2 hover:underline">
+              {s.referralLine}
+            </Link>
+          )}
+          {D.subscription.failed ? (
+            <LoadFailed block="별마루 구독(admin_layer2_subscription)" />
+          ) : (
+            <div className="text-sm text-white/70">{subscriptionLine(D.subscription.today, D.subscription.last7)}</div>
+          )}
+          {D.appInstall.failed ? (
+            <LoadFailed block="앱 받기 누른 사람(admin_app_install_clicks)" />
+          ) : (
+            <div className="text-sm text-white/70">
+              {dashboardInstallLine(D.appInstall.today, D.appInstall.yesterday, D.appInstall.last7)}
+              <span className="text-white/35"> · 같은 브라우저에서 여러 번 눌러도 1명</span>
+            </div>
+          )}
+        </div>
       </section>
 
       <section>
@@ -481,11 +394,39 @@ export default async function AdminDashboard() {
       </section>
 
       <section>
-        <h2 className="text-sm text-white/60 mb-3">앱 / 웹</h2>
-        {D.platform.failed ? (
-          <LoadFailed block="앱/웹(admin_platform_summary)" />
+        <h2 className="text-sm text-white/60 mb-3">새 설문</h2>
+        {D.survey.failed ? (
+          <LoadFailed block="새 설문(survey_responses · admin_seen_markers)" />
         ) : (
-          <PlatformTable today={D.platform.today} yesterday={D.platform.yesterday} last7={D.platform.last7} install={D.appInstall} />
+          <SurveyInbox count={D.survey.count} items={D.survey.items} seenUntil={D.survey.seenUntil} />
+        )}
+      </section>
+
+      {/* 광고 판단(7일) — 기여 · 결제율 · 광고 소재. 매일 보는 칸(경보·오늘·결제·설문) 아래(운영자 12-19) */}
+      <section>
+        {L1.failed.pnl && <LoadFailed className="mb-3" block="손익(admin_layer1_pnl)" />}
+        {!L1.failed.pnl && (
+          <>
+            <ContributionHero
+              revenueWon={L1.sum7.revenueWon}
+              adSpendWon={L1.sum7.adSpendWon}
+              apiCostWon={L1.sum7.apiCostWon}
+              coverage={L1.coverage}
+              adStaleDays={L1.adStaleDays}
+            />
+            {L1.band ? (
+              <BandGauge
+                band={L1.band}
+                rolling={L1.rolling}
+                axis={L1.axis}
+                heroIncludesCost={L1.coverage.full}
+              />
+            ) : (
+              <div className="text-[12px] text-white/40 mt-3">
+                밴드는 8주치 롤링 값이 모여야 그린다 (현재 {L1.rolling.length}개).
+              </div>
+            )}
+          </>
         )}
       </section>
 
@@ -509,67 +450,6 @@ export default async function AdminDashboard() {
       </section>
 
       <section>
-        <h2 className="text-sm text-white/60 mb-3">별마루 구독</h2>
-        {D.subscription.failed ? (
-          <LoadFailed block="별마루 구독(admin_layer2_subscription)" />
-        ) : (
-          <SubscriptionRow today={D.subscription.today} last7={D.subscription.last7} splits={s.split?.sub} />
-        )}
-      </section>
-
-
-      <section>
-        <h2 className="text-sm text-white/60 mb-3">
-          흐름{" "}
-          <span className="text-white/35">
-            (가입·리딩·UV 는 최근 7일 · 리텐션 2종은 30일 코호트 · UV 는 페이지뷰 귀속)
-          </span>
-        </h2>
-        {L1.failed.flow ? (
-          <LoadFailed block="흐름(admin_layer1_flow)" />
-        ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <Metric metricKey="signups_count" value={L1.flow.signups} n={0} />
-            <Metric metricKey="readings_count" value={L1.flow.readings} n={0} />
-            <Metric metricKey="uv_pageview" value={L1.flow.uv} n={0} />
-            <Metric
-              metricKey="d7_return"
-              value={pct1(L1.flow.d7Return, L1.flow.d7Eligible)}
-              n={L1.flow.d7Eligible}
-              sub={`30일 코호트 중 7일 성숙 ${L1.flow.d7Eligible.toLocaleString("ko-KR")}명`}
-            />
-            <Metric
-              metricKey="visit_2d_plus"
-              value={pct1(L1.flow.visit2, L1.flow.cohort)}
-              n={L1.flow.cohort}
-              sub="30일 코호트"
-            />
-          </div>
-        )}
-      </section>
-
-      <section>
-        <h2 className="text-sm text-white/60 mb-3">
-          단가 <span className="text-white/35">(최근 7일 가입 코호트 귀속)</span>
-        </h2>
-        {L1.failed.unit ? (
-          <LoadFailed block="단가(admin_layer1_unit)" />
-        ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Metric metricKey="cac_won" value={L1.unit.cacWon} n={L1.signups} />
-            <Metric
-              metricKey="rev_per_signup"
-              value={L1.unit.revPerSignup}
-              n={L1.signups}
-              sub="= 결제율 × ARPPU"
-            />
-            <Metric metricKey="pay_rate" value={L1.unit.payRate} n={L1.signups} />
-            <Metric metricKey="arppu_won" value={L1.unit.arppuWon} n={L1.signups} />
-          </div>
-        )}
-      </section>
-
-      <section>
         <h2 className="text-sm text-white/60 mb-3">
           광고 소재 <span className="text-white/35">(최근 7일)</span>
           <span className="ml-2 text-[12px] text-white/35">
@@ -586,61 +466,14 @@ export default async function AdminDashboard() {
         )}
       </section>
 
-
-      {/* 2층(플랜B 단계4, Task 8) — 펼칠 때만 /api/admin/layer2 를 친다. 섹션 8개를 미리 다
-          돌리면 첫 페인트가 죽는다. 기존 어드민 화면은 지우지 않고 링크 블록의 목적지로 남는다. */}
-      <section>
-        <h2 className="text-sm text-white/60 mb-3">
-          왜 <span className="text-white/35">(클릭해서 펼침 · 최근 7일)</span>
-        </h2>
-        <div className="space-y-2">
-          <Drilldown section="contribution" label="기여 — 상품별 기여마진" days={7} />
-          <Drilldown section="revenue" label="매출 — 별 소모 · 패키지 · 연애 상담" days={7} />
-          {/* 🔴 '체험 전환'을 뺐다 — 담당자 없는 약속이었다(플랜 전문에서 '체험'은 이 라벨
-              한 곳에만 나오고 뒤 태스크가 받지 않는다). 근거는 route.ts 의 subscription 절. */}
-          <Drilldown section="subscription" label="별마루 구독 — 신규·해지·구독 중 방문" days={7} />
-          <Drilldown section="signups" label="신규 가입 — 유입 경로 · 무료 상품 공유" days={7} />
-          <Drilldown section="readings" label="리딩 — 종목별 · 완료율 · 결과 열람" days={7} />
-          <Drilldown section="uv" label="UV — 라우트별 · 경로 판독기" days={7} />
-          <Drilldown section="d7" label="D7 — 코호트 리텐션 곡선" days={7} />
-          <Drilldown section="withdrawal" label="탈퇴 — 오늘·누적·이탈 설문" days={7} />
-        </div>
-      </section>
-
-      <section className="opacity-80">
-        <h2 className="text-sm text-white/60 mb-3">
-          보관함 · 매출의 질 <span className="text-white/35">(최근 7일)</span>
-        </h2>
-        {L1.failed.quality ? (
-          <LoadFailed block="매출의 질(admin_layer1_quality)" />
-        ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Metric metricKey="new_payment_won" value={L1.quality.newPaymentWon} n={0} />
-            <Metric metricKey="repeat_payment_won" value={L1.quality.repeatPaymentWon} n={0} />
-            <Metric
-              metricKey="subscription_won"
-              value={L1.quality.subscriptionWon}
-              n={0}
-              sub={`전체 ${L1.quality.subscriptionStars.toLocaleString("ko-KR")}별 중 유료별만 환산`}
-            />
-            <Metric metricKey="subscriber_net" value={L1.quality.subsNet} n={0} />
-          </div>
-        )}
-      </section>
-
-      <section className="opacity-80">
-        <h2 className="text-sm text-white/60 mb-3">보관함 · 가드레일</h2>
-        {L1.failed.guard ? <LoadFailed block="가드레일(admin_layer1_guard)" /> : <GuardrailRow guards={L1.guards} />}
-      </section>
-
       <section>
         <h2 className="text-sm text-white/60 mb-3">전체 <span className="text-white/35">(누적 · 어제까지 대비)</span></h2>
         {s.failed.revenue && <LoadFailed className="mb-3" block="매출(admin_dashboard_revenue)" />}
-        {/* ⚠️ 탈퇴·누적 탈퇴율은 2층 `탈퇴 ▾` 로 내려갔다(Task 8). 산식(탈퇴 / (현재 유저 + 탈퇴))과
-            어드민 제외 비대칭 caveat 도 함께 옮겼다 — app/api/admin/layer2/route.ts 의 withdrawal 절.
+        {/* ⚠️ 탈퇴·누적 탈퇴율은 2층 `탈퇴 ▾` 에 있었고 12-19 대시보드에서 뺐다. 산식(탈퇴 / (현재 유저 + 탈퇴))과
+            어드민 제외 비대칭 caveat 는 app/api/admin/layer2/route.ts 의 withdrawal 절에 남아 있다.
             ⚠️ 아래 누적 가입·리딩·매출은 탈퇴분만큼 **과거를 향해 줄어든다** — 탈퇴는 users DELETE
             CASCADE 라 그 유저의 결제·리딩·유입기록이 함께 사라진다. 어제보다 누적이 작아져도
-            버그가 아니다. 그 규모는 2층 `탈퇴 ▾` 가 보여준다. */}
+            버그가 아니다(운영자 12-19 이 칸은 남김). */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <Stat
             label="신규 가입"
