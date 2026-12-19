@@ -13,9 +13,11 @@ import { showAppleLogin } from "@/lib/auth/apple-login-flag";
 import { getConsentStatus, subscribeConsentStatus } from "@/lib/consent/client";
 import { inviteScreen } from "@/lib/referral/invite-screen";
 import type { InviteView } from "@/lib/referral/referral";
+import Icon from "@/components/common/Icon";
+import InviteShareButtons from "@/components/referral/InviteShareButtons";
 import { trackUiEvent } from "@/lib/analytics/ui-events";
 
-type InviteResponse = InviteView & { inviteeStars: number };
+type InviteResponse = InviteView & { inviteeStars: number; welcomeStars: number; inviterStars: number };
 
 export default function InvitePage() {
   const params = useParams<{ code: string }>();
@@ -52,6 +54,9 @@ export default function InvitePage() {
     failed && !data ? { codeValid: false, viewer: "guest", invited: "none" } : data;
   const screen = inviteScreen(view, consent, justSignedUp);
   const inviteeStars = data?.inviteeStars ?? 0;
+  const welcomeStars = data?.welcomeStars ?? 0;
+  const inviterStars = data?.inviterStars ?? 0;
+  const total = welcomeStars + inviteeStars;
 
   const next = `/invite/${code}`;
   const showSignup = screen === "invite" || screen === "generic";
@@ -64,9 +69,20 @@ export default function InvitePage() {
       {screen === "loading" && <p className="mt-6 text-text-light text-14">별콩이가 초대장을 펴는 중이야…</p>}
 
       {screen === "invite" && (
+        <>
+          <h1 className="mt-6 font-display text-22 text-eye-purple text-center">친구가 별콩톡에 초대했어요</h1>
+          <p className="mt-3 font-display text-[2.25rem] text-eye-purple text-center leading-tight">
+            <Icon name="star" size={32} className="inline align-[-4px] mr-1" />별 {total}개
+          </p>
+          <p className="mt-2 text-14 text-text-light text-center leading-relaxed">
+            지금 가입하면 가입 선물 {welcomeStars}개 + 초대 선물 {inviteeStars}개
+          </p>
+        </>
+      )}
+      {screen === "self" && (
         <Copy
-          title="친구가 별콩톡에 초대했어요"
-          body={`지금 가입하면 초대 선물로\n별 ${inviteeStars}개를 더 받아요`}
+          title="내 초대 링크예요"
+          body={`친구가 이 링크로 들어와 가입하면\n친구는 별 ${total}개, 나는 별 ${inviterStars}개를 받아요`}
         />
       )}
       {screen === "generic" && <Copy title="별콩톡에 어서 와" body={"가입하면 너의 사주와 대화 기록이\n안전하게 저장돼."} />}
@@ -84,6 +100,12 @@ export default function InvitePage() {
       {(screen === "done" || screen === "joined") && <AppInstallCard slot="web_invite_done" />}
 
       <div className="flex-1" aria-hidden />
+
+      {screen === "self" && (
+        <div className="mt-6 w-full">
+          <InviteShareButtons code={code} inviteeTotalStars={total} />
+        </div>
+      )}
 
       {showSignup && (
         <>

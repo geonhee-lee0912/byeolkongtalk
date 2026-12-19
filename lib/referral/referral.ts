@@ -92,7 +92,7 @@ export async function getOrCreateReferralCode(
 
 export type InviteView = {
   codeValid: boolean;
-  viewer: "guest" | "member";
+  viewer: "guest" | "member" | "self"; // self = 내 초대 링크를 내가 연 경우
   invited: "none" | "pending" | "granted";
 };
 
@@ -107,8 +107,10 @@ export async function inviteView(
   code: string,
   viewerUserId: string | null,
 ): Promise<InviteView> {
-  const codeValid = isValidReferralCode(code) && (await db.findInviterByCode(code)) !== null;
+  const inviterId = isValidReferralCode(code) ? await db.findInviterByCode(code) : null;
+  const codeValid = inviterId !== null;
   if (!viewerUserId) return { codeValid, viewer: "guest", invited: "none" };
+  if (inviterId !== null && inviterId === viewerUserId) return { codeValid: true, viewer: "self", invited: "none" };
   const row = await db.findByInvitee(viewerUserId);
   const invited = !row ? "none" : row.grantedAt ? "granted" : "pending";
   return { codeValid, viewer: "member", invited };

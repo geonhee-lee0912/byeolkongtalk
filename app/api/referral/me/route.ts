@@ -5,7 +5,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { logError } from "@/lib/logger";
 import { getOrCreateReferralCode } from "@/lib/referral/referral";
 import { supabaseReferralDb } from "@/lib/referral/supabase-db";
-import { REFERRAL_INVITEE_STARS, REFERRAL_INVITER_STARS } from "@/lib/constants";
+import { REFERRAL_INVITEE_STARS, REFERRAL_INVITER_STARS, WELCOME_BONUS_STARS } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function GET() {
     const code = await getOrCreateReferralCode(db, userId);
     const { invitedCount, starsEarned } = await db.inviterSummary(userId);
     return NextResponse.json(
-      { code, invitedCount, starsEarned, inviteeStars: REFERRAL_INVITEE_STARS, inviterStars: REFERRAL_INVITER_STARS },
+      { code, invitedCount, starsEarned, inviteeStars: REFERRAL_INVITEE_STARS, inviterStars: REFERRAL_INVITER_STARS, welcomeStars: WELCOME_BONUS_STARS },
       { headers: NO_STORE },
     );
   } catch (err) {

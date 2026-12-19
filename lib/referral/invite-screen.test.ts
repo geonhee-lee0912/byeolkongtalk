@@ -21,4 +21,5 @@ test("방금 가입했는데 초대 기록이 없으면 joined, 플래그 없으
   assert.equal(inviteScreen({ ...v, invited: "granted" }, "clear", true), "done");
   assert.equal(inviteScreen({ ...v, invited: "pending" }, "clear", true), "pending");
   assert.equal(inviteScreen({ codeValid: true, viewer: "guest", invited: "none" }, "clear", true), "invite");
+  assert.equal(inviteScreen({ codeValid: true, viewer: "self", invited: "none" }, "clear"), "self");
 });

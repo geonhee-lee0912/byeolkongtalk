@@ -7,7 +7,7 @@ import { logError } from "@/lib/logger";
 import { getMissingConsents } from "@/lib/consent/gate";
 import { inviteViewAfterConsent, referralCookieValue } from "@/lib/referral/referral";
 import { supabaseReferralDb } from "@/lib/referral/supabase-db";
-import { REFERRAL_INVITEE_STARS, WELCOME_BONUS_STARS, REFERRAL_MARKER_MAX_AGE_SEC } from "@/lib/constants";
+import { REFERRAL_INVITEE_STARS, REFERRAL_INVITER_STARS, WELCOME_BONUS_STARS, REFERRAL_MARKER_MAX_AGE_SEC } from "@/lib/constants";
 import { REFERRAL_COOKIE } from "@/lib/referral/code";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       (err) => logError(err, { route: ROUTE, userId: userId ?? undefined, extra: { step: "referral_grant_retry" } }),
     );
     const res = NextResponse.json(
-      { ...view, inviteeStars: REFERRAL_INVITEE_STARS, welcomeStars: WELCOME_BONUS_STARS },
+      { ...view, inviteeStars: REFERRAL_INVITEE_STARS, inviterStars: REFERRAL_INVITER_STARS, welcomeStars: WELCOME_BONUS_STARS },
       { headers: NO_STORE },
     );
     // 서버가 유일한 쓰는 쪽 — 클라이언트가 읽어야 하므로 httpOnly 아님(hasReferralMarker)

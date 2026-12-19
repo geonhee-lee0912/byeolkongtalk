@@ -175,12 +175,20 @@ test("inviteView", async () => {
   assert.deepEqual(await inviteView(db, "BAD!", null), { codeValid: false, viewer: "guest", invited: "none" });
   assert.deepEqual(await inviteView(db, "zzzzzzzz", null), { codeValid: false, viewer: "guest", invited: "none" });
   assert.deepEqual(await inviteView(db, CODE, null), { codeValid: true, viewer: "guest", invited: "none" });
-  assert.deepEqual(await inviteView(db, CODE, "A"), { codeValid: true, viewer: "member", invited: "none" });
+  assert.deepEqual(await inviteView(db, CODE, "B"), { codeValid: true, viewer: "member", invited: "none" });
   await recordReferralOnSignUp(baseOf(db));
   assert.deepEqual(await inviteView(db, CODE, "B"), { codeValid: true, viewer: "member", invited: "pending" });
   assert.deepEqual(await inviteView(db, CODE, null), { codeValid: true, viewer: "guest", invited: "none" });
   await grantPendingReferral(db, charge, "B");
   assert.deepEqual(await inviteView(db, CODE, "B"), { codeValid: true, viewer: "member", invited: "granted" });
+  // 내 링크를 내가 연 경우
+  assert.deepEqual(await inviteView(db, CODE, "A"), { codeValid: true, viewer: "self", invited: "none" });
+});
+
+test("inviteViewAfterConsent — 본인 링크는 지급을 시도하지 않는다", async () => {
+  const { db, charge } = makeFake();
+  const v = await inviteViewAfterConsent(db, charge, CODE, "A", async () => assert.fail("no consent check"), () => assert.fail("no error"));
+  assert.deepEqual(v, { codeValid: true, viewer: "self", invited: "none" });
 });
 
 test("inviteViewAfterConsent — 동의 완료한 대기 회원이면 지급하고 granted", async () => {
@@ -225,4 +233,5 @@ test("초대 쿠키 값 — 유효한 비회원만 코드, 나머지는 null", (
   assert.equal(referralCookieValue({ codeValid: false, viewer: "guest", invited: "none" }, CODE), null);
   assert.equal(referralCookieValue({ codeValid: true, viewer: "guest", invited: "none" }, "zz"), null);
   assert.equal(referralCookieValue({ codeValid: true, viewer: "member", invited: "none" }, CODE), null);
+  assert.equal(referralCookieValue({ codeValid: true, viewer: "self", invited: "none" }, CODE), null);
 });
