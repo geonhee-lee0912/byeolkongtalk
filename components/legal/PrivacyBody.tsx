@@ -732,7 +732,7 @@ export default function PrivacyBody() {
             개정 이력: {SHIM_DATE} 개정 — 친구 초대 항목·쿠키 추가(제1조·제3조·제4조·제8조)
           </p>
           <p>
-            {CONSENT_REVISION_DATE} 개정 — 처리 근거를 &lsquo;동의 없이 처리하는
+            {CONSENT_REVISION_DATE}{" "}개정 — 처리 근거를 &lsquo;동의 없이 처리하는
             개인정보&rsquo;와 &lsquo;동의를 받아 처리하는 개인정보&rsquo;로 나눔(제3조),
             운영자 열람(제3조), 민감정보 조항 신설(제3조의2), 약관 동의 기록·앱
             결제 항목(제1조), 재가입 혜택 해시 보관 3년·위기 기록 탈퇴 시
