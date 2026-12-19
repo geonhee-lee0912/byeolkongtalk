@@ -268,16 +268,37 @@ export default async function AdminDashboard() {
     <div className="space-y-8">
       <h1 className="text-xl font-bold">대시보드</h1>
 
-      <AlertStrip
-        unresolvedErrors={s.alerts.unresolvedErrors}
-        unreviewedSensitive={s.alerts.unreviewedSensitive}
-        alertsFailed={s.failed.alerts}
-        syncAlert={D.syncAlert}
-      />
+      {/* 기여(7일) — 맨 위(운영자 12-19 두 번째: 전처럼 기여를 제일 위로) */}
+      <section>
+        {L1.failed.pnl && <LoadFailed className="mb-3" block="손익(admin_layer1_pnl)" />}
+        {!L1.failed.pnl && (
+          <>
+            <ContributionHero
+              revenueWon={L1.sum7.revenueWon}
+              adSpendWon={L1.sum7.adSpendWon}
+              apiCostWon={L1.sum7.apiCostWon}
+              coverage={L1.coverage}
+              adStaleDays={L1.adStaleDays}
+            />
+            {L1.band ? (
+              <BandGauge
+                band={L1.band}
+                rolling={L1.rolling}
+                axis={L1.axis}
+                heroIncludesCost={L1.coverage.full}
+              />
+            ) : (
+              <div className="text-[12px] text-white/40 mt-3">
+                밴드는 8주치 롤링 값이 모여야 그린다 (현재 {L1.rolling.length}개).
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       <section>
-        {/* 🔴 경보 바로 아래 — 매일 먼저 보는 값(2026-09-28 사용자 요청 · 12-19 경보를 그 위로).
-            ⚠️ 창이 다르다: 이 칸은 **오늘 하루**, 아래 기여·결제율·광고 소재는 **7일**이다. 나란히 놓고 빼거나 비교하지 말 것. */}
+        {/* 🔴 기여 바로 아래 — 매일 먼저 보는 값(2026-09-28 사용자 요청 · 12-19 순서 다시).
+            ⚠️ 창이 다르다: 이 칸은 **오늘 하루**, 위 기여와 아래 결제율·광고 소재는 **7일**이다. 나란히 놓고 빼거나 비교하지 말 것. */}
         <h2 className="text-sm text-white/60 mb-1">오늘 <span className="text-white/35">(KST 자정 기준)</span></h2>
         <p className="text-[11px] text-white/35 mb-3">
           웹 · 앱 = 일어난 곳 — 가입은 가입 직후 첫 방문 · 상담·구독은 그 시각의 방문 · 매출은 결제 수단(애플·구글 = 앱) · 앱 흔적이 없으면 웹 ·
@@ -402,33 +423,13 @@ export default async function AdminDashboard() {
         )}
       </section>
 
-      {/* 광고 판단(7일) — 기여 · 결제율 · 광고 소재. 매일 보는 칸(경보·오늘·결제·설문) 아래(운영자 12-19) */}
-      <section>
-        {L1.failed.pnl && <LoadFailed className="mb-3" block="손익(admin_layer1_pnl)" />}
-        {!L1.failed.pnl && (
-          <>
-            <ContributionHero
-              revenueWon={L1.sum7.revenueWon}
-              adSpendWon={L1.sum7.adSpendWon}
-              apiCostWon={L1.sum7.apiCostWon}
-              coverage={L1.coverage}
-              adStaleDays={L1.adStaleDays}
-            />
-            {L1.band ? (
-              <BandGauge
-                band={L1.band}
-                rolling={L1.rolling}
-                axis={L1.axis}
-                heroIncludesCost={L1.coverage.full}
-              />
-            ) : (
-              <div className="text-[12px] text-white/40 mt-3">
-                밴드는 8주치 롤링 값이 모여야 그린다 (현재 {L1.rolling.length}개).
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      {/* 경보(미해결 에러·민감 알림·광고비 동기화) — 새 설문 아래(운영자 12-19 두 번째). 보여줄 게 없으면 블록이 안 그려진다 */}
+      <AlertStrip
+        unresolvedErrors={s.alerts.unresolvedErrors}
+        unreviewedSensitive={s.alerts.unreviewedSensitive}
+        alertsFailed={s.failed.alerts}
+        syncAlert={D.syncAlert}
+      />
 
       <section>
         <h2 className="text-sm text-white/60 mb-3">
