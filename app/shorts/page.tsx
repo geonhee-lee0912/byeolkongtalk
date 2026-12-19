@@ -22,7 +22,7 @@ export default function ShortsPage() {
             priority
           />
           <h1 className="mt-4 text-20 font-bold text-eye-purple">쇼츠에서 보고 왔어?</h1>
-          <p className="mt-1.5 text-14 text-text-light">본 영상 칸을 눌러줘 ✨</p>
+          <p className="mt-1.5 text-14 text-text-light">본 영상 칸을 눌러줘</p>
         </section>
 
         <ShortsTiles tiles={shortsTiles(new Date())} />

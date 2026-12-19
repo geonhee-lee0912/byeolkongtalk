@@ -3,7 +3,7 @@
 // 지난 영상도 계속 노출돼 "프로필 링크 → ○요일 칸"으로 안내하려면 자리가 움직이면 안 된다.
 
 import { FORTUNE_CONFIG, type FortuneCategory } from "../fortune/types.ts";
-import { latestOnSaleYear } from "../fortune/yearly.ts";
+import { editionKey, latestOnSaleYear } from "../fortune/yearly.ts";
 
 export type ShortsCategory = "pick_card" | "compat" | "year_table" | "fact_bomb" | "consult" | "fun" | "identity";
 
@@ -12,23 +12,26 @@ export type ShortsTile = {
   /** JS getDay() 값 — 1=월 … 0=일 */
   day: 1 | 2 | 3 | 4 | 5 | 6 | 0;
   dayLabel: string;
-  emoji: string;
+  /** 칸 그림 — 이미 있는 상품 아이콘(디자인 규칙상 화면 글자에 이모지를 쓰지 않는다) */
+  icon: string;
   name: string;
   blurb: string;
   href: string;
 };
 
 const chipHref = (key: FortuneCategory) => `/fortune?chip=${key}`;
+const icon = (key: string) => `/icons/fortune/${key}.webp`;
 
 export function shortsTiles(now: Date): ShortsTile[] {
+  const year = latestOnSaleYear(now);
   return [
-    { category: "pick_card", day: 1, dayLabel: "월", emoji: "🃏", name: "카드 고르기", blurb: "그 사람 속마음, 카드로 직접 뽑아봐", href: "/tarot" },
-    { category: "compat", day: 2, dayLabel: "화", emoji: "💞", name: "띠 궁합", blurb: "우리 둘 궁합, 사주로 자세히", href: FORTUNE_CONFIG.compat.href },
-    { category: "year_table", day: 3, dayLabel: "수", emoji: "📅", name: `${latestOnSaleYear(now)} 운세표`, blurb: "내 돈·연애·일 흐름 미리 보기", href: chipHref("year") },
-    { category: "fact_bomb", day: 4, dayLabel: "목", emoji: "🔥", name: "팩폭 사주", blurb: "오늘만 솔직하게, 돌직구 사주", href: FORTUNE_CONFIG.fact_bomb.href },
-    { category: "consult", day: 5, dayLabel: "금", emoji: "💬", name: "별콩이랑 상담", blurb: "고민 털어놓고 타로로 같이 보기", href: "/" },
-    { category: "fun", day: 6, dayLabel: "토", emoji: "🎲", name: "재미 사주", blurb: "전생·성적표·인생 그래프", href: chipHref("fun") },
-    { category: "identity", day: 0, dayLabel: "일", emoji: "💎", name: "타고난 나", blurb: "타고난 기질·재물 그릇·나 사용설명서", href: chipHref("identity") },
+    { category: "pick_card", day: 1, dayLabel: "월", icon: icon("tarot_daily"), name: "카드 고르기", blurb: "그 사람 속마음, 카드로 직접 뽑아봐", href: "/tarot" },
+    { category: "compat", day: 2, dayLabel: "화", icon: icon("compat"), name: "띠 궁합", blurb: "우리 둘 궁합, 사주로 자세히", href: FORTUNE_CONFIG.compat.href },
+    { category: "year_table", day: 3, dayLabel: "수", icon: icon(editionKey("saju_full", year)), name: `${year} 운세표`, blurb: "내 돈·연애·일 흐름 미리 보기", href: chipHref("year") },
+    { category: "fact_bomb", day: 4, dayLabel: "목", icon: icon("fact_bomb"), name: "팩폭 사주", blurb: "오늘만 솔직하게, 돌직구 사주", href: FORTUNE_CONFIG.fact_bomb.href },
+    { category: "consult", day: 5, dayLabel: "금", icon: icon("tarot_counsel"), name: "별콩이랑 상담", blurb: "고민 털어놓고 타로로 같이 보기", href: "/" },
+    { category: "fun", day: 6, dayLabel: "토", icon: icon("past_life"), name: "재미 사주", blurb: "전생·성적표·인생 그래프", href: chipHref("fun") },
+    { category: "identity", day: 0, dayLabel: "일", icon: icon("nature_self"), name: "타고난 나", blurb: "타고난 기질·재물 그릇·나 사용설명서", href: chipHref("identity") },
   ];
 }
 

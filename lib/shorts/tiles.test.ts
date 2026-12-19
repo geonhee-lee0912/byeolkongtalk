@@ -45,3 +45,14 @@ test("kstWeekday — 손님 시간대와 상관없이 한국 자정에 넘어간
   assert.equal(kstWeekday(new Date("2026-12-20T14:59:00Z")), 0);
   assert.equal(kstWeekday(new Date("2026-12-20T15:00:00Z")), 1);
 });
+
+// 디자인 규칙(화면 글자에 이모지 금지, lib/design-rules.test.ts) — 칸 그림은 이미 있는 상품 아이콘 파일이다
+test("칸 아이콘 — public 에 실제로 있는 그림 파일", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const iso of ["2026-11-30T14:59:00Z", "2026-12-21T03:00:00Z"]) {
+    for (const t of shortsTiles(new Date(iso))) {
+      assert.match(t.icon, /^\/icons\/fortune\/[a-z0-9_]+\.webp$/, t.category);
+      assert.ok(existsSync(`public${t.icon}`), `${iso} ${t.icon}`);
+    }
+  }
+});
