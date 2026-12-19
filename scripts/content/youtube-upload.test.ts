@@ -51,6 +51,15 @@ test("한국 시각을 ISO 로, 틀린 형식은 거절", () => {
   assert.throws(() => kstToIso("12-18 20:00"));
 });
 
+test("달력에 없는 날짜·시각은 다음 날로 넘기지 말고 거절", () => {
+  // Date 는 2027-02-29 를 3월 1일로 바꿔 버린다 — 미리보기와 실제 예약이 달라진다(PR #199 Codex 지적)
+  for (const s of ["2027-02-29 20:00", "2026-04-31 20:00", "2026-13-01 20:00", "2026-12-18 25:00", "2026-12-18 24:00", "2026-12-18 20:60"]) {
+    assert.throws(() => kstToIso(s), /달력에 없는/, s);
+  }
+  assert.equal(kstToIso("2028-02-29 20:00"), "2028-02-29T11:00:00.000Z"); // 윤년은 그대로
+  assert.equal(kstToIso("2026-12-31 23:59"), "2026-12-31T14:59:00.000Z");
+});
+
 test("예약은 늘 비공개 + publishAt, 예약이 없어도 바로 공개하지 않는다", () => {
   const it = parseUploadSection(MD, "A3");
   assert.deepEqual(buildMetadata(it, "2026-12-18T11:00:00.000Z").status, { privacyStatus: "private", publishAt: "2026-12-18T11:00:00.000Z", selfDeclaredMadeForKids: false });
