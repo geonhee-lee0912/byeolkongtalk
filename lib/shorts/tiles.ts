@@ -21,13 +21,19 @@ export type ShortsTile = {
 
 const chipHref = (key: FortuneCategory) => `/fortune?chip=${key}`;
 const icon = (key: string) => `/icons/fortune/${key}.webp`;
+/** 그림이 있는 연간 사주 판(components/fortune/FortuneIcon.tsx HAS_ICON 과 같은 목록) — 없는 판은 대표 그림으로 */
+const YEAR_ICONS = ["saju_2027", "saju_2028"];
+const yearIcon = (year: number) => {
+  const key = editionKey("saju_full", year);
+  return icon(YEAR_ICONS.includes(key) ? key : "saju_full");
+};
 
 export function shortsTiles(now: Date): ShortsTile[] {
   const year = latestOnSaleYear(now);
   return [
     { category: "pick_card", day: 1, dayLabel: "월", icon: icon("tarot_daily"), name: "카드 고르기", blurb: "그 사람 속마음, 카드로 직접 뽑아봐", href: "/tarot" },
     { category: "compat", day: 2, dayLabel: "화", icon: icon("compat"), name: "띠 궁합", blurb: "우리 둘 궁합, 사주로 자세히", href: FORTUNE_CONFIG.compat.href },
-    { category: "year_table", day: 3, dayLabel: "수", icon: icon(editionKey("saju_full", year)), name: `${year} 운세표`, blurb: "내 돈·연애·일 흐름 미리 보기", href: chipHref("year") },
+    { category: "year_table", day: 3, dayLabel: "수", icon: yearIcon(year), name: `${year} 운세표`, blurb: "내 돈·연애·일 흐름 미리 보기", href: chipHref("year") },
     { category: "fact_bomb", day: 4, dayLabel: "목", icon: icon("fact_bomb"), name: "팩폭 사주", blurb: "오늘만 솔직하게, 돌직구 사주", href: FORTUNE_CONFIG.fact_bomb.href },
     { category: "consult", day: 5, dayLabel: "금", icon: icon("tarot_counsel"), name: "별콩이랑 상담", blurb: "고민 털어놓고 타로로 같이 보기", href: "/" },
     { category: "fun", day: 6, dayLabel: "토", icon: icon("past_life"), name: "재미 사주", blurb: "전생·성적표·인생 그래프", href: chipHref("fun") },

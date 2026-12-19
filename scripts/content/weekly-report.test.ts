@@ -100,3 +100,12 @@ test("쇼츠 안내 칸 표", () => {
   assert.match(md, /## 쇼츠 안내 페이지/);
   assert.match(md, /\| fact_bomb \| 2 \| 1 \| 1 \| 0 \|/);
 });
+
+// 최종 리뷰: '처음 온 사람'은 전체 이력 첫 방문이 /shorts 이면서 그 첫 방문이 이번 주여야 한다(landings.sql 과 같은 뜻)
+test("shorts-tiles.sql: 처음 온 사람은 첫 방문이 이번 주인 사람만", async () => {
+  const { readFileSync } = await import("node:fs");
+  const raw = readFileSync(new URL("./shorts-tiles.sql", import.meta.url), "utf8");
+  const isNew = raw.slice(raw.indexOf("marked as"), raw.indexOf("as is_new") + 9);
+  assert.match(isNew, /'\/shorts'/);
+  assert.match(isNew, /since/);
+});

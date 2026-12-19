@@ -36,7 +36,9 @@ base as (
 ),
 marked as (
   select b.*,
-    (select p.path from page_views p where p.anon_id = b.anon_id order by p.created_at limit 1) = '/shorts' as is_new,
+    -- 처음 온 사람 = 전체 이력 첫 방문이 /shorts 이고 그 첫 방문이 이번 주(landings.sql 과 같은 뜻 — 예전 주 첫 방문자를 매주 다시 세지 않게)
+    coalesce((select p.path = '/shorts' and p.created_at >= (select t from since)
+      from page_views p where p.anon_id = b.anon_id order by p.created_at limit 1), false) as is_new,
     (select p.user_id from page_views p
       where p.anon_id = b.anon_id and p.user_id is not null and p.created_at >= b.at
       order by p.created_at limit 1) as user_id
