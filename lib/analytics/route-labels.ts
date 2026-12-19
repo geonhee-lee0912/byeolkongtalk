@@ -11,6 +11,7 @@ import { FORTUNE_CONFIG } from "@/lib/fortune/types";
 const ROUTE_LABEL: Record<string, string> = {
   "/": "홈 · 고민톡 (연애 태그 진열)",
   "/start": "광고 랜딩",
+  "/shorts": "쇼츠 안내",
   "/login": "로그인",
   "/concern": "고민 입력",
   "/tarot": "타로 — 스프레드 고르기",

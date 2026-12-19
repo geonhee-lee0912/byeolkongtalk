@@ -17,6 +17,10 @@ test("UI_EVENTS — 웹 '앱 받기' 누름이 등록돼 있다", () => {
   assert.equal(isUiEvent("app_install_clicked"), true);
 });
 
+test("UI_EVENTS — 쇼츠 안내 칸 누름이 등록돼 있다", () => {
+  assert.equal(isUiEvent("shorts_tile_clicked"), true);
+});
+
 test("isUiEvent — MBTI 이벤트 통과, 오타 거부", () => {
   assert.equal(isUiEvent("saju_mbti_completed"), true);
   assert.equal(isUiEvent("saju_mbti_finish"), false);
