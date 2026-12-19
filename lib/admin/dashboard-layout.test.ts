@@ -1,4 +1,4 @@
-// 대시보드(/admin) 칸 순서·뺀 칸 계약 — 운영자 12-19 결정(docs/superpowers/specs/2026-12-19-어드민-대시보드-칸-정리-design.md).
+// 대시보드(/admin) 칸 순서·뺀 칸 계약 — 운영자 12-19 결정(순서는 같은 날 한 번 더 바꿈 · docs/superpowers/specs/2026-12-19-어드민-대시보드-칸-정리-design.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 const page = readFileSync(new URL("../../app/admin/page.tsx", import.meta.url), "utf8");
 const jsx = page.slice(page.indexOf("export default async function AdminDashboard"));
 
-test("칸 순서 — 경보 → 오늘 → 오늘 결제 → 새 설문 → 기여 → 결제율 → 광고 소재 → 전체 누적", () => {
-  const marks = ["<AlertStrip", ">오늘 <", ">오늘 결제<", ">새 설문<", "<ContributionHero", "결제율 <", "광고 소재 <", "전체 <"];
+test("칸 순서 — 기여 → 오늘 → 오늘 결제 → 새 설문 → 경보 → 결제율 → 광고 소재 → 전체 누적(운영자 12-19 두 번째)", () => {
+  const marks = ["<ContributionHero", ">오늘 <", ">오늘 결제<", ">새 설문<", "<AlertStrip", "결제율 <", "광고 소재 <", "전체 <"];
   const at = marks.map((m) => jsx.indexOf(m));
   at.forEach((i, k) => assert.ok(i > 0, `${marks[k]} 가 있다`));
   for (let k = 1; k < at.length; k++) assert.ok(at[k - 1] < at[k], `${marks[k - 1]} 다음에 ${marks[k]}`);
