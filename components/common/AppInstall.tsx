@@ -83,7 +83,7 @@ export function AppInstallStrip() {
 }
 
 /** 결과 화면 카드 — 닫기 없음. 공유로 남이 연 화면엔 부르는 쪽이 넣지 않는다 */
-export function AppInstallCard({ slot }: { slot: "web_tarot_result" | "web_fortune_result" }) {
+export function AppInstallCard({ slot }: { slot: "web_tarot_result" | "web_fortune_result" | "web_invite_done" }) {
   const os = useStoreOs();
   if (!os) return null;
   return (

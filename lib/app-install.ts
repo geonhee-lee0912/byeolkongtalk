@@ -10,7 +10,7 @@ export const APP_INSTALL_COPY = {
 } as const;
 
 /** 스토어 링크의 출처 표시(App Store ct · 플레이 utm_campaign)와 누름 기록 meta.slot 에 같이 쓴다 */
-export type AppInstallSlot = "web_home" | "web_tarot_result" | "web_fortune_result";
+export type AppInstallSlot = "web_home" | "web_tarot_result" | "web_fortune_result" | "web_invite_done";
 export type StoreOs = "ios" | "android";
 
 /** App Store Connect 캠페인 링크의 제공자 토큰(pt) — 운영자가 만든 캠페인 링크에서 받은 값(설계 4-4).
