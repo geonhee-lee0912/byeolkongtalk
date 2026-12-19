@@ -28,6 +28,7 @@ const SUBS: [string, string, TabRoot][] = [
   ["/concern", "고민 적기", "/"],
   ["/relationship", "연애 상담", "/"],
   ["/how-to-use", "별콩이 사용 방법", "/"],
+  ["/shorts", "쇼츠에서 오셨나요?", "/"],
   ["/guide", "타로 보는 법", "/"],
   ["/free/daily-card", "오늘의 카드", "/"],
   ["/survey", "별콩이의 질문", "/"],
