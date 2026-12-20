@@ -277,7 +277,8 @@ export default function AuthBootstrap() {
         params.delete("migrated");
         params.delete("reason");
         const qs = params.toString();
-        router.replace(qs ? `${pathname}?${qs}` : pathname);
+        // #자리는 남긴다 — 로그인 뒤 돌아온 곳의 칸(홈 배너 → /mypage#invite)이 정리에 지워지지 않게
+        router.replace(`${qs ? `${pathname}?${qs}` : pathname}${window.location.hash}`);
       });
   }, [sp, pathname, router, openConsent]);
 
