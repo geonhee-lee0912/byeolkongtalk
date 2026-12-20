@@ -1,7 +1,8 @@
 // 개인정보처리방침 본문 — /privacy 페이지와 동의 화면의 문서 시트(components/consent/DocSheet)가 같이 쓴다.
-// 운영자 검토 반영(12-11, 설계 2026-12-10 §5). 시행일은 배포 날 아래 상수와 lib/legal/archive.ts 의 판 날짜를 같이 바꾼다.
+// 운영자 검토 반영(12-11, 설계 2026-12-10 §5). 시행일은 배포 날 SHIM_DATE 와 lib/legal/archive.ts 의 판 날짜를 같이 바꾼다(CONSENT_REVISION_DATE 는 고정 — 동의 화면 판 날짜).
 
-const SHIM_DATE = "2026년 12월 14일";
+const SHIM_DATE = "2026년 12월 20일";
+const CONSENT_REVISION_DATE = "2026년 12월 14일"; // 동의 화면이 시작된 판 — 아래 미동의 정리 기준일·지난 개정 이력은 이 날짜에 묶인다
 
 // 제6조의2 국외 이전 — 개인정보 보호법 제28조의8 제2항 항목
 // (받는 자와 연락처·국가·항목·시기와 방법·목적·보관 기간·거부 방법과 효과).
@@ -165,6 +166,8 @@ export default function PrivacyBody() {
               설정, 알림 요청에 대한 응답과 일시, 다시 볼 날 예약(상담 식별자, 날짜, 처리 상태),
               알림 발송 기록(종류, 광고 여부, 대상 식별값, 발송 일시, 기기 수와 운영체제 구분,
               접수번호와 푸시 토큰, 처리 결과 확인·열람·수신거부 일시)</li>
+            <li><b>친구 초대 이용 시</b>:{" "}
+              초대 코드, 초대한 회원과 초대로 가입한 회원의 관계, 가입·별 지급 일시</li>
             <li><b>광고성 정보 수신 동의 시</b>:{" "}
               동의·철회 상태, 최초·최근 동의 일시, 철회 일시, 동의·철회한 화면 또는 경로, 처리 결과
               통지와 정기 확인 통지 기록</li>
@@ -223,6 +226,8 @@ export default function PrivacyBody() {
               동의·철회 이력과 경로), 위기 상황의 광고 제외(최근 30일 안의 위기 감지 기록 유무),
               서비스 개선을 위한 통계(회원을 알아볼 수 없게 처리한 이용 기록)
             </li>
+            <li>친구 초대 별 지급(이용계약의 이행): 초대 링크로 가입한 회원과 초대한 회원에게
+              별을 지급하기 위한 초대 코드·초대 관계·지급 기록</li>
             <li>
               광고 성과 측정(웹에서만): 제8조의2에서 정한 정보와 방법으로 처리하며, 같은 조의
               방법으로 거부할 수 있습니다.
@@ -271,8 +276,8 @@ export default function PrivacyBody() {
               이용할 수 없습니다.</li>
             <li>동의하지 않을 때의 처리: 동의 화면에서 &lsquo;동의하지 않기&rsquo;를
               확정하면 저장된 상담 대화를 바로 삭제합니다(계정·별·결제 기록은
-              남습니다). {SHIM_DATE} 이후 가입한 회원이 가입일부터 7일 안에 동의하지
-              않고 결제한 적도 없으면 계정을 삭제하며, 기존 회원이 시행일부터
+              남습니다). {CONSENT_REVISION_DATE} 이후 가입한 회원이 가입일부터 7일 안에 동의하지
+              않고 결제한 적도 없으면 계정을 삭제하며, 기존 회원이 {CONSENT_REVISION_DATE}부터
               3개월 안에 동의하지 않으면 저장된 상담 대화를 삭제합니다.</li>
             <li>AI 업체로의 전송: AI 답변 생성과 위기 표현 판정을 위해 상담 내용을
               OpenAI·Anthropic(미국)에 보냅니다(제6조의2).</li>
@@ -289,6 +294,10 @@ export default function PrivacyBody() {
             <li>이메일로 접수된 소비자 불만·분쟁 처리 기록: 3년 (전자상거래법)</li>
             <li>서비스 접속 로그: 3개월 (통신비밀보호법)</li>
           </ul>
+          <p className="mt-3">
+            초대 기록(초대 코드, 초대한 회원과 가입한 회원의 관계, 가입·별 지급 일시)은 회원이 탈퇴하면 그
+            회원의 식별자를 지우고 초대 코드와 일시만 남깁니다.
+          </p>
           <p className="mt-3">
             별 충전·사용 내역, 별마루 구독 내역, 서비스 안에서 남긴 1:1 문의, 약관 동의
             기록은 탈퇴 시 삭제합니다. 상담 대화는 탈퇴 시 삭제하며, 민감정보 처리에
@@ -587,7 +596,7 @@ export default function PrivacyBody() {
         </Article>
 
         <Article title="제8조 (쿠키의 사용)">
-          회사는 회원의 로그인 상태 유지와 게스트 식별, 광고 성과 측정을 위해
+          회사는 회원의 로그인 상태 유지와 게스트 식별, 광고 성과 측정, 친구 초대 확인을 위해
           다음 쿠키를 사용합니다.
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li><b>byeolkong_anon_id</b>: 익명 식별자 (HttpOnly, Secure, SameSite=Lax)</li>
@@ -597,6 +606,8 @@ export default function PrivacyBody() {
               SameSite=Lax)</li>
             <li><b className="break-words">byeolkong_acq</b>: 광고·홍보 링크로 처음 방문한 때의 유입 경로(광고 클릭 식별자, UTM 등),
               최대 30일간 유효 (SameSite=Lax)</li>
+            <li><b className="break-words">byeolkong_ref</b>: 친구 초대 링크로 들어온 사실(초대 코드),
+              최대 7일 유효 (SameSite=Lax)</li>
             <li><b>_fbp, _fbc</b>: Meta 광고 성과 측정 쿠키 (제8조의2 참고)</li>
           </ul>
           <p className="mt-2">
@@ -718,7 +729,10 @@ export default function PrivacyBody() {
         <div className="text-12 text-text-light pt-6 border-t border-lilac-soft/40 space-y-2">
           <p>부칙: 본 방침은 {SHIM_DATE}부터 시행됩니다.</p>
           <p>
-            개정 이력: {SHIM_DATE} 개정 — 처리 근거를 &lsquo;동의 없이 처리하는
+            개정 이력: {SHIM_DATE} 개정 — 친구 초대 항목·쿠키 추가(제1조·제3조·제4조·제8조)
+          </p>
+          <p>
+            {CONSENT_REVISION_DATE}{" "}개정 — 처리 근거를 &lsquo;동의 없이 처리하는
             개인정보&rsquo;와 &lsquo;동의를 받아 처리하는 개인정보&rsquo;로 나눔(제3조),
             운영자 열람(제3조), 민감정보 조항 신설(제3조의2), 약관 동의 기록·앱
             결제 항목(제1조), 재가입 혜택 해시 보관 3년·위기 기록 탈퇴 시

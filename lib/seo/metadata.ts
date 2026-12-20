@@ -34,7 +34,7 @@ export const OG_IMAGE_ALT = "별콩톡 - 사주와 타로로 고민을 나누는
  *  드리프트는 lib/seo/slugs.test.ts 가 두 파일 소스를 대조해 잡는다. */
 export const TITLE_TEMPLATE = "%s · 별콩톡";
 
-const OG_IMAGE = {
+export const OG_IMAGE = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,

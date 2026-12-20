@@ -73,6 +73,24 @@ class CmdTest(unittest.TestCase):
         self.assertIn("1920", joined)
         self.assertEqual(cmd[-1], str(out))
 
+    def test_caption_fade_only_on_mid_scene_changes(self):
+        d = Path(tempfile.mkdtemp())
+        a = make_img(d, "a.png")
+        caps = [cap("질문", 0, 2.0), cap("첫 줄", 0.2, 1.0), cap("둘째 줄", 1.05, 2.0)]
+        script = {"format": "F1", "fps": 30, "sfx": [], "scenes": [still(a, 2.0, caps)]}
+        fc = assemble.build_ffmpeg_cmd({**script, "caption_fade": 0.2}, d, d / "w", d / "o.mp4")
+        fc = fc[fc.index("-filter_complex") + 1]
+        self.assertNotIn("[f0_0]", fc)  # 장면 내내 있는 자막(첫 화면)은 손대지 않는다
+        self.assertIn("fade=t=in:st=0.200:d=0.2:alpha=1,fade=t=out:st=0.800:d=0.2:alpha=1[f0_1]", fc)
+        self.assertIn("format=rgba,fade=t=in:st=1.050:d=0.2:alpha=1[f0_2]", fc)  # 장면 끝까지 가는 자막은 나가는 페이드 없음
+        old = assemble.build_ffmpeg_cmd(script, d, d / "w", d / "o.mp4")
+        self.assertNotIn("fade=t=", old[old.index("-filter_complex") + 1])  # 기본값은 예전 그대로
+        sl = assemble.build_ffmpeg_cmd({**script, "caption_fade": 0.2, "caption_transition": "slide"}, d, d / "w", d / "o.mp4")
+        sl = sl[sl.index("-filter_complex") + 1]
+        self.assertIn("fade=t=in:st=0.850:d=0.2", sl)  # 앞 자막(0.8~1.0)이 지는 동안 미리 떠오른다
+        self.assertIn("enable='between(t,0.850,2.0)'", sl)
+        self.assertIn("clip((t-0.850)/0.2,0,1)", sl)
+
 
 class FlipFramesTest(unittest.TestCase):
     def test_back_narrows_then_front_widens(self):

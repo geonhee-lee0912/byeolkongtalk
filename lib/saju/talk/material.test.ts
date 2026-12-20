@@ -64,6 +64,23 @@ test("partner_with_partner_uses_pair_relation", () => {
   assert.equal(m.focus.length, 2);
 });
 
+// 두 사람 재료 줄의 기운 이름엔 뜻이 괄호로 붙는다 — 이름만 넘기면 별콩이가 '정인'·'상관'을 손님에게 그대로 쓴다(2026-12-19 운영 대화 2건)
+test("pair_notes_carry_meaning_with_ten_god_names", () => {
+  const lines = [
+    ...build({ concern: "partner", partner: partnerSaju }).focus,
+    ...build({ concern: "partner", partner: partnerSaju, depth: "deep" }).deep,
+  ];
+  const notes = lines.flatMap((l) => l.notes);
+  const named = notes.filter((n) => Object.keys(TEN_GOD_SELF_MEANING).some((g) => n.includes(g)));
+  assert.ok(named.length >= 2, "서로 보는 기운 줄이 있어야 한다");
+  for (const n of named) {
+    for (const [god, meaning] of Object.entries(TEN_GOD_SELF_MEANING)) {
+      const bare = n.split(`${god}(${meaning})`).join("");
+      assert.ok(!bare.includes(god), `뜻 없이 이름만: ${n}`);
+    }
+  }
+});
+
 test("partner_without_partner_behaves_like_love", () => {
   assert.deepEqual(build({ concern: "partner", partner: null }), build({ concern: "love" }));
 });

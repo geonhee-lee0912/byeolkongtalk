@@ -9,12 +9,14 @@ import type { RetentionPoint, RetentionSummary, ShortStat } from "./sources/yout
 import { readEnv } from "./creds.ts";
 
 type Landing = { source: string; landing: string; people: number; logged_in: number; read_after: number };
+/** 쇼츠 안내 페이지 칸 한 줄 — category 가 "(본 사람)" 이면 /shorts 를 본 사람 전체 */
+type ShortsTileRow = { category: string; people: number; new_visitors: number; logged_in: number; read_after: number };
 /** 쇼츠 한 줄 + 시청 지속 요약(못 받으면 retentionError) */
 export type ShortRow = ShortStat & { durationSec?: number; retention?: RetentionSummary | null; retentionError?: string };
-type Key = "gsc" | "instagram" | "youtube" | "landings";
+type Key = "gsc" | "instagram" | "youtube" | "landings" | "shorts";
 export type ReportInput = { week: string; sources: Partial<Record<Key, unknown>>; errors: Partial<Record<Key, string>> };
 
-const LABEL: Record<Key, string> = { gsc: "서치콘솔", instagram: "인스타", youtube: "유튜브", landings: "우리 DB" };
+const LABEL: Record<Key, string> = { gsc: "서치콘솔", instagram: "인스타", youtube: "유튜브", landings: "우리 DB", shorts: "우리 DB" };
 
 function section(title: string, key: Key, input: ReportInput, body: (data: unknown) => string): string {
   const err = input.errors[key];
@@ -34,6 +36,14 @@ export function buildReport(input: ReportInput): string {
   parts.push(
     section("사이트(콘텐츠로 처음 온 사람)", "landings", input, (d) =>
       table(["출처", "처음 온 곳", "사람", "로그인", "리딩"], (d as Landing[]).map((l) => [l.source, l.landing, l.people, l.logged_in, l.read_after])),
+    ),
+  );
+  parts.push(
+    section("쇼츠 안내 페이지", "shorts", input, (d) =>
+      table(
+        ["칸", "사람", "처음 온 사람", "로그인", "리딩"],
+        (d as ShortsTileRow[]).map((r) => [r.category, r.people, r.new_visitors, r.logged_in, r.read_after]),
+      ),
     ),
   );
   parts.push(
@@ -100,10 +110,11 @@ export function buildLandingsSql(sql: string, env: Record<string, string | undef
   return sql.replace("/*EXCLUDED_USER_PREFIXES*/", list.map((x) => `'${x}'`).join(","));
 }
 
-async function fetchLandings(): Promise<Landing[]> {
+/** 이 폴더의 SQL 파일을 지인 제외 목록을 끼워 운영 DB 에 읽기 전용으로 돌린다 */
+async function runContentSql<T>(file: string): Promise<T[]> {
   const pat = readEnv("SUPABASE_PAT");
   if (!pat) throw new Error("연결 안 됨: SUPABASE_PAT");
-  const sql = buildLandingsSql(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "landings.sql"), "utf8"));
+  const sql = buildLandingsSql(readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), "utf8"));
   const ref = readEnv("SUPABASE_PROJECT_REF") ?? "etczntmzobherqyjoyvj";
   const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
     method: "POST",
@@ -111,8 +122,11 @@ async function fetchLandings(): Promise<Landing[]> {
     body: JSON.stringify({ query: sql, read_only: true }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as Landing[];
+  return (await res.json()) as T[];
 }
+
+const fetchLandings = () => runContentSql<Landing>("landings.sql");
+const fetchShortsTiles = () => runContentSql<ShortsTileRow>("shorts-tiles.sql");
 
 const curves: { videoId: string; durationSec?: number; points: RetentionPoint[] }[] = [];
 
@@ -125,6 +139,7 @@ async function main() {
   const input: ReportInput = { week, sources: {}, errors: {} };
   const jobs: [Key, () => Promise<unknown>][] = [
     ["landings", fetchLandings],
+    ["shorts", fetchShortsTiles],
     ["gsc", () => fetchSearchQueries({ start: day(10), end: day(3) })],
     ["instagram", () => fetchReels(day(28))],
     [
