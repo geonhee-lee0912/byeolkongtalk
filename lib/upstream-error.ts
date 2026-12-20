@@ -103,3 +103,17 @@ export function isRetryableUpstreamError(err: unknown): boolean {
   // 연결/타임아웃 오류 — status 가 없어 위 분기로는 안 잡힌다.
   return isTransientConnectionError(err);
 }
+
+/**
+ * 모델 회사의 안전 검사가 요청을 막은 것인지 — OpenAI 는 "정책 위반 의심"으로 판정하면 스트림 도중 error 이벤트로 끊고
+ * SDK 가 status 없는 APIError(code "invalid_prompt", 메시지 "Invalid prompt: …")를 던진다
+ * (2026-12-19 운영 타로톡 1건 — 답이 나가던 중 끊김, 같은 대화를 다시 보내니 통과). 우리 코드 결함이 아니라
+ * 에러가 아닌 주의로 남긴다(lib/logger.ts errorLogEntry). 재시도 대상도 아니다(isRetryableUpstreamError·어댑터 판정 그대로).
+ * 운영에 찍힌 실물은 메시지 머리라 code 가 빠진 모양도 메시지로 잡는다.
+ */
+export function isUpstreamPolicyBlock(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: unknown; message?: unknown };
+  if (e.code === "invalid_prompt") return true;
+  return typeof e.message === "string" && e.message.startsWith("Invalid prompt:");
+}
