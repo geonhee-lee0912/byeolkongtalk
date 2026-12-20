@@ -23,7 +23,7 @@ test("visibleCards(null) — 로딩 중엔 전체", () => {
 });
 
 // 2026-11-21 우리 사이·연애 시뮬 서비스 종료로 "sim" 카드를 뺐다 — 발견 3장 → 2장, 전체 5장 → 4장.
-// 2026-12-20 친구 초대 장을 모든 관객 맨 앞에(계절 장 다음) — 운영자: 비로그인에게도.
+// 2026-12-20 친구 초대 장을 모든 관객 맨 앞에(계절 장보다도 앞) — 운영자: 비로그인에게도.
 test("visibleCards(anon) — charge·survey 숨김, 초대 장 첫", () => {
   const ids = visibleCards("anon", new Date("2026-06-15T00:00:00Z")).map((c) => c.id);
   assert.deepEqual(ids, ["invite", "intro", "gonghap"]);
@@ -65,7 +65,8 @@ test("종료한 서비스(우리 사이·연애 시뮬)로 가는 카드가 없�
   for (const c of CARDS) assert.ok(!c.href.startsWith("/relationship"), `${c.id} → ${c.href}`);
 });
 
-test("seasonal_banner_first_in_dec_jan", () => {
+// 12-20 운영자: 친구 초대 장을 계절 장보다도 앞 — 12·1월엔 초대 → 2027 사주 → 나머지
+test("seasonal_banner_second_in_dec_jan_after_invite", () => {
   const dec = new Date("2026-12-15T00:00:00Z");
   const expected = {
     id: "year_saju",
@@ -76,20 +77,22 @@ test("seasonal_banner_first_in_dec_jan", () => {
     img: "/fortune/card/saju_2027.webp",
   };
   for (const a of ["anon", "new", "returning", null] as (Audience | null)[]) {
-    const first = visibleCards(a, dec)[0];
-    const { audiences, ...rest } = first;
+    const cards = visibleCards(a, dec);
+    assert.equal(cards[0].id, "invite", String(a));
+    const { audiences, ...rest } = cards[1];
     assert.deepEqual(rest, expected, String(a));
     assert.ok(audiences.length === 3);
   }
-  assert.ok(visibleCards("anon", new Date("2027-01-10T00:00:00Z"))[0].id === "year_saju");
+  assert.deepEqual(visibleCards("anon", new Date("2027-01-10T00:00:00Z")).slice(0, 2).map((c) => c.id), ["invite", "year_saju"]);
   const feb = new Date("2027-02-15T00:00:00Z");
   assert.ok(!visibleCards("anon", feb).some((c) => c.id === "year_saju"));
   // 그림(saju_2027)과 글이 2027년 판이라 다음 해 12·1월엔 다시 서지 않는다
   for (const later of ["2027-12-15T00:00:00Z", "2028-01-10T00:00:00Z"]) {
     assert.ok(!visibleCards("anon", new Date(later)).some((c) => c.id === "year_saju"), later);
   }
-  assert.deepEqual(visibleCards("anon", dec).slice(1).map((c) => c.id), ["invite", "intro", "gonghap"]);
-  assert.deepEqual(visibleCards("returning", dec).slice(1).map((c) => c.id), ["invite", "charge", "gonghap", "survey"]);
+  assert.deepEqual(visibleCards("anon", dec).map((c) => c.id), ["invite", "year_saju", "intro", "gonghap"]);
+  assert.deepEqual(visibleCards("returning", dec).map((c) => c.id), ["invite", "year_saju", "charge", "gonghap", "survey"]);
+  assert.deepEqual(visibleCards(null, dec).map((c) => c.id), ["invite", "year_saju", "intro", "charge", "gonghap", "survey"]);
 });
 
 test("visibleCards — 날짜가 아직 없으면(마운트 전) 계절 장 없이", () => {
