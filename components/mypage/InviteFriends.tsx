@@ -34,12 +34,17 @@ export default function InviteFriends() {
     };
   }, []);
 
+  // 홈 배너 '초대하기'(/mypage#invite)로 왔으면 칸이 그려진 뒤 그 자리로 — 칸은 불러온 뒤에야 생겨 브라우저가 못 찾는다
+  useEffect(() => {
+    if (info && window.location.hash === "#invite") document.getElementById("invite")?.scrollIntoView({ block: "start" });
+  }, [info]);
+
   if (!info) return null;
 
   const inviteeTotal = info.welcomeStars + info.inviteeStars;
 
   return (
-    <div className="w-full max-w-md mx-auto px-5 mb-7">
+    <div id="invite" className="w-full max-w-md mx-auto px-5 mb-7 scroll-mt-20">
       <div className="text-15 font-bold text-eye-purple mb-3">친구 초대</div>
       <div className="card">
         <div className="rounded-xl bg-gold-wash px-4 py-3.5 flex items-center gap-3">
