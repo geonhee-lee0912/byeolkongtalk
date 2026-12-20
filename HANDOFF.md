@@ -9,16 +9,17 @@
 - 어드민이 한 번이라도 로그인한 기기는 뺀다.
 
 ## 지금 상태
-- 브랜치를 dev 에서 땄다. 아직 코드 없음.
+- 집계 함수 `supabase/migrations/20261220000000_admin_app_first_opens.sql` + 정적 검사 테스트 커밋(`cf1bd385`). 본문을 운영·dev 에서 읽기 전용으로 실행 — 첫 등장 방식 대조와 같은 값.
+- 대시보드 줄 코드·테스트 커밋(이 브랜치). 타입·전체 테스트(실패 0)·빌드 통과.
+- 마이그레이션만 담은 PR: 브랜치 `claude/app-first-open-db`(origin/dev + `cf1bd385` cherry-pick).
 
 ## 다음 할 일
-- [어디서든] 집계 함수 마이그레이션 + 정적 검사 테스트(`lib/admin/app-install-clicks-migration.test.ts` 모양)
-- [로컬에서] 함수 본문을 운영·dev 에 읽기 전용으로 인라인 실행해 보기(AGENTS: 적용 전 운영에서 실행)
-- [어디서든] 대시보드 줄 코드·테스트(`lib/admin/platform.ts` · `lib/admin/daily-load.ts` · `app/admin/page.tsx` · `lib/admin/dashboard-layout.test.ts`)
-- [어디서든] 마이그레이션만 담은 PR 먼저(브랜치 `claude/app-first-open-db`) → 머지·Supabase 성공 확인 → 화면 PR
+- [어디서든] DB PR 머지 → Supabase 체크 success → anon 키로 함수 호출 401 확인
+- [로컬에서] 이 브랜치에 origin/dev 합치기 → 어드민 실화면 찍기(PC·폰, 임시 어드민 쿠키 원복)
+- [어디서든] HANDOFF 지우고 ROADMAP 끝남 → 화면 PR(dev) → `@codex review`
 
 ## 확인 못 한 것
-- 없음(시작 전)
+- 실제 화면(함수가 dev DB 에 아직 없어 로컬 화면은 '불러오기 실패'가 정상)
 
 ## 건드리면 안 되는 것
 - 기존 '앱 받기' 집계·줄(그대로 둔다) · 다른 칸 순서
