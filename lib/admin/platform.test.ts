@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel, trafficSplit, appInstallClicks, appInstallSlotLine, dashboardInstallLine } from "./platform.ts";
+import { platformCounts, platformDailyRows, platformDailyResult, periodPayerLines, payersWindowLabel, PAYER_SEGMENTS, dashboardSplits, paymentChannel, trafficSplit, appInstallClicks, appInstallSlotLine, dashboardInstallLine, appFirstOpens, dashboardFirstOpenLine } from "./platform.ts";
 
 test("platformCounts 문자열 숫자 변환·빈 행 0", () => {
   const c = platformCounts({ uv_app: "3", won_toss: "4900" });
@@ -137,5 +137,17 @@ test("dashboardInstallLine — '오늘' 아래 한 줄(옛 앱/웹 표의 앱 �
   assert.equal(
     dashboardInstallLine({ ...z, ios: 2, android: 1, total: 3 }, { ...z, total: 4 }, { ios: 5, android: 2, total: 9, home: 4, tarot: 3, fortune: 1 }),
     "앱 받기 누른 사람 — 오늘 3(아이폰 2 · 안드 1) · 어제 4 · 7일 9 · 7일 자리별 홈 띠 4 · 타로 결과 3 · 운세 결과 1",
+  );
+});
+
+test("appFirstOpens — RPC 한 행 → 숫자, 빈 행·문자열도 0/숫자", () => {
+  assert.deepEqual(appFirstOpens({ ios: "2", android: 1, total: "4" }), { ios: 2, android: 1, total: 4 });
+  assert.deepEqual(appFirstOpens(undefined), { ios: 0, android: 0, total: 0 });
+});
+
+test("dashboardFirstOpenLine — '앱 받기' 줄 아래, 오늘·7일은 기종별(기종 모름은 합계에만)", () => {
+  assert.equal(
+    dashboardFirstOpenLine({ ios: 1, android: 0, total: 1 }, { ios: 3, android: 0, total: 3 }, { ios: 6, android: 0, total: 9 }),
+    "앱 처음 연 기기 — 오늘 1(아이폰 1 · 안드 0) · 어제 3 · 7일 9(아이폰 6 · 안드 0)",
   );
 });

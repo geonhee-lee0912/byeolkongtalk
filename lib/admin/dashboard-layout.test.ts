@@ -13,11 +13,14 @@ test("칸 순서 — 기여 → 오늘 → 오늘 결제 → 새 설문 → 경�
   for (let k = 1; k < at.length; k++) assert.ok(at[k - 1] < at[k], `${marks[k - 1]} 다음에 ${marks[k]}`);
 });
 
-test("'오늘' 아래 한 줄 — 친구 초대 · 별마루 구독 · 앱 받기 누른 사람, 실패는 위장하지 않는다", () => {
+test("'오늘' 아래 한 줄 — 친구 초대 · 별마루 구독 · 앱 받기 누른 사람 · 앱 처음 연 기기, 실패는 위장하지 않는다", () => {
   const today = jsx.slice(jsx.indexOf(">오늘 <"), jsx.indexOf("<PaymentsToday"));
-  for (const s of ["referralLine", "subscriptionLine(", "dashboardInstallLine("]) assert.ok(today.includes(s), s);
+  for (const s of ["referralLine", "subscriptionLine(", "dashboardInstallLine(", "dashboardFirstOpenLine("]) assert.ok(today.includes(s), s);
   assert.match(today, /D\.subscription\.failed/);
   assert.match(today, /D\.appInstall\.failed/);
+  assert.match(today, /D\.appFirstOpen\.failed/);
+  // 앱 처음 연 기기는 앱 받기 줄 바로 아래(운영자 12-19)
+  assert.ok(today.indexOf("dashboardInstallLine(") < today.indexOf("dashboardFirstOpenLine("), "앱 받기 다음에 앱 처음 연 기기");
 });
 
 test("뺀 칸 — 앱/웹 표 · 별마루 구독 칸 · 흐름 · 단가 · 펼치는 칸 · 매출의 질 · 가드레일, 그 집계 호출도", () => {

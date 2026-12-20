@@ -51,6 +51,24 @@ export function dashboardInstallLine(today: AppInstallClicks, yesterday: AppInst
   return `앱 받기 누른 사람 — 오늘 ${today.total}(아이폰 ${today.ios} · 안드 ${today.android}) · 어제 ${yesterday.total} · 7일 ${last7.total} · 7일 자리별 홈 띠 ${last7.home} · 타로 결과 ${last7.tarot} · 운세 결과 ${last7.fortune}`;
 }
 
+/** 앱 처음 연 기기(admin_app_first_opens, 20261220000000) — 앱 방문의 브라우저 ID 가 창 안에서 처음 보인 기기 수.
+ *  기종 모름(앱 OS 칸이 생기기 전 방문만 있는 기기)은 total 에만 든다 */
+export type AppFirstOpens = { ios: number; android: number; total: number };
+
+/** RPC 한 행 → 숫자. 행이 없거나 칸이 비면 0. */
+export function appFirstOpens(row: Record<string, unknown> | undefined): AppFirstOpens {
+  return {
+    ios: Number(row?.ios ?? 0) || 0,
+    android: Number(row?.android ?? 0) || 0,
+    total: Number(row?.total ?? 0) || 0,
+  };
+}
+
+/** 대시보드 '오늘' 아래, '앱 받기' 줄 바로 밑 한 줄(운영자 12-19). 오늘·7일은 기종별 */
+export function dashboardFirstOpenLine(today: AppFirstOpens, yesterday: AppFirstOpens, last7: AppFirstOpens): string {
+  return `앱 처음 연 기기 — 오늘 ${today.total}(아이폰 ${today.ios} · 안드 ${today.android}) · 어제 ${yesterday.total} · 7일 ${last7.total}(아이폰 ${last7.ios} · 안드 ${last7.android})`;
+}
+
 /** 날짜별 행을 주어진 날짜 축 순서로 — 활동이 없어 RPC 가 행을 안 준 날은 0. */
 export function platformDailyRows(
   rows: Record<string, unknown>[],

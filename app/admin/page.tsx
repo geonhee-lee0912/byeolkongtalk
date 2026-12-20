@@ -4,7 +4,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { dashboardReferralLine, referralCounts } from "@/lib/admin/referral";
 import { adminExclusionList, adminExclusionArray } from "@/lib/admin";
 import { Stat, Delta } from "@/components/admin/Stat";
-import { dashboardSplits, trafficSplit, dashboardInstallLine } from "@/lib/admin/platform";
+import { dashboardSplits, trafficSplit, dashboardInstallLine, dashboardFirstOpenLine } from "@/lib/admin/platform";
 // 🔴 조회 실패를 0/빈 배열로 위장하지 않는다 — 규칙은 컴포넌트 헤더 주석 참조
 import LoadFailed from "@/components/admin/LoadFailed";
 import { CONSENT_EFFECTIVE_AT, CONSENT_VERSIONS } from "@/lib/consent/versions";
@@ -400,6 +400,14 @@ export default async function AdminDashboard() {
             <div className="text-sm text-white/70">
               {dashboardInstallLine(D.appInstall.today, D.appInstall.yesterday, D.appInstall.last7)}
               <span className="text-white/35"> · 같은 브라우저에서 여러 번 눌러도 1명</span>
+            </div>
+          )}
+          {D.appFirstOpen.failed ? (
+            <LoadFailed block="앱 처음 연 기기(admin_app_first_opens)" />
+          ) : (
+            <div className="text-sm text-white/70">
+              {dashboardFirstOpenLine(D.appFirstOpen.today, D.appFirstOpen.yesterday, D.appFirstOpen.last7)}
+              <span className="text-white/35"> · 깔고 처음 연 때 기준 — 안 열면 안 셈 · 다시 깔면 새 기기 · 어디서 왔는지는 스토어 콘솔</span>
             </div>
           )}
         </div>
