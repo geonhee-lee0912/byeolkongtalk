@@ -52,3 +52,10 @@ test("띠 펼침 애니메이션은 끝난 뒤 높이 상한을 남기지 않는
   const rule = css.slice(css.indexOf(".animate-strip-open"), css.indexOf("}", css.indexOf(".animate-strip-open")));
   assert.match(rule, /strip-open [\d.]+s ease-out backwards/);
 });
+
+test("초대 표시가 있으면 띠·카드 둘 다 그리지 않는다", () => {
+  // 초대받아 온 사람은 웹에서 가입을 먼저 마친다 — 띠(마운트 effect)와 카드 둘 다 같은 가드를 쓴다
+  const comp = read("components/common/AppInstall.tsx");
+  const guards = comp.match(/hasReferralMarker\(document\.cookie\)/g) ?? [];
+  assert.ok(guards.length >= 2, `초대 가드가 ${guards.length}곳뿐이다(띠·카드 2곳 필요)`);
+});

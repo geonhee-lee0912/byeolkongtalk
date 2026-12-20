@@ -1,4 +1,4 @@
-// consent-routes.test.ts 전용 가짜 — @/lib/supabase · @/lib/session · @/lib/logger 자리에 들어간다.
+// consent-routes.test.ts 전용 가짜 — @/lib/supabase · @/lib/session · @/lib/logger · @/lib/stars 자리에 들어간다.
 // DB 는 메모리 표(state.tables). eq / neq / in / range / order / limit 필터와 select·insert·upsert·update·delete 를 지원하고,
 // 조회는 모든 칸을 돌려준다. 호출은 state.ops 에 "<동작>:<표>" 로 남는다.
 type Row = Record<string, unknown>;
@@ -16,7 +16,10 @@ type State = {
   rpcError: DbError | null;
   ops: string[];
   rpcs: { fn: string; args: Row }[];
-  logs: { level: string; message: string; route?: string }[];
+  logs: { level: string; message: string; route?: string; step?: unknown }[];
+  /** chargeStars 호출 기록 — 같은 paymentId 는 한 번만(DB 의 payment_id 유니크 흉내) */
+  charges: { userId: string; amount: number; paymentId: string; source: string }[];
+  chargeFail: boolean;
   clock: number;
 };
 
@@ -29,6 +32,8 @@ function fresh(): State {
     ops: [],
     rpcs: [],
     logs: [],
+    charges: [],
+    chargeFail: false,
     clock: Date.parse("2026-12-11T01:00:00Z"),
   };
 }
@@ -80,6 +85,10 @@ class Query implements PromiseLike<Result> {
   }
   neq(c: string, v: unknown): this {
     this.preds.push((r) => r[c] !== v);
+    return this;
+  }
+  is(c: string, v: unknown): this {
+    this.preds.push((r) => (r[c] ?? null) === v);
     return this;
   }
   in(c: string, vs: unknown[]): this {
@@ -168,7 +177,7 @@ export async function getSession() {
 }
 
 function record(level: string, message: string, ctx: LogCtx = {}): void {
-  state.logs.push({ level, message, route: ctx.route });
+  state.logs.push({ level, message, route: ctx.route, step: ctx.extra?.step });
 }
 export async function logError(err: unknown, ctx?: LogCtx): Promise<void> {
   record("error", err instanceof Error ? err.message : JSON.stringify(err), ctx);
@@ -178,4 +187,12 @@ export async function logWarn(message: string, ctx?: LogCtx): Promise<void> {
 }
 export async function logInfo(message: string, ctx?: LogCtx): Promise<void> {
   record("info", message, ctx);
+}
+
+// 별 지급 가짜 — 같은 paymentId 는 멱등 성공(기록 안 늘림)
+export async function chargeStars(userId: string, amount: number, paymentId: string, source: string) {
+  if (state.chargeFail) return { success: false, balance: 0 };
+  const dup = state.charges.some((c) => c.paymentId === paymentId);
+  if (!dup) state.charges.push({ userId, amount, paymentId, source });
+  return { success: true, balance: 0, idempotent: dup };
 }

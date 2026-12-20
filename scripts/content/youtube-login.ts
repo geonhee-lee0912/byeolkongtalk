@@ -47,7 +47,12 @@ server.listen(0, "127.0.0.1", () => {
     client_id: id,
     redirect_uri: redirect,
     response_type: "code",
-    scope: "https://www.googleapis.com/auth/yt-analytics.readonly",
+    // 분석(읽기) + 쇼츠 올리기 + 공개 영상 정보 읽기(조회수·검색 — 잘 되는 쇼츠 조사용). 다시 로그인하면 이 셋이 든 토큰으로 바뀐다
+    scope: [
+      "https://www.googleapis.com/auth/yt-analytics.readonly",
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtube.readonly",
+    ].join(" "),
     access_type: "offline",
     prompt: "consent",
     state,

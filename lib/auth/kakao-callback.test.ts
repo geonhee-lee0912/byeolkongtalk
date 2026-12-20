@@ -220,3 +220,11 @@ test("카카오 사용자 조회 실패(id 없음) — login=fail&reason=interna
   assert.equal(fakes.state.newUserCalls, 0);
   assert.equal(fakes.state.errors.length, 1);
 });
+
+test("신규 회원 — 초대 표시를 읽도록 가입 처리에 알리고(referral), byeolkong_ref 쿠키를 지운다", async () => {
+  const { GET, fakes } = await load();
+  fakes.reset();
+  const res = await GET(callback({ code: "c1", state: `${NONCE}|/tarot/draw` }));
+  assert.deepEqual(fakes.state.depsOpts, { referral: true });
+  assert.match(setCookies(res), /byeolkong_ref=;[^\n]*Max-Age=0/i);
+});

@@ -42,3 +42,9 @@ test("동의 화면이 떠 있는 동안(consentPending) → 안 띄운다. 동�
 test("동의를 기다리다 가입 취소·로그아웃·탈퇴해 로그인이 풀렸으면 → 안 띄운다(지운 계정에 '도착'이라 말하지 않게)", () => {
   assert.equal(shouldShowWelcomePopup({ ...base, loggedIn: false }), false);
 });
+
+test("초대 페이지는 자기 화면이 웰컴 별까지 한 번에 말한다 → 여기선 안 띄운다(운영자 12-19)", () => {
+  assert.equal(shouldShowWelcomePopup({ ...base, pathname: "/invite/k7m2p9qa" }), false);
+  // '/invite' 로 시작하는 다른 길은 그대로
+  assert.equal(shouldShowWelcomePopup({ ...base, pathname: "/invitex" }), true);
+});

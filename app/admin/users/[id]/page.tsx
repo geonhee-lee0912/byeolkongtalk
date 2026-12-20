@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminUserDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = getServiceSupabase();
-  const [user, balance, profiles, readings, actions, bonusTx, consents, ad] = await Promise.all([
+  const [user, balance, profiles, readings, actions, bonusTx, referralUser, consents, ad] = await Promise.all([
     supabase.from("users").select("*").eq("id", id).single(),
     supabase.from("star_balances").select("balance").eq("user_id", id).single(),
     supabase.from("user_profiles").select("*").eq("user_id", id),
@@ -41,7 +41,9 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
     supabase.from("star_transactions")
       .select("source, amount")
       .eq("user_id", id)
-      .in("source", ["welcome_bonus", "first_charge_bonus"]),
+      .in("source", ["welcome_bonus", "first_charge_bonus", "referral_invitee"]),
+    // 초대한 사람 몫은 횟수 제한이 없어 행을 받으면 Max rows 에 잘린다 — 서버 함수가 건수·별·초대한 사람을 센다(전 기간, 제외 없음)
+    supabase.rpc("admin_referral_user", { p_user_id: id }),
     supabase.from("user_consents")
       .select("item, action, version, screen, platform, created_at")
       .eq("user_id", id),
@@ -72,6 +74,14 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
   const bonusRows = bonusTx.data ?? [];
   const welcomeBonus = bonusRows.find((t) => t.source === "welcome_bonus");
   const firstChargeBonus = bonusRows.find((t) => t.source === "first_charge_bonus");
+  const inviteeBonus = bonusRows.find((t) => t.source === "referral_invitee");
+  // 함수는 한 행을 준다(BIGINT 는 문자열일 수 있다). 실패면 칸마다 '—' — 0·없음으로 위장하지 않는다.
+  const ref = ((referralUser.data ?? []) as Record<string, unknown>[])[0];
+  const invitedCount = Number(ref?.invited_count ?? 0) || 0;
+  const starsEarned = Number(ref?.stars_earned ?? 0) || 0;
+  const inviterId = (ref?.inviter_user_id as string | null | undefined) ?? null;
+  const inviterName = (ref?.inviter_nickname as string | null | undefined) || "(이름 없음)";
+  const inviteGranted = (ref?.invite_granted as boolean | null | undefined) ?? null;
 
   // 이 유저 대상 개별 팝업 이력 + 확인 여부
   const { data: userPopups } = await supabase
@@ -99,6 +109,25 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
         <div className="rounded bg-white/5 p-3">리딩 수: <b>{(readings.data ?? []).length}</b></div>
         <div className="rounded bg-white/5 p-3">웰컴 별: <b>{welcomeBonus ? `지급 (${welcomeBonus.amount}별)` : "미지급"}</b></div>
         <div className="rounded bg-white/5 p-3">첫 충전 보너스: <b>{firstChargeBonus ? `지급 (${firstChargeBonus.amount}별)` : "미지급"}</b></div>
+        <div className="rounded bg-white/5 p-3">초대 가입 선물: <b>{inviteeBonus ? `지급 (${inviteeBonus.amount}별)` : "없음"}</b></div>
+        <div className="rounded bg-white/5 p-3">친구 초대 선물: <b>{referralUser.error ? "—" : invitedCount ? `${invitedCount}건 · ${starsEarned}별` : "없음"}</b></div>
+        <div className="rounded bg-white/5 p-3">
+          나를 초대한 사람:{" "}
+          {referralUser.error ? (
+            <b>—</b>
+          ) : inviteGranted === null ? (
+            <b>없음</b>
+          ) : (
+            <b>
+              {inviterId ? (
+                <Link href={`/admin/users/${inviterId}`} className="underline">{inviterName}</Link>
+              ) : (
+                "(탈퇴)"
+              )}
+              {` · ${inviteGranted ? "지급" : "대기"}`}
+            </b>
+          )}
+        </div>
         <div className="rounded bg-white/5 p-3">과거 탈퇴: <b>{identityFailed ? "—" : `${withdrawalCount}회`}</b>{withdrawalCount > 0 ? " · 재가입 유저" : ""}</div>
         <div className="rounded bg-white/5 p-3">로그인: <b>{identityFailed ? "—" : identity?.provider === "apple" ? "애플" : identity ? "카카오" : "없음"}</b></div>
       </div>

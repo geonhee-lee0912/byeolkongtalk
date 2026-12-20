@@ -51,6 +51,7 @@ const SUBS: [string, string, string][] = [
   ["/refund", "환불정책", "/mypage"],
   ["/relationship", "연애 상담", "/"],
   ["/how-to-use", "별콩이 사용 방법", "/"],
+  ["/shorts", "쇼츠에서 오셨나요?", "/"],
   ["/guide", "타로 보는 법", "/"],
   ["/guide/tarot-cards/the-fool", "타로 보는 법", "/"],
   ["/free/daily-card", "오늘의 카드", "/"],

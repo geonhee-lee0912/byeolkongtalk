@@ -17,6 +17,8 @@ const CHARGE_LABEL: Record<string, string> = {
   welcome_bonus: "첫 방문 선물",
   first_charge_bonus: "첫 충전 보너스",
   survey_reward: "설문 선물",
+  referral_inviter: "친구 초대 선물",
+  referral_invitee: "초대 가입 선물",
   admin_adjust: "별 조정",
 };
 const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);

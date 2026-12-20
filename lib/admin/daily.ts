@@ -56,6 +56,14 @@ export function payRateLines(rows: PayRateDay[], todayKst: string) {
 }
 
 /** 소표본이라 율만 쓰지 않는다 — "3명 (7.5%)". 분모 0 은 —. */
+/** 대시보드 '오늘' 아래 별마루 구독 한 줄 — 옛 구독 칸 5개(운영자 12-19). 구독 중은 지금 기준이라 7일 쪽 값을 쓴다(두 창 모두 같은 '지금') */
+export function subscriptionLine(
+  today: { started: number; expired: number; activeNow: number },
+  last7: { started: number; expired: number; activeNow: number },
+): string {
+  return `별마루 구독 — 구독 중 ${last7.activeNow} · 오늘 신규 ${today.started} · 만료 ${today.expired} (7일 신규 ${last7.started} · 만료 ${last7.expired})`;
+}
+
 export function countPct(n: number, den: number): string {
   if (den <= 0) return "—";
   return `${n}명 (${((n / den) * 100).toFixed(1)}%)`;

@@ -168,6 +168,8 @@ export default function AuthBootstrap() {
       window.location.reload();
       return;
     }
+    // 동의 저장이 초대 별을 줄 수 있다(POST /api/consent) — 헤더 잔액 칩을 다시 받게 한다
+    window.dispatchEvent(new Event("byeolkong:balance-updated"));
     clearConsent();
   };
 

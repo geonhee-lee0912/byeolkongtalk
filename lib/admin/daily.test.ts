@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   filterActiveCreatives, nonAdSignups, spendSourceLabel, summarizeSpends, payRateLines, adSyncAlert, sumSpendClicksByCreative, countPct,
+  subscriptionLine,
   type PayRateDay,
 } from "./daily.ts";
 
@@ -123,4 +124,11 @@ test("nonAdSignups — 두 특수 행의 가입 수, 없으면 0", () => {
     { untracked: 4, organic: 2 },
   );
   assert.deepEqual(nonAdSignups([{ creative: "tarot", signups: 9 }]), { untracked: 0, organic: 0 });
+});
+
+test("subscriptionLine — '오늘' 아래 별마루 구독 한 줄(옛 구독 칸 5개)", () => {
+  assert.equal(
+    subscriptionLine({ started: 1, expired: 0, activeNow: 12 }, { started: 6, expired: 2, activeNow: 12 }),
+    "별마루 구독 — 구독 중 12 · 오늘 신규 1 · 만료 0 (7일 신규 6 · 만료 2)",
+  );
 });

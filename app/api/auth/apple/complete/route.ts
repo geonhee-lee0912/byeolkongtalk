@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { setUserCookie } from "@/lib/session";
 import { logError, logWarn, ctxFromRequest } from "@/lib/logger";
 import { ACQ_COOKIE } from "@/lib/acquisition";
+import { REFERRAL_COOKIE } from "@/lib/referral/code";
 import { safeNextPath } from "@/lib/safe-internal-path";
 import { loginFailRedirectUrl } from "@/lib/auth-redirect";
 import { appleNonceHash, verifyAppleIdentityToken } from "@/lib/auth/apple";
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
         profileImg: null,
         apple: { clientId: servicesId, refreshTokenEnc },
       },
-      supabaseSignInDeps(request, ROUTE),
+      supabaseSignInDeps(request, ROUTE, { referral: true }),
     );
     if (!result.ok) return fail(result.reason);
 
@@ -86,6 +87,7 @@ export async function POST(request: NextRequest) {
     await setUserCookie(res, result.userId);
     // acq 쿠키 1회성 소비 — 카카오 콜백과 같다
     res.cookies.set(ACQ_COOKIE, "", { path: "/", maxAge: 0 });
+    res.cookies.set(REFERRAL_COOKIE, "", { path: "/", maxAge: 0 });
     return clearState(res);
   } catch (err) {
     await logError(err, ctxFromRequest(request, { route: ROUTE }));

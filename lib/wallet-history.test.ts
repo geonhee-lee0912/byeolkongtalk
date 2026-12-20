@@ -15,6 +15,8 @@ test("starTxLabel — 별을 어디에 썼는지(디자인 다듬기 결제 내�
   assert.equal(starTxLabel("charge", "welcome_bonus"), "첫 방문 선물");
   assert.equal(starTxLabel("charge", "first_charge_bonus"), "첫 충전 보너스");
   assert.equal(starTxLabel("charge", "survey_reward"), "설문 선물");
+  assert.equal(starTxLabel("charge", "referral_inviter"), "친구 초대 선물");
+  assert.equal(starTxLabel("charge", "referral_invitee"), "초대 가입 선물");
   assert.equal(starTxLabel("refund", "pg"), "환불");
 });
 
