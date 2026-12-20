@@ -1,7 +1,7 @@
 // 개인정보처리방침 본문 — /privacy 페이지와 동의 화면의 문서 시트(components/consent/DocSheet)가 같이 쓴다.
 // 운영자 검토 반영(12-11, 설계 2026-12-10 §5). 시행일은 배포 날 SHIM_DATE 와 lib/legal/archive.ts 의 판 날짜를 같이 바꾼다(CONSENT_REVISION_DATE 는 고정 — 동의 화면 판 날짜).
 
-const SHIM_DATE = "2026년 ○월 ○일";
+const SHIM_DATE = "2026년 12월 20일";
 const CONSENT_REVISION_DATE = "2026년 12월 14일"; // 동의 화면이 시작된 판 — 아래 미동의 정리 기준일·지난 개정 이력은 이 날짜에 묶인다
 
 // 제6조의2 국외 이전 — 개인정보 보호법 제28조의8 제2항 항목

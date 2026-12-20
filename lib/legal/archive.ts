@@ -20,7 +20,7 @@ export const LEGAL_ARCHIVE: Record<LegalDoc, LegalVersion[]> = {
   // 처리방침은 동의 버전과 따로 개정한다(effective-date.test.ts '처리방침은 따로 간다')
   privacy: [
     { effective: "2026-12-14", body: Privacy20261214 },
-    { effective: PRIVACY_PENDING_EFFECTIVE, body: "live" },
+    { effective: "2026-12-20", body: "live" },
   ],
 };
 
