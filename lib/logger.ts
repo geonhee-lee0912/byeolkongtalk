@@ -8,6 +8,7 @@
 //   }
 
 import { getServiceSupabase } from "@/lib/supabase";
+import { isUpstreamPolicyBlock } from "@/lib/upstream-error";
 
 export type LogLevel = "error" | "warn" | "info";
 
@@ -118,18 +119,30 @@ async function writeClient(payload: LogPayload): Promise<void> {
   }
 }
 
+/** 모델 회사 안전 검사가 막은 기록의 이름표 — 빈도는 이 머리로 센다(`left(message, 22) = 'upstream_policy_block:'`, LIKE 의 `_` 는 와일드카드) */
+export const UPSTREAM_POLICY_BLOCK_PREFIX = "upstream_policy_block: ";
+
+/** logError 가 남길 수준·글. 모델 회사 안전 검사 차단(lib/upstream-error.ts isUpstreamPolicyBlock)은 우리 결함이 아니라
+ *  이름표를 붙인 warn — 손님은 그 턴을 다시 보내야 했으니 info 가 아니다. 나머지는 그대로 error. */
+export function errorLogEntry(err: unknown): { level: "error" | "warn"; message: string; stack: string | null } {
+  const { message, stack } = normalize(err);
+  if (isUpstreamPolicyBlock(err)) return { level: "warn", message: `${UPSTREAM_POLICY_BLOCK_PREFIX}${message}`, stack };
+  return { level: "error", message, stack };
+}
+
 export async function logError(
   err: unknown,
   ctx: LogContext = {}
 ): Promise<void> {
-  const { message, stack } = normalize(err);
-  const payload = buildPayload("error", message, stack, ctx);
+  const { level, message, stack } = errorLogEntry(err);
+  const payload = buildPayload(level, message, stack, ctx);
+  const print = level === "warn" ? console.warn : console.error;
 
   if (isServer) {
-    console.error(`[error] ${payload.route ?? "?"}`, message, ctx.extra ?? "");
+    print(`[${level}] ${payload.route ?? "?"}`, message, ctx.extra ?? "");
     await writeServer(payload);
   } else {
-    console.error(`[error]`, message, ctx.extra ?? "");
+    print(`[${level}]`, message, ctx.extra ?? "");
     await writeClient(payload);
   }
 }
