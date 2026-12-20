@@ -23,7 +23,7 @@ const INVITE_SPOT = "/mypage#invite";
 // 08-02 통합 IA: 소개·첫충전·궁합·설문. (연애 상담 "pass" 카드는 2026-09-06, 연애 시뮬 "sim" 카드는
 //  2026-11-21 우리 사이·시뮬 서비스 종료로 뺐다.)
 // audiences 규칙: 비로그인엔 구매유인(charge)·보상노동(survey) 숨김 / 기존 유저엔 intro("처음이지?") 숨김.
-// 친구 초대(12-20 운영자): 모든 관객 맨 앞(계절 장 다음). 별 개수는 설정값에서.
+// 친구 초대(12-20 운영자): 모든 관객 맨 앞(계절 장보다도 앞 — visibleCards). 별 개수는 설정값에서.
 export const CARDS: Card[] = [
   {
     id: "invite",
@@ -67,10 +67,12 @@ export function seasonalCards(now: Date): Card[] {
   ];
 }
 
-// 관객별 노출 카드. null(로딩 중)이면 전체를 보여준다(기존 동작 유지 — 판정 전 깜빡임 최소화). 계절 장은 맨 앞.
+// 관객별 노출 카드. null(로딩 중)이면 전체를 보여준다(기존 동작 유지 — 판정 전 깜빡임 최소화).
+// 순서: 친구 초대 → 계절 장 → 나머지(12-20 운영자 — 초대 장을 계절 장보다도 앞).
 export function visibleCards(audience: Audience | null, now: Date | null): Card[] {
   const shown = audience === null ? CARDS : CARDS.filter((c) => c.audiences.includes(audience));
   const base = audience === "anon" ? shown.map((c) => (c.anonHref ? { ...c, href: c.anonHref } : c)) : shown;
   // now 가 null 이면(마운트 전) 계절 장 없이 — 빌드한 날과 방문한 날이 달라도 서버 HTML 과 첫 렌더가 같다
-  return [...(now ? seasonalCards(now) : []), ...base];
+  const lead = base.filter((c) => c.id === "invite");
+  return [...lead, ...(now ? seasonalCards(now) : []), ...base.filter((c) => c.id !== "invite")];
 }
