@@ -61,6 +61,39 @@ test("stripLeakedMonologue — 마지막 정상 문장이 이모지·물결로 �
   }
 });
 
+// 메모로 판별된 구간 바로 앞에 짧은 영어 한 토막이 따로 끊겨 있던 모양(prod 2026-12-23 — 토막만 화면·저장본에 남았다).
+// 앞 토막에 한국어 인용이 이어져 첫 영어 4단어 연속으로는 안 잡히고, 뒤의 메모부터 잘린다
+const RESIDUE_LEAKS = [
+  "..almost there? \"그 마음은 아직 남아 있는 것 같아 보여\" so cannot ask, no question, keep it concise and end softly here.",
+  "..almost there? — so cannot ask, no question, keep it concise.",
+  " Hmm? Okay. — so cannot ask, no question, keep it concise.",
+  " almost there?\n— so cannot ask, no question, keep it concise.\n\n[END]",
+];
+
+test("stripLeakedMonologue — 메모 바로 앞에 따로 끊긴 한글 없는 영어 토막도 메모와 함께 잘라낸다", () => {
+  for (const leak of RESIDUE_LEAKS) {
+    const r = stripLeakedMonologue(`${ANSWER}${leak}`);
+    assert.equal(r.cut, true, leak);
+    assert.ok(!/[A-Za-z]/.test(r.text.replace("[END]", "")), `${leak} → ${r.text.slice(-60)}`);
+    assert.ok(r.text.startsWith(ANSWER), leak);
+  }
+});
+
+test("stripLeakedMonologue — 토막까지 넓혀도 앞의 정상 글은 남긴다(한국어 문장·마커·이모지 앞 응원·500자 상한)", () => {
+  const memo = "— so cannot ask, no question, keep it concise.";
+  // 한글이 섞인 문장에서 멈춘다
+  assert.equal(stripLeakedMonologue(`${ANSWER} Good luck, 너! ${memo}`).text, `${ANSWER} Good luck, 너!`);
+  // 마커는 넘지 않는다
+  assert.equal(stripLeakedMonologue(`${ANSWER}\n[END] ${memo}`).text, `${ANSWER}\n[END]`);
+  // 이모지로 끝난 응원은 메모 토막이 아니다
+  assert.equal(stripLeakedMonologue(`${ANSWER} You got this 🌙 ${memo}`).text, `${ANSWER} You got this 🌙`);
+  // 넓히면 500자를 넘을 땐 넓히지 않고 원래 구간만 자른다 — 넓히다가 아예 못 자르게 되면 안 된다
+  const long = `${"Word — ".repeat(80).trim()}.`;
+  const r = stripLeakedMonologue(`${ANSWER} ${long}\n${memo}`);
+  assert.equal(r.cut, true);
+  assert.ok(!r.text.includes("cannot ask"), r.text.slice(-80));
+});
+
 test("stripLeakedMonologue — 정상 답은 글자 하나 안 바꾼다", () => {
   for (const ok of [
     ANSWER,
@@ -160,13 +193,14 @@ test("createMonologueHoldFilter — 누출 메모는 청크를 어디서 끊든 
     "\n직전 별콩이 턴이 질문이었으니 이번엔 질문 금지.",
     " so cannot ask, no question, keep it concise.\n\n[END]",
     " need one more card offer, no question here.\n[RECO:tarot:clarifier]",
+    ...RESIDUE_LEAKS,
   ]) {
     for (const size of SIZES) {
       const r = runHold(`${ANSWER}${leak}`, size);
       assert.equal(r.leak.cut, true, leak);
       const ws = (s: string) => s.replace(/s+/g, " ").trim(); // 메모 앞 공백 하나는 먼저 나갈 수 있다(무해)
       assert.equal(ws(r.shown), ws(r.leak.text), `${size}: ${leak}`);
-      assert.ok(!/cannot|question|concise|이번 턴|직전/.test(r.before), `${size}: ${r.before}`);
+      assert.ok(!/cannot|question|concise|almost|이번 턴|직전/.test(r.before), `${size}: ${r.before}`);
       assert.equal(r.shownPastCut, false, `${size}: ${leak}`);
     }
   }

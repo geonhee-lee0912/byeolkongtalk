@@ -8,6 +8,7 @@
 //  - 영어 4단어 이상 연속 + 그 뒤 끝까지가 거의 영어(한글 비율 25% 이하) + 메모 특유의 단어(no/any/ask question · instruction ·
 //    assistant · user · concise · ensure · translate · summary)가 있을 때만 — 카드명 나열·영어 응원 문구·번역 줄·노래 제목은 걸리지 않는다
 //  - 자르는 곳 = 메모가 시작된 문장의 처음(직전 마침표류·줄바꿈·~·이모지 바로 뒤). 메모 바로 앞의 마커([END] 등)는 남긴다
+//    그 앞에 한글 없는 영어 토막이 따로 끊겨 있으면 그것도 메모로 보고 같이 자른다(prod 2026-12-23 '..getting closer?' 만 남은 사례)
 //  - 그래도 자르지 않는 경우: 남는 답의 한글이 40자 미만(영어로 답해 달라는 요청 등) · 잘릴 구간이 500자 초과(메모가 아니라 영어 본문) ·
 //    잘릴 구간에 코드 블록 펜스(다른 결함이고, 자르면 펜스가 깨진다)
 //  - 메모 뒤 맨 끝의 [END]·[RECO:…](굵게·끝 마침표 꼴 포함)는 맨 마커로 남긴다 — 메모 안에 섞인 [END] 는 메모와 함께 지운다
@@ -81,6 +82,20 @@ function sentenceStart(masked: string, text: string, at: number): number {
   return at;
 }
 
+/** 메모 바로 앞에 따로 끊긴 한글 없는 영어 토막("..getting closer?")까지 자를 곳을 앞으로 넓힌다 — 토막만 화면에 남지 않게.
+ *  한글이 있는 문장·마커·이모지에서 멈추고, 넓혀서 MAX_CUT_CHARS 를 넘기거나 코드 펜스를 물면 넓히지 않는다(원래 자르던 것까지 못 자르게 된다) */
+function includeEnglishFragments(masked: string, text: string, memoStart: number, end: number): number {
+  let start = memoStart;
+  for (;;) {
+    let p = start;
+    while (p > 0 && masked[p - 1] === text[p - 1] && /[.!?…\s]/.test(masked[p - 1])) p--;
+    const s = sentenceStart(masked, text, p);
+    const fragment = text.slice(s, p);
+    if (!LATIN_RE.test(fragment) || HANGUL_RE.test(fragment) || fragment.includes("```") || end - s > MAX_CUT_CHARS) return start;
+    start = s;
+  }
+}
+
 export function stripLeakedMonologue(text: string): LeakCut {
   const unchanged: LeakCut = { text, cut: false };
   // 마커를 같은 길이의 공백으로 가려 인덱스를 맞춘다 — [RECO:tarot:clarifier] 의 영문을 메모로 오인하지 않게
@@ -95,11 +110,12 @@ export function stripLeakedMonologue(text: string): LeakCut {
   const rel = Math.min(...found);
   const reason: LeakCut["reason"] = rel === jargonAt ? "jargon" : "english_tail";
 
-  const cutStart = sentenceStart(masked, text, windowStart + rel);
+  const memoStart = sentenceStart(masked, text, windowStart + rel);
   const tailFrom = Math.max(0, text.length - TRAILING_SCAN_CHARS);
   const trailing = TRAILING_MARKERS_RE.exec(text.slice(tailFrom));
   const trailingAt = trailing ? tailFrom + trailing.index : -1;
-  const markersAt = trailingAt >= cutStart ? trailingAt : text.length;
+  const markersAt = trailingAt >= memoStart ? trailingAt : text.length;
+  const cutStart = includeEnglishFragments(masked, text, memoStart, markersAt);
   const markers = (text.slice(markersAt).match(END_RECO_RE) ?? []).join("\n");
   const segment = text.slice(cutStart, markersAt);
   const kept = text.slice(0, cutStart).trimEnd();
