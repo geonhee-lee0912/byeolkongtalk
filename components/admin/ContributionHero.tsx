@@ -5,7 +5,7 @@
 import { formatSignedWon } from "@/lib/admin/format";
 import { STATUS } from "@/lib/admin/colors";
 
-// 창 = 오늘 하루(KST 자정부터 지금까지 — 운영자 12-27, 전엔 최근 7일 합). 덜 끝난 날이라 이른 시간엔 작다.
+// 창 = 오늘 하루(KST 자정부터 지금까지 — 운영자 12-27, 전엔 최근 7일 합). 덜 끝난 날이라 이른 시간엔 0원 근처다.
 export function ContributionHero({
   revenueWon,
   adSpendWon,
