@@ -19,7 +19,6 @@ import {
 import { ContributionHero } from "@/components/admin/ContributionHero";
 import { BandGauge } from "@/components/admin/BandGauge";
 import {
-  rolling7,
   computeBand,
   costCoverage,
   pickBandAxis,
@@ -216,8 +215,8 @@ async function loadStats() {
   };
 }
 
-// 밴드는 8주(56개) 롤링 값이 필요하고, 롤링 한 개가 7일을 먹는다 → 62일치 일별 행.
-const BAND_DAYS = 62;
+// 밴드 = 최근 8주(오늘 포함 56일)의 하루 값 분포. 마지막 줄이 오늘이다(admin_layer1_pnl 은 빈 날도 줄을 준다).
+const BAND_DAYS = 56;
 
 async function loadLayer1() {
   const supa = getServiceSupabase();
@@ -239,25 +238,26 @@ async function loadLayer1() {
     costRows: Number(r.cost_rows),
   }));
 
-  const last7 = days.slice(-7);
-  const coverage = costCoverage(last7);
+  // 기여 = 오늘 하루(KST 자정부터 지금까지 — 운영자 12-27, 전엔 최근 7일 합).
+  // slice(-1) 로 받는다 — 조회가 실패해 days 가 비어도 여기서 죽지 않는다(그땐 화면이 '불러오지 못함'만 그린다).
+  const todayRows = days.slice(-1);
+  const coverage = costCoverage(todayRows);
   const axis = pickBandAxis(days);
-  const rolling = rolling7(dailyValues(days, axis));
-  const band = computeBand(rolling);
+  const values = dailyValues(days, axis);
+  const band = computeBand(values);
 
   return {
-    sum7: {
-      revenueWon: last7.reduce((s, d) => s + d.revenueWon, 0),
-      adSpendWon: last7.reduce((s, d) => s + d.adSpendWon, 0),
-      apiCostWon: last7.reduce((s, d) => s + d.apiCostWon, 0),
+    today: {
+      revenueWon: todayRows.reduce((s, d) => s + d.revenueWon, 0),
+      adSpendWon: todayRows.reduce((s, d) => s + d.adSpendWon, 0),
+      apiCostWon: todayRows.reduce((s, d) => s + d.apiCostWon, 0),
     },
     coverage,
     axis,
-    rolling,
+    values,
     band,
-    // 🔴 플랜 Task 6 절의 Step 4 코드 블록이 이 필드를 반환/전달에서 빠뜨렸다(Step 0-b 서술과
-    //    불일치). ContributionHero.adStaleDays 는 필수 prop 이라 안 채우면 tsc 가 죽는다.
-    adStaleDays: adSpendStaleDays(last7),
+    // 오늘 광고비 줄이 아직 없다(매시 동기화 전 · 광고를 안 돌린 날) — 그만큼 기여가 과대로 보인다.
+    adMissing: adSpendStaleDays(todayRows) > 0,
     failed: { pnl: Boolean(pnlRes.error) },
   };
 }
@@ -268,28 +268,28 @@ export default async function AdminDashboard() {
     <div className="space-y-8">
       <h1 className="text-xl font-bold">대시보드</h1>
 
-      {/* 기여(7일) — 맨 위(운영자 12-19 두 번째: 전처럼 기여를 제일 위로) */}
+      {/* 기여(오늘 하루 · 12-27) — 맨 위(운영자 12-19 두 번째: 전처럼 기여를 제일 위로) */}
       <section>
         {L1.failed.pnl && <LoadFailed className="mb-3" block="손익(admin_layer1_pnl)" />}
         {!L1.failed.pnl && (
           <>
             <ContributionHero
-              revenueWon={L1.sum7.revenueWon}
-              adSpendWon={L1.sum7.adSpendWon}
-              apiCostWon={L1.sum7.apiCostWon}
-              coverage={L1.coverage}
-              adStaleDays={L1.adStaleDays}
+              revenueWon={L1.today.revenueWon}
+              adSpendWon={L1.today.adSpendWon}
+              apiCostWon={L1.today.apiCostWon}
+              costRecorded={L1.coverage.full}
+              adMissing={L1.adMissing}
             />
             {L1.band ? (
               <BandGauge
                 band={L1.band}
-                rolling={L1.rolling}
+                values={L1.values}
                 axis={L1.axis}
                 heroIncludesCost={L1.coverage.full}
               />
             ) : (
               <div className="text-[12px] text-white/40 mt-3">
-                밴드는 8주치 롤링 값이 모여야 그린다 (현재 {L1.rolling.length}개).
+                밴드는 하루 값이 8개 이상 모여야 그린다 (현재 {L1.values.length}개).
               </div>
             )}
           </>
@@ -298,7 +298,7 @@ export default async function AdminDashboard() {
 
       <section>
         {/* 🔴 기여 바로 아래 — 매일 먼저 보는 값(2026-09-28 사용자 요청 · 12-19 순서 다시).
-            ⚠️ 창이 다르다: 이 칸은 **오늘 하루**, 위 기여와 아래 결제율·광고 소재는 **7일**이다. 나란히 놓고 빼거나 비교하지 말 것. */}
+            ⚠️ 창이 다르다: 이 칸과 위 기여는 **오늘 하루**, 아래 결제율·광고 소재는 **7일**이다. 나란히 놓고 빼거나 비교하지 말 것. */}
         <h2 className="text-sm text-white/60 mb-1">오늘 <span className="text-white/35">(KST 자정 기준)</span></h2>
         <p className="text-[11px] text-white/35 mb-3">
           웹 · 앱 = 일어난 곳 — 가입은 가입 직후 첫 방문 · 상담·구독은 그 시각의 방문 · 매출은 결제 수단(애플·구글 = 앱) · 앱 흔적이 없으면 웹 ·

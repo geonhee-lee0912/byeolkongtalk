@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  rolling7,
   quantile,
   computeBand,
   costCoverage,
@@ -22,11 +21,6 @@ const day = (
   apiCostWon: number,
   costRows: number
 ): DailyPnl => ({ bucket, revenueWon, adSpendWon, adRows, apiCostWon, costRows });
-
-test("rolling7 — 앞 6일은 창이 안 차므로 버린다", () => {
-  assert.deepEqual(rolling7([1, 1, 1, 1, 1, 1, 1, 1]), [7, 7]); // 8일 입력 → 2개
-  assert.deepEqual(rolling7([1, 2, 3]), []); // 7일 미만이면 빈 배열
-});
 
 test("quantile — 선형보간, 경계", () => {
   const s = [10, 20, 30, 40, 50];
