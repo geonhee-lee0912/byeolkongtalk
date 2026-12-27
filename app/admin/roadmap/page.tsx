@@ -55,6 +55,8 @@ export default async function RoadmapPage({
   //    prefix 가 각각 정확히 1명이고 전체 UUID 집합과 양방향 차이 0 임을 실측했다.
   //    ⚠️ 어드민을 추가하거나 지인이 빠지면 그 순간부터 **베이스라인과 갈린다** — 아래 "제외 N명"
   //    이 6이 아니면 그 사실이 화면에 드러난다(로컬은 env 가 없어 0명으로 뜬다).
+  //    2026-12-27 부터 `ANALYTICS_EXCLUDE_USER_IDS`(집계 전용)로 지인을 더 뺄 수 있다 —
+  //    그만큼 N 이 6보다 커지고, 그 사람이 가입한 창에서만 베이스라인과 다르다.
   const exclude = adminExclusionArray();
   const supa = getServiceSupabase();
   const res = await supa.rpc("admin_roadmap_kpi", {

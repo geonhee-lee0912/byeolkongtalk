@@ -122,7 +122,7 @@ docs/superpowers/{specs,plans}/
 - Supabase(Branching+Git sync) · 카카오 OAuth 앱 · 토스 키 · `AUTH_TOKEN_SECRET` 전부 dev/prod 분리
 - **로컬 `.env.local` 은 dev 리소스를 가리킨다** — prod 리소스로 로컬 돌리기 금지
 - 마이그레이션: `supabase/migrations/<timestamp>_<name>.sql`. `dev` push → Supabase dev 자동 적용 / `main` 머지 → Supabase main 자동 적용. **수동 양쪽 적용 불필요.** push 후 main Workflow logs SUCCESS 확인 습관
-- 필수 env: `CLAUDE_API_KEY` · 카카오 5종 · 토스 2종 · Supabase 3종 · `NEXT_PUBLIC_BASE_URL` · `AUTH_TOKEN_SECRET`. 선택: `NEXT_PUBLIC_GA_ID`·`ADMIN_USER_IDS`. **Vercel env 등록 직후 `/api/health` 로 검증**(저장만으로 반영 안 됨 — redeploy 필요)
+- 필수 env: `CLAUDE_API_KEY` · 카카오 5종 · 토스 2종 · Supabase 3종 · `NEXT_PUBLIC_BASE_URL` · `AUTH_TOKEN_SECRET`. 선택: `NEXT_PUBLIC_GA_ID`·`ADMIN_USER_IDS`·`ANALYTICS_EXCLUDE_USER_IDS`(집계에서만 뺄 지인). **Vercel env 등록 직후 `/api/health` 로 검증**(저장만으로 반영 안 됨 — redeploy 필요)
 
 ## 운영 함정 (실사고 기록)
 
