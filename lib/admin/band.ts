@@ -1,8 +1,8 @@
-// lib/admin/band.ts — 7일 롤링과 8주 분포 밴드. 순수(DB·React import 0).
+// lib/admin/band.ts — 8주 분포 밴드. 순수(DB·React import 0).
 //
-// 🔴 왜 롤링인가 — 결제가 하루 3.5건이라 일별 손익이 −₩11k~+₩40k 로 요동한다. 일별 값을 1층
-//    주 지표로 쓰면 매일 "큰 변화"가 보이고 그게 전부 노이즈다(스펙 §3).
-// 🔴 왜 밴드인가 — "이 변동이 신호인가 노이즈인가"에 답하는 유일한 장치. 최근 8주의 롤링 값
+// 🔴 1층 기여·밴드는 **하루 값**이다(운영자 12-27). 전엔 7일 합(롤링)이었다 — 결제 건수가 적어
+//    하루 손익이 크게 요동해 매일의 변화가 대부분 노이즈라는 이유였다(스펙 §3).
+// 🔴 왜 밴드인가 — "이 변동이 신호인가 노이즈인가"에 답하는 유일한 장치. 최근 8주의 하루 값
 //    분포에서 오늘이 어디쯤인지 보여준다.
 
 export interface DailyPnl {
@@ -15,19 +15,6 @@ export interface DailyPnl {
   apiCostWon: number;
   /** 🔴 그 날 llm_usage 행 수. 0 = 미축적(원가 0원과 구별된다). */
   costRows: number;
-}
-
-/** 7일 합의 이동 배열. 창이 차지 않는 앞 6일은 버린다(부분 합은 낮게 나와 밴드를 왜곡한다). */
-export function rolling7(values: number[]): number[] {
-  if (values.length < 7) return [];
-  const out: number[] = [];
-  let sum = values.slice(0, 7).reduce((a, b) => a + b, 0);
-  out.push(sum);
-  for (let i = 7; i < values.length; i++) {
-    sum += values[i] - values[i - 7];
-    out.push(sum);
-  }
-  return out;
 }
 
 /** 선형보간 분위수. `sorted` 는 오름차순이어야 한다. */
@@ -50,7 +37,7 @@ export interface Band {
   /** P10~P90 밖인가 — 마커가 빨강이 된다. */
   outside: boolean;
   /**
-   * 🔴 분포에 폭이 없다 — 8주 롤링 값이 **전부** 같다(최솟값 === 최댓값).
+   * 🔴 분포에 폭이 없다 — 8주 값이 **전부** 같다(최솟값 === 최댓값).
    * 이때 pctRank 는 100, outside 는 false 가 되므로, 이 신호 없이 그리면
    * "평소 범위 안 · 분포 중 100% 위치" = 8주 완전 무변동이 **역대 최고처럼** 읽힌다.
    * 화면은 이 경우 위치 대신 "변동 없음"을 말해야 한다.
