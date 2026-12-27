@@ -6,13 +6,19 @@
 import { cookies } from "next/headers";
 import { verifyAdminToken } from "@/lib/auth-token";
 
-const adminIdsRaw = process.env.ADMIN_USER_IDS ?? "";
-const ADMIN_IDS = new Set(
-  adminIdsRaw
+const parseIds = (raw: string | undefined) =>
+  (raw ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
-    .filter(Boolean)
-);
+    .filter(Boolean);
+
+const ADMIN_IDS = new Set(parseIds(process.env.ADMIN_USER_IDS));
+
+// 집계에서만 빼는 사람(지인). 어드민 권한과 무관하다 — 권한 판정에 쓰지 말 것.
+const EXCLUDED_IDS = new Set([
+  ...ADMIN_IDS,
+  ...parseIds(process.env.ANALYTICS_EXCLUDE_USER_IDS),
+]);
 
 const ADMIN_TOKEN_COOKIE = "byeolkong_admin_token";
 
@@ -26,22 +32,22 @@ export function adminCount(): number {
 }
 
 /**
- * 애널리틱스/통계 집계에서 어드민(운영자) 활동 제외용 PostgREST in-리스트.
- * `.not("user_id", "in", list)` 형태로 사용. 화이트리스트 비어있으면 null.
+ * 애널리틱스/통계 집계에서 어드민(운영자)·지인 활동 제외용 PostgREST in-리스트.
+ * `.not("user_id", "in", list)` 형태로 사용. 제외 목록이 비어있으면 null.
  */
 export function adminExclusionList(): string | null {
-  return ADMIN_IDS.size ? `(${[...ADMIN_IDS].join(",")})` : null;
+  return EXCLUDED_IDS.size ? `(${[...EXCLUDED_IDS].join(",")})` : null;
 }
 
 /**
- * 어드민 제외 목록을 uuid 배열로. RPC 인자용(`p_exclude uuid[]`).
+ * 집계 제외 목록(어드민 + 지인)을 uuid 배열로. RPC 인자용(`p_exclude uuid[]`).
  *
  * adminExclusionList() 는 PostgREST in-리스트 문자열을 만들지만 RPC 는 배열이 필요하다.
  * 빈 배열이면 SQL 쪽 `user_id <> all('{}')` 가 true 로 자연 동작하므로 호출부의 null 분기가
  * 사라진다 (문자열 버전은 빈 목록에서 null 을 반환해 `if (excl)` 분기가 필요했다).
  */
 export function adminExclusionArray(): string[] {
-  return [...ADMIN_IDS];
+  return [...EXCLUDED_IDS];
 }
 
 /**
