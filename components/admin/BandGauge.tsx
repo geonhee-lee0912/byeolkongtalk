@@ -2,7 +2,8 @@
 //
 // 스펙 §8: 브랜드 골드(#E8C26A)는 시리즈색이 아니라 **현재값 마커 전용**이다.
 // 범위를 벗어나면 critical(#d03b3b)로 바뀐다 — "이건 평소 변동이 아니다".
-// ⚠️ 오늘은 덜 끝난 날이라 이른 시간엔 하위·범위 밖으로 나오기 쉽다(운영자가 알고 고름) — 캡션이 말한다.
+// ⚠️ 오늘은 덜 끝난 날이라 값이 0원 쪽으로 몰린다 — 적자인 날이 많으면 이른 시간엔 오히려 평소보다 좋아 보인다.
+//    "이른 시간엔 낮게 나온다" 안내 줄을 달았다가 실제와 반대라 뺐다(운영자 12-27: 줄 없이 두기).
 import type { Band, BandAxis } from "@/lib/admin/band";
 import { STATUS, GOLD } from "@/lib/admin/colors";
 import { formatSignedWon } from "@/lib/admin/format";
@@ -77,7 +78,6 @@ export function BandGauge({
         <span className="text-white/35">
           {" "}
           · P10 {formatSignedWon(band.p10)} ~ P90 {formatSignedWon(band.p90)}
-          {" "}· 오늘은 덜 끝난 날이라 이른 시간엔 낮게 나온다
           {/* 🔴 히어로(오늘)와 밴드(56일 창)는 원가 가용성을 각자 다른 창으로 판정한다 — 둘 다
               옳지만, 오늘은 원가 기록이 있고 56일 중 빈 날이 있으면 히어로는 원가까지 뺀 값인데
               밴드는 매출−광고비 축이라 산식이 갈린다. 그 사실을 말하지 않으면 "기여는 −인데
