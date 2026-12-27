@@ -1,30 +1,32 @@
-// components/admin/BandGauge.tsx — 최근 8주 분포 위의 현재 위치.
+// components/admin/BandGauge.tsx — 최근 8주 하루 값 분포 위의 오늘 위치(운영자 12-27, 전엔 7일 합끼리).
 //
 // 스펙 §8: 브랜드 골드(#E8C26A)는 시리즈색이 아니라 **현재값 마커 전용**이다.
 // 범위를 벗어나면 critical(#d03b3b)로 바뀐다 — "이건 평소 변동이 아니다".
+// ⚠️ 오늘은 덜 끝난 날이라 이른 시간엔 하위·범위 밖으로 나오기 쉽다(운영자가 알고 고름) — 캡션이 말한다.
 import type { Band, BandAxis } from "@/lib/admin/band";
 import { STATUS, GOLD } from "@/lib/admin/colors";
 import { formatSignedWon } from "@/lib/admin/format";
 
 export function BandGauge({
   band,
-  rolling,
+  values,
   axis,
   heroIncludesCost,
 }: {
   band: Band;
-  rolling: number[];
+  /** 최근 8주 하루 값(마지막 = 오늘). */
+  values: number[];
   axis: BandAxis;
   /**
-   * 🔴 위 히어로가 API 원가까지 뺀 값을 보여주는가(= 7일 창이 원가로 덮였는가).
-   * 히어로는 **7일 창**, 밴드는 **62일 창**으로 각자 원가 가용성을 판단한다 — 둘 다 옳지만
-   * 그래서 한동안(원가 축적 7일째 ~ 62일째) **두 숫자의 산식이 다르다.**
+   * 🔴 위 히어로가 API 원가까지 뺀 값을 보여주는가(= 오늘 원가 기록이 있는가).
+   * 히어로는 **오늘 하루**, 밴드는 **56일 창**으로 각자 원가 가용성을 판단한다 — 56일 중 원가 기록이
+   * 없는 날이 하루라도 있으면 밴드는 매출 − 광고비 축으로 내려가 **두 숫자의 산식이 다르다.**
    * 그 사실을 캡션이 말하지 않으면 사람이 "왜 기여는 −인데 밴드는 상위지?" 를 못 푼다.
    */
   heroIncludesCost: boolean;
 }) {
-  const min = Math.min(...rolling);
-  const max = Math.max(...rolling);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
   const span = max - min || 1; // 전부 같은 값이면 0 나눗셈 — 1로 막는다
   const pos = (v: number) => ((v - min) / span) * 100;
 
@@ -68,17 +70,18 @@ export function BandGauge({
           </>
         ) : (
           <>
-            최근 8주 분포 중 <b className="text-white/75">{band.pctRank.toFixed(0)}%</b> 위치 —{" "}
+            최근 8주 하루 값 중 <b className="text-white/75">{band.pctRank.toFixed(0)}%</b> 위치 —{" "}
             {band.outside ? <b style={{ color: STATUS.serious }}>평소 범위 밖</b> : "평소 범위 안"}
           </>
         )}
         <span className="text-white/35">
           {" "}
           · P10 {formatSignedWon(band.p10)} ~ P90 {formatSignedWon(band.p90)}
-          {/* 🔴 히어로(7일 창)와 밴드(62일 창)는 원가 가용성을 각자 다른 창으로 판정한다 — 둘 다
-              옳지만, 원가가 7일은 덮고 62일은 못 덮는 구간(실측: 2026-09-26~11-20)에는 히어로가
-              원가까지 뺀 값인데 밴드는 여전히 매출−광고비 축이라 산식이 갈린다. 그 사실을 말하지
-              않으면 "기여는 −인데 밴드는 상위"가 모순처럼 보인다(코드 리뷰 Important). */}
+          {" "}· 오늘은 덜 끝난 날이라 이른 시간엔 낮게 나온다
+          {/* 🔴 히어로(오늘)와 밴드(56일 창)는 원가 가용성을 각자 다른 창으로 판정한다 — 둘 다
+              옳지만, 오늘은 원가 기록이 있고 56일 중 빈 날이 있으면 히어로는 원가까지 뺀 값인데
+              밴드는 매출−광고비 축이라 산식이 갈린다. 그 사실을 말하지 않으면 "기여는 −인데
+              밴드는 상위"가 모순처럼 보인다(코드 리뷰 Important). */}
           {axis === "marketing" &&
             (heroIncludesCost
               ? " · ⚠️ 이 분포는 매출 − 광고비 기준이다 — 위 기여 숫자는 원가까지 뺐으므로 기준이 다르다(원가가 8주를 덮으면 합쳐진다)"
