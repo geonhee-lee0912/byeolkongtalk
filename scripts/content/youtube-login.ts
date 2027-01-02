@@ -1,6 +1,7 @@
 // 유튜브 애널리틱스 1회 로그인 — refresh token 을 .content-tokens.json 에 저장한다.
 // 실행: <env 올린 셸> node --import tsx scripts/content/youtube-login.ts
 // 브라우저가 열리면 쇼츠 올리는 채널의 구글 계정으로 허용만 누른다. 토큰 값은 출력하지 않는다.
+// --cloud: 클라우드 댓글 작업용 토큰을 따로 받는다(댓글 권한 force-ssl 만, yt_cloud_refresh_token 에 저장 — 로컬 토큰은 그대로).
 import { createServer } from "node:http";
 import { exec } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -13,6 +14,7 @@ if (!id || !secret) {
   process.exit(1);
 }
 const state = randomBytes(16).toString("hex");
+const cloud = process.argv.includes("--cloud");
 
 const server = createServer(async (req, res) => {
   const u = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -32,7 +34,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(500, { "content-type": "text/plain; charset=utf-8" }).end("실패 — 터미널을 봐");
     console.error(`실패: ${j.error ?? r.status} (refresh token 이 안 왔으면 계정 권한에서 앱을 지우고 다시)`);
   } else {
-    writeTokensAtomic({ yt_refresh_token: j.refresh_token });
+    writeTokensAtomic(cloud ? { yt_cloud_refresh_token: j.refresh_token } : { yt_refresh_token: j.refresh_token });
     res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end("저장됨 — 이 창은 닫아도 돼");
     console.log("저장됨");
   }
@@ -47,12 +49,14 @@ server.listen(0, "127.0.0.1", () => {
     client_id: id,
     redirect_uri: redirect,
     response_type: "code",
-    // 분석(읽기) + 쇼츠 올리기 + 공개 영상 정보 읽기(조회수·검색 — 잘 되는 쇼츠 조사용). 다시 로그인하면 이 셋이 든 토큰으로 바뀐다
-    scope: [
+    // 분석(읽기) + 쇼츠 올리기 + 공개 영상 정보 읽기(조회수·검색 — 잘 되는 쇼츠 조사용) + 우리 영상에 댓글 달기(force-ssl).
+    // 다시 로그인하면 이 넷이 든 토큰으로 바뀐다
+    scope: (cloud ? ["https://www.googleapis.com/auth/youtube.force-ssl"] : [
       "https://www.googleapis.com/auth/yt-analytics.readonly",
       "https://www.googleapis.com/auth/youtube.upload",
       "https://www.googleapis.com/auth/youtube.readonly",
-    ].join(" "),
+      "https://www.googleapis.com/auth/youtube.force-ssl",
+    ]).join(" "),
     access_type: "offline",
     prompt: "consent",
     state,
