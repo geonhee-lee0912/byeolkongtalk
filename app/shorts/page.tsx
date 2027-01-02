@@ -5,7 +5,7 @@ import { WELCOME_BONUS_STARS } from "@/lib/constants";
 import { shortsTiles } from "@/lib/shorts/tiles";
 import ShortsTiles from "@/components/shorts/ShortsTiles";
 
-// 수요일 칸 이름의 연도(12월 1일 한국 시간에 다음 해로)가 빌드 시각에 묶이지 않게
+// 연도 칸(운세표·연애·재물)의 해가 12월 1일 한국 시간에 넘어가는 것이 빌드 시각에 묶이지 않게
 export const revalidate = 3600;
 
 export default function ShortsPage() {
